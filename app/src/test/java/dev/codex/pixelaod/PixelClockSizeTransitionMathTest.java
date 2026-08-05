@@ -69,6 +69,24 @@ public final class PixelClockSizeTransitionMathTest {
     }
 
     @Test
+    public void sceneSizeRequestIsRejectedWhenActualSourceAlreadyMatchesTarget() {
+        assertFalse(PixelClockSizeTransitionMath.shouldRunActualSizeTransition(
+                true, false, false));
+        assertFalse(PixelClockSizeTransitionMath.shouldRunActualSizeTransition(
+                true, true, true));
+    }
+
+    @Test
+    public void actualSizeDifferenceStillRunsTheRequestedTransaction() {
+        assertTrue(PixelClockSizeTransitionMath.shouldRunActualSizeTransition(
+                true, false, true));
+        assertTrue(PixelClockSizeTransitionMath.shouldRunActualSizeTransition(
+                true, true, false));
+        assertFalse(PixelClockSizeTransitionMath.shouldRunActualSizeTransition(
+                false, false, true));
+    }
+
+    @Test
     public void sameSurfaceLargeSmallChangesUseTheGlyphTransaction() {
         assertTrue(PixelClockSizeTransitionMath.isSameSurfaceSizeChange(
                 true, true, false, true));
@@ -82,5 +100,13 @@ public final class PixelClockSizeTransitionMathTest {
                 true, false, false, true));
         assertFalse(PixelClockSizeTransitionMath.isSameSurfaceSizeChange(
                 false, true, true, false));
+        assertFalse(PixelClockSizeTransitionMath.isSameSurfaceSizeChange(
+                true, false, false, false));
+    }
+
+    @Test
+    public void stalePresentationMorphCannotReapplyAfterSurfaceReuse() {
+        assertTrue(PixelClockSizeTransitionMath.isPresentationMorphCurrent(7L, 7L));
+        assertFalse(PixelClockSizeTransitionMath.isPresentationMorphCurrent(6L, 7L));
     }
 }
