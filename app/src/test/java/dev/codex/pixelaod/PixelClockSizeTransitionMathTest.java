@@ -79,6 +79,21 @@ public final class PixelClockSizeTransitionMathTest {
     }
 
     @Test
+    public void redirectedMotionStartsExactlyAtCurrentFrameAndGetsFreshEaseOut() {
+        PixelClockSizeTransitionMath.Easing easeOut =
+                progress -> 1f - ((1f - progress) * (1f - progress));
+
+        assertEquals(0.92f, PixelClockSizeTransitionMath.redirectedMotionProgress(
+                0.80f, 0.80f, 0f, 0.92f, 0f, easeOut), 0.001f);
+        assertEquals(0f, PixelClockSizeTransitionMath.redirectedMotionProgress(
+                0f, 0.80f, 0f, 0.92f, 0f, easeOut), 0.001f);
+        // Ten percent into the reversed driver has already covered 19% of the visual segment.
+        // Evaluating the original ease-out backwards would instead remain in its slow tail.
+        assertEquals(0.7452f, PixelClockSizeTransitionMath.redirectedMotionProgress(
+                0.72f, 0.80f, 0f, 0.92f, 0f, easeOut), 0.001f);
+    }
+
+    @Test
     public void paintedCenterUsesActualInkBoundsInsteadOfCellTracking() {
         assertEquals(120f, PixelClockSizeTransitionMath.paintedBoundsCenter(100f, 140f),
                 0.001f);
@@ -108,6 +123,22 @@ public final class PixelClockSizeTransitionMathTest {
                 100f, 40f, 34f, 0f, 20f), 0.001f);
         assertEquals(61f, PixelClockSizeTransitionMath.paintedBaselineCenter(
                 118f, -111f, -3f), 0.001f);
+    }
+
+    @Test
+    public void clockDigitHorizontalOwnerIsFixedAdvanceCellNotChangingInkBounds() {
+        float cellCenter = PixelClockSizeTransitionMath.fixedGlyphCellCenter(100f, 40f);
+        assertEquals(120f, cellCenter, 0.001f);
+
+        // The same fixed cell can contain very different variable-font ink. Neither shape is
+        // allowed to move the slot that Pixel-style per-digit motion interpolates.
+        float narrowInkCenter = PixelClockSizeTransitionMath.paintedGlyphCenter(
+                100f, 40f, 28f, 1f, 17f);
+        float wideInkCenter = PixelClockSizeTransitionMath.paintedGlyphCenter(
+                100f, 40f, 38f, -1f, 31f);
+        assertFalse(Math.abs(narrowInkCenter - wideInkCenter) < 0.001f);
+        assertEquals(120f, PixelClockSizeTransitionMath.fixedGlyphCellCenter(
+                100f, 40f), 0.001f);
     }
 
     @Test
