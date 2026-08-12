@@ -11,12 +11,26 @@ public final class PixelCompactLayoutTest {
         float density = 4f;
 
         assertEquals(108, PixelCompactLayout.clockLeft(1440, 320, density));
+        assertEquals(108, PixelCompactLayout.leadingEdge(density));
+        assertEquals(116, PixelCompactLayout.notificationLayoutLeft(density));
         assertEquals(268, PixelCompactLayout.clockCenterX(1440, 320, density));
         assertEquals(360, PixelCompactLayout.clockTop(3168, density));
         assertEquals(736, PixelCompactLayout.infoLeft(1440, 400, density));
         assertEquals(396, PixelCompactLayout.infoTop(3168, density));
         assertEquals(128, PixelCompactLayout.mediaLeft(density));
         assertEquals(872, PixelCompactLayout.mediaTopForViewport(3168, density));
+    }
+
+    @Test
+    public void alignsSmallContextualAndNotificationVisualEdgesWithTheClock() {
+        float density = 4f;
+        int clockLeftPx = PixelCompactLayout.clockLeft(1440, 320, density);
+        int notificationTranslationPx = Math.round(
+                PixelAodVisualStyle.NOTIFICATION_ROW_LEADING_OFFSET_DP * density);
+
+        assertEquals(clockLeftPx, PixelCompactLayout.leadingEdge(density));
+        assertEquals(clockLeftPx, PixelCompactLayout.notificationLayoutLeft(density)
+                - notificationTranslationPx);
     }
 
     @Test
