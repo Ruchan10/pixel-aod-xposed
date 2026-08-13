@@ -11,8 +11,11 @@ public final class PixelCompactLayoutTest {
         float density = 4f;
 
         assertEquals(108, PixelCompactLayout.clockLeft(1440, 320, density));
-        assertEquals(108, PixelCompactLayout.leadingEdge(density));
-        assertEquals(116, PixelCompactLayout.notificationLayoutLeft(density));
+        assertEquals(128, PixelCompactLayout.paintedLeadingEdge(density));
+        assertEquals(128, PixelCompactLayout.contextualLayoutLeft(density));
+        assertEquals(104, PixelCompactLayout.contextualLayoutLeft(density,
+                ContextualAtAGlanceCalendarIcon.APPLICATION_ICON_LEADING_OFFSET_DP));
+        assertEquals(132, PixelCompactLayout.notificationLayoutLeft(density));
         assertEquals(268, PixelCompactLayout.clockCenterX(1440, 320, density));
         assertEquals(360, PixelCompactLayout.clockTop(3168, density));
         assertEquals(736, PixelCompactLayout.infoLeft(1440, 400, density));
@@ -22,15 +25,22 @@ public final class PixelCompactLayoutTest {
     }
 
     @Test
-    public void alignsSmallContextualAndNotificationVisualEdgesWithTheClock() {
+    public void alignsSmallPaintedEdgesAfterPerElementOpticalInsets() {
         float density = 4f;
-        int clockLeftPx = PixelCompactLayout.clockLeft(1440, 320, density);
-        int notificationTranslationPx = Math.round(
-                PixelAodVisualStyle.NOTIFICATION_ROW_LEADING_OFFSET_DP * density);
+        int targetPaintedEdgePx = PixelCompactLayout.paintedLeadingEdge(density);
+        int clockPaintedEdgePx = PixelCompactLayout.clockLeft(1440, 320, density)
+                + Math.round(PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP * density);
+        int contextualPaintedEdgePx = PixelCompactLayout.contextualLayoutLeft(density)
+                + Math.round(PixelAodVisualStyle.COMPACT_CONTEXTUAL_ICON_LEADING_INSET_DP
+                * density);
+        int notificationPaintedEdgePx = PixelCompactLayout.notificationLayoutLeft(density)
+                - Math.round(PixelAodVisualStyle.NOTIFICATION_ROW_LEADING_OFFSET_DP * density)
+                + Math.round(PixelAodVisualStyle.COMPACT_NOTIFICATION_GLYPH_LEADING_INSET_DP
+                * density);
 
-        assertEquals(clockLeftPx, PixelCompactLayout.leadingEdge(density));
-        assertEquals(clockLeftPx, PixelCompactLayout.notificationLayoutLeft(density)
-                - notificationTranslationPx);
+        assertEquals(targetPaintedEdgePx, clockPaintedEdgePx);
+        assertEquals(targetPaintedEdgePx, contextualPaintedEdgePx);
+        assertEquals(targetPaintedEdgePx, notificationPaintedEdgePx);
     }
 
     @Test
