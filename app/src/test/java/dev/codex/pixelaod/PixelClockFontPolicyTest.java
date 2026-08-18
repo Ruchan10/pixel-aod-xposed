@@ -1,0 +1,71 @@
+package dev.codex.pixelaod;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public final class PixelClockFontPolicyTest {
+    @Test
+    public void usesExactReferenceVariationsForAllVisualSurfaces() {
+        assertEquals("'wght' 450, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        false));
+        assertEquals("'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        false));
+        assertEquals("'wght' 100, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        true));
+        assertEquals("'wght' 180, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        true));
+    }
+
+    @Test
+    public void morphStyleCarriesVariationColorAnimationAndDuration() {
+        PixelClockFontPolicy.MorphStyleSpec style = PixelClockFontPolicy.morphStyle(
+                PixelClockPresentationModel.Scene.LARGE, false, 0x00112233, true, 550L);
+
+        assertEquals(PixelClockFontPolicy.variationFor(
+                PixelClockPresentationModel.Scene.LARGE, false), style.variation());
+        assertEquals(0x00112233, style.color());
+        assertTrue(style.animate());
+        assertEquals(550L, style.durationMillis());
+        assertEquals(0.2f, style.interpolatorX1(), 0f);
+        assertEquals(1f, style.interpolatorY2(), 0f);
+    }
+
+    @Test
+    public void runtimeUsesSingleMorphingLargeSetForEveryVisualState() {
+        assertEquals(PixelClockFontPolicy.GlyphMode.MORPHING_LARGE,
+                PixelClockFontPolicy.glyphMode(
+                        PixelClockPresentationModel.Scene.LARGE, false, true));
+        assertEquals(PixelClockFontPolicy.GlyphMode.MORPHING_LARGE,
+                PixelClockFontPolicy.glyphMode(
+                        PixelClockPresentationModel.Scene.SMALL, false, true));
+        assertEquals(PixelClockFontPolicy.GlyphMode.MORPHING_LARGE,
+                PixelClockFontPolicy.glyphMode(
+                        PixelClockPresentationModel.Scene.LARGE, true, true));
+        assertEquals(PixelClockFontPolicy.GlyphMode.MORPHING_LARGE,
+                PixelClockFontPolicy.glyphMode(
+                        PixelClockPresentationModel.Scene.SMALL, true, true));
+    }
+
+    @Test
+    public void runtimeUnavailableUsesFourSetFallbackVisibility() {
+        assertEquals(PixelClockFontPolicy.GlyphMode.FOUR_SET_CROSSFADE,
+                PixelClockFontPolicy.glyphMode(
+                        PixelClockPresentationModel.Scene.LARGE, false, false));
+        assertTrue(PixelClockFontPolicy.fallbackSetVisible(
+                PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+                PixelClockPresentationModel.Scene.LARGE, false));
+        assertFalse(PixelClockFontPolicy.fallbackSetVisible(
+                PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+                PixelClockPresentationModel.Scene.SMALL, false));
+        assertTrue(PixelClockFontPolicy.fallbackSetVisible(
+                PixelClockFontPolicy.FallbackSet.AOD_SMALL,
+                PixelClockPresentationModel.Scene.SMALL, true));
+    }
+}
