@@ -33,6 +33,17 @@ final class PixelClockVisualStylePolicy {
         return notificationIconColor;
     }
 
+    /** Contextual AOD rows use the exact same host accent as the active clock glyphs. */
+    static int contextualAccentColor(PixelClockPresentationModel.Scene scene, boolean dozing,
+            int monetColor, int aodMonetColor) {
+        return clockColor(scene, dozing, monetColor, aodMonetColor);
+    }
+
+    /** Pixel contextual content is full-strength; row alpha owns enter/leave animation. */
+    static float contextualContentAlpha(boolean visible) {
+        return visible ? 1f : 0f;
+    }
+
     static boolean shouldApplyInformationShadow(PixelClockPresentationModel.Scene visualScene,
             boolean dozing, boolean partialAod, boolean mediaContent) {
         return visualScene != PixelClockPresentationModel.Scene.IMMERSED

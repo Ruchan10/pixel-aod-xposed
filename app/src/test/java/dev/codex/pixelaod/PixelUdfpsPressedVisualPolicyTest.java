@@ -56,4 +56,18 @@ public final class PixelUdfpsPressedVisualPolicyTest {
         assertEquals(1f,
                 PixelUdfpsPressedVisualPolicy.pressedCarrierViewAlpha(true, 2f), 0f);
     }
+
+    @Test
+    public void hdrDisabledKeepsVendorOpticalCarrierAndPressedAnimationNative() {
+        assertFalse(PixelUdfpsPressedVisualPolicy.useModulePressedCarrier(false));
+        assertFalse(PixelUdfpsPressedVisualPolicy.suppressVendorPressedAnimation(false));
+        assertEquals(0,
+                PixelUdfpsPressedVisualPolicy.illuminationAlpha(true, false));
+    }
+
+    @Test
+    public void hdrEnabledAllowsModulePressedCarrierOwnership() {
+        assertTrue(PixelUdfpsPressedVisualPolicy.useModulePressedCarrier(true));
+        assertTrue(PixelUdfpsPressedVisualPolicy.suppressVendorPressedAnimation(true));
+    }
 }

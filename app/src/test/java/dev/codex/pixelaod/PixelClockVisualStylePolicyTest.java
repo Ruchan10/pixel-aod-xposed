@@ -40,6 +40,15 @@ public final class PixelClockVisualStylePolicyTest {
     }
 
     @Test
+    public void contextualAodRowUsesTheExactClockAccentAtFullStrength() {
+        assertEquals(0xffa1b2c3, PixelClockVisualStylePolicy.contextualAccentColor(
+                PixelClockPresentationModel.Scene.SMALL, true,
+                0xff123456, 0xffa1b2c3));
+        assertEquals(1f, PixelClockVisualStylePolicy.contextualContentAlpha(true), 0f);
+        assertEquals(0f, PixelClockVisualStylePolicy.contextualContentAlpha(false), 0f);
+    }
+
+    @Test
     public void informationShadowIsClearedOnlyForImmersedOrPartialMediaInputs() {
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.IMMERSED, false, false, false));
