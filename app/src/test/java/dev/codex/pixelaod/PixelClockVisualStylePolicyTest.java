@@ -34,6 +34,12 @@ public final class PixelClockVisualStylePolicyTest {
     }
 
     @Test
+    public void notificationOverflowUsesTheSameResolvedAccentAsNotificationGlyphs() {
+        assertEquals(0xffa1b2c3, PixelClockVisualStylePolicy.notificationOverflowColor(0xffa1b2c3));
+        assertEquals(0xff123456, PixelClockVisualStylePolicy.notificationOverflowColor(0xff123456));
+    }
+
+    @Test
     public void informationShadowIsClearedOnlyForImmersedOrPartialMediaInputs() {
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.IMMERSED, false, false, false));
