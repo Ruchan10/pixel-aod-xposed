@@ -58,6 +58,15 @@ public final class PixelUdfpsPressedVisualPolicyTest {
     }
 
     @Test
+    public void hdrWindowUsesSdrHeadroomUntilThereIsARealHdrTouch() {
+        assertEquals(1f,
+                PixelUdfpsPressedVisualPolicy.desiredHdrHeadroom(false, true, 5f), 0f);
+        assertEquals(5f,
+                PixelUdfpsPressedVisualPolicy.desiredHdrHeadroom(true, true, 5f), 0f);
+        assertEquals(1f,
+                PixelUdfpsPressedVisualPolicy.desiredHdrHeadroom(true, false, 5f), 0f);
+    }
+    @Test
     public void hdrDisabledKeepsVendorOpticalCarrierAndPressedAnimationNative() {
         assertFalse(PixelUdfpsPressedVisualPolicy.useModulePressedCarrier(false));
         assertFalse(PixelUdfpsPressedVisualPolicy.suppressVendorPressedAnimation(false));
