@@ -52,6 +52,10 @@ final class ActiveClockRendererController {
         PixelClockPluginHostController.prepareLockscreenEntry(source);
     }
 
+    static void suppressForDirectGone(String source) {
+        PixelClockPluginHostController.suppressForDirectGone(source);
+    }
+
     static void refreshSemanticData(String source) {
         PixelClockPluginHostController.refreshSemanticData(source);
     }

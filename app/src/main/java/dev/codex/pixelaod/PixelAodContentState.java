@@ -62,4 +62,8 @@ final class PixelAodContentState {
     static List<Drawable> currentPixelNotificationIcons(Context context) {
         return PixelAodClockView.currentPixelNotificationIcons(context);
     }
+
+    static void resetSelectedUserContentState(String source) {
+        PixelAodClockView.resetSelectedUserContentState(source);
+    }
 }

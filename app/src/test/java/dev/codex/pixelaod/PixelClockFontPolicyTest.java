@@ -54,6 +54,32 @@ public final class PixelClockFontPolicyTest {
     }
 
     @Test
+    public void morphRuntimeKeepsStableMetricCellsAcrossDozeWeightChanges() {
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.SMALL, true, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.IMMERSED, true, true));
+    }
+
+    @Test
+    public void fallbackRendererStillUsesSurfaceSpecificMetricSets() {
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_LARGE,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, false));
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.SMALL, true, false));
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.SMALL, false, false));
+    }
+
+    @Test
     public void runtimeUnavailableUsesFourSetFallbackVisibility() {
         assertEquals(PixelClockFontPolicy.GlyphMode.FOUR_SET_CROSSFADE,
                 PixelClockFontPolicy.glyphMode(
