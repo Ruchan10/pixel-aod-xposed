@@ -56,6 +56,14 @@ final class ActiveClockRendererController {
         PixelClockPluginHostController.suppressForDirectGone(source);
     }
 
+    static void suppressForNativeScene(String source) {
+        PixelClockPluginHostController.suppressForNativeScene(source);
+    }
+
+    static void resyncForNativeScene(String source) {
+        PixelClockPluginHostController.resyncForNativeScene(source);
+    }
+
     static void refreshSemanticData(String source) {
         PixelClockPluginHostController.refreshSemanticData(source);
     }
