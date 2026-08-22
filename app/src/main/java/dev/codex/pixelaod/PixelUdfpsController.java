@@ -1497,13 +1497,11 @@ final class PixelUdfpsController {
     }
 
     private static boolean isSuccessRippleEnabled(Context context) {
-        return context != null && PixelAodSettings.getBoolean(context,
-                PixelAodSettings.KEY_UDFPS_SUCCESS_RIPPLE, true);
+        return PixelAodUdfpsRuntimePolicy.successRippleEnabled(context);
     }
 
     private static boolean isSuccessRippleOwned(Context context) {
-        return PixelUdfpsOwnershipPolicy.ownsSuccessRipple(
-                PixelAodFeatureFlags.usePixelUdfps(), isSuccessRippleEnabled(context));
+        return PixelAodUdfpsRuntimePolicy.pixelOwnsSuccessRipple(context);
     }
 
     private static boolean isAodExitAnimationEnabled(Context context) {
@@ -1512,10 +1510,7 @@ final class PixelUdfpsController {
     }
 
     private static boolean isReplacementEnabled(Context context) {
-        return PixelUdfpsOwnershipPolicy.ownsReplacementVisuals(
-                PixelAodFeatureFlags.usePixelUdfps(),
-                context != null && PixelAodSettings.getBoolean(
-                        context, PixelAodSettings.KEY_PIXEL_FINGERPRINT_ICON, false));
+        return PixelAodUdfpsRuntimePolicy.pixelOwnsReplacement(context);
     }
 
     private static boolean hasTrackedReplacementState(ImageView icon) {

@@ -84,7 +84,7 @@ final class PixelClockSemanticAdapter {
 
     static Snapshot snapshot(Context context) {
         Context effectiveContext = context != null ? context : applicationContext;
-        List<Drawable> icons = PixelAodClockView.currentPixelNotificationIcons(effectiveContext);
+        List<Drawable> icons = PixelAodContentState.currentPixelNotificationIcons(effectiveContext);
         MediaData media;
         synchronized (LOCK) {
             media = activeMedia;

@@ -39,4 +39,10 @@ public class PixelUdfpsOwnershipPolicyTest {
         assertTrue(PixelUdfpsOwnershipPolicy.suppressStockRipple(true, true,
                 true, false));
     }
+
+    @Test
+    public void releasePrimaryGlyphOwnershipIsExplicit() {
+        assertTrue(PixelAodUdfpsRuntimePolicy.primaryGlyphOwnedBySystem(false));
+        assertFalse(PixelAodUdfpsRuntimePolicy.primaryGlyphOwnedBySystem(true));
+    }
 }

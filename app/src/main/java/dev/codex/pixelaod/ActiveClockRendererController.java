@@ -6,145 +6,89 @@ import android.graphics.drawable.Drawable;
 import java.util.List;
 
 /**
- * Startup-selected facade for the module's one primary clock owner.
+ * Facade for the module's single primary Pixel clock owner.
  *
- * <p>The startup installer is intentionally the only place that names both concrete controller
- * implementations. Runtime callers use this facade so a PRIMARY process cannot accidentally
- * call the legacy controller or create a legacy primary view.</p>
+ * <p>M8 removes the historical runtime legacy/Pixel selector. Keeping one facade lets semantic and
+ * lifecycle producers remain decoupled from the concrete host controller while guaranteeing that
+ * SystemUI can install only the validated Pixel owner.</p>
  */
 final class ActiveClockRendererController {
-    private static final ClockRendererStartupRouter.Installer PRODUCTION_INSTALLER =
-            new ClockRendererStartupRouter.Installer() {
-                @Override
-                public void installLegacy(Context context, ClassLoader classLoader) {
-                    ClockPluginHostController.install(context, classLoader);
-                }
-
-                @Override
-                public void installPixel(Context context, ClassLoader classLoader) {
-                    PixelClockPluginHostController.install(context, classLoader);
-                }
-            };
-
     private ActiveClockRendererController() {
     }
 
-    static ClockRendererStartupRouter.Installer productionInstaller() {
-        return PRODUCTION_INSTALLER;
-    }
-
-    static boolean isPixelPort() {
-        return PixelAodFeatureFlags.usePixelClockRenderer();
+    static void install(Context context, ClassLoader classLoader) {
+        PixelClockPluginHostController.install(context, classLoader);
     }
 
     static boolean blocksLegacyPrimaryOwner() {
-        return isPixelPort();
+        return true;
     }
 
     static boolean hasValidatedHost() {
-        return isPixelPort()
-                ? PixelClockPluginHostController.hasValidatedHost()
-                : ClockPluginHostController.hasValidatedHost();
+        return PixelClockPluginHostController.hasValidatedHost();
     }
 
     static void noteLockscreenToAodHandoff(String source) {
-        if (!isPixelPort()) {
-            ClockPluginHostController.noteLockscreenToAodHandoff(source);
-        }
+        // Legacy-only handoff hook retained as a no-op until S2 removes the old caller surface.
     }
 
     static void refreshAll(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.refreshAll(source);
-        } else {
-            ClockPluginHostController.refreshAll(source);
-        }
+        PixelClockPluginHostController.refreshAll(source);
     }
 
     static void prepareAodToLockscreenTransition(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.prepareAodToLockscreenTransition(source);
-        }
+        PixelClockPluginHostController.prepareAodToLockscreenTransition(source);
     }
 
     static void prepareNonLockscreenAodEntry(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.prepareNonLockscreenAodEntry(source);
-        } else {
-            ClockPluginHostController.prepareNonLockscreenAodEntry(source);
-        }
+        PixelClockPluginHostController.prepareNonLockscreenAodEntry(source);
     }
 
     static void prepareNonLockscreenAodEntryEarly(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.prepareNonLockscreenAodEntryEarly(source);
-        }
+        PixelClockPluginHostController.prepareNonLockscreenAodEntryEarly(source);
     }
 
     static void prepareLockscreenEntry(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.prepareLockscreenEntry(source);
-        } else {
-            ClockPluginHostController.refreshAll(source + "#legacy-lockscreen");
-        }
+        PixelClockPluginHostController.prepareLockscreenEntry(source);
     }
 
     static void refreshSemanticData(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.refreshSemanticData(source);
-        }
+        PixelClockPluginHostController.refreshSemanticData(source);
     }
 
     static void setAodContent(PixelClockPresentationModel.AodContent content, boolean animate,
             String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setAodContent(content, animate, source);
-        }
-        // Legacy content remains owned by the existing semantic/visual path until Slice 3.
+        PixelClockPluginHostController.setAodContent(content, animate, source);
     }
 
     static void setLiveAodContent(PixelClockPresentationModel.AodContent content, boolean animate,
             String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setLiveAodContent(content, animate, source);
-        }
+        PixelClockPluginHostController.setLiveAodContent(content, animate, source);
     }
 
     static void setInformation(CharSequence date, CharSequence week, CharSequence weather,
             Drawable weatherIcon, String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setInformation(date, week, weather, weatherIcon, source);
-        }
+        PixelClockPluginHostController.setInformation(date, week, weather, weatherIcon, source);
     }
 
     static void refreshInformationFromExistingAdapters(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.refreshInformationFromExistingAdapters(source);
-        }
+        PixelClockPluginHostController.refreshInformationFromExistingAdapters(source);
     }
 
     static void setNotificationIcons(List<? extends Drawable> icons, String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setNotificationIcons(icons, source);
-        }
+        PixelClockPluginHostController.setNotificationIcons(icons, source);
     }
 
     static void setMediaData(CharSequence title, CharSequence artist, Drawable appIcon,
             String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setMediaData(title, artist, appIcon, source);
-        }
+        PixelClockPluginHostController.setMediaData(title, artist, appIcon, source);
     }
 
     static void setBurnInTranslation(float x, float y, long durationMillis, String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.setBurnInTranslation(x, y, durationMillis, source);
-        }
+        PixelClockPluginHostController.setBurnInTranslation(x, y, durationMillis, source);
     }
 
     static void onTimeTick(String source) {
-        if (isPixelPort()) {
-            PixelClockPluginHostController.onTimeTick(source);
-        }
+        PixelClockPluginHostController.onTimeTick(source);
     }
 }
