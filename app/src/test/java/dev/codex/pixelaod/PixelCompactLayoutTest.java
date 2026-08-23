@@ -80,7 +80,7 @@ public final class PixelCompactLayoutTest {
         assertEquals(632, weatherAlertTopPx);
         assertTrue(anchors.infoLeftPx - clockRightPx >= minimumHorizontalGapPx);
         assertTrue(weatherAlertTopPx - clockBottomPx >= minimumVerticalGapPx);
-        assertEquals(504, PixelCompactLayout.weatherTop(anchors, density));
+        assertEquals(496, PixelCompactLayout.weatherTop(anchors, density));
     }
 
     @Test
