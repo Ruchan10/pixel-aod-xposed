@@ -28,6 +28,12 @@ final class PixelClockFontPolicy {
     private PixelClockFontPolicy() {
     }
 
+    static String informationVariation(int weight, boolean rounded) {
+        int rond = rounded ? 100 : 0;
+        return "'wght' " + weight
+                + ", 'wdth' 100, 'ROND' " + rond + ", 'GRAD' 0, 'opsz' 18";
+    }
+
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing) {
         PixelClockPresentationModel.Scene normalized = scene == null
                 ? PixelClockPresentationModel.Scene.LARGE : scene;

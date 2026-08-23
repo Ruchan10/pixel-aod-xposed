@@ -24,6 +24,14 @@ public final class PixelClockFontPolicyTest {
     }
 
     @Test
+    public void informationVariationKeepsDefaultTextSquareButAllowsRoundedDateWeather() {
+        assertEquals("'wght' 500, 'wdth' 100, 'ROND' 0, 'GRAD' 0, 'opsz' 18",
+                PixelClockFontPolicy.informationVariation(500, false));
+        assertEquals("'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 18",
+                PixelClockFontPolicy.informationVariation(500, true));
+    }
+
+    @Test
     public void morphStyleCarriesVariationColorAnimationAndDuration() {
         PixelClockFontPolicy.MorphStyleSpec style = PixelClockFontPolicy.morphStyle(
                 PixelClockPresentationModel.Scene.LARGE, false, 0x00112233, true, 550L);
