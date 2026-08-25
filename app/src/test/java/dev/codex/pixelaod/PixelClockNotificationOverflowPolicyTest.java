@@ -8,31 +8,35 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockNotificationOverflowPolicyTest {
     @Test
-    public void atOrBelowNativeCapacityHasNoOverflow() {
-        for (int count = 0; count <= 3; count++) {
+    public void zeroToFiveIconsHaveNoOverflow() {
+        for (int count = 0; count <= 5; count++) {
             PixelClockNotificationOverflowPolicy.Plan plan =
-                    PixelClockNotificationOverflowPolicy.forCount(count, 3);
+                    PixelClockNotificationOverflowPolicy.forCount(count);
             assertEquals(count, plan.visibleCount());
             assertEquals(0, plan.hiddenCount());
             assertFalse(plan.hasOverflow());
+            assertEquals("", plan.overflowText());
         }
     }
 
     @Test
-    public void aboveNativeCapacityKeepsCapacityAndUsesOverflowDot() {
+    public void sixIconsShowFiveAndPlusOne() {
         PixelClockNotificationOverflowPolicy.Plan plan =
-                PixelClockNotificationOverflowPolicy.forCount(4, 3);
-        assertEquals(3, plan.visibleCount());
+                PixelClockNotificationOverflowPolicy.forCount(6);
+
+        assertEquals(5, plan.visibleCount());
         assertEquals(1, plan.hiddenCount());
         assertTrue(plan.hasOverflow());
+        assertEquals("+1", plan.overflowText());
     }
 
     @Test
-    public void capacityIsAnInputRatherThanModuleFiveIconConstant() {
+    public void largerCountsUseExactHiddenCountInOverflowLabel() {
         PixelClockNotificationOverflowPolicy.Plan plan =
-                PixelClockNotificationOverflowPolicy.forCount(12, 7);
-        assertEquals(7, plan.visibleCount());
-        assertEquals(5, plan.hiddenCount());
-        assertTrue(plan.hasOverflow());
+                PixelClockNotificationOverflowPolicy.forCount(12);
+
+        assertEquals(5, plan.visibleCount());
+        assertEquals(7, plan.hiddenCount());
+        assertEquals("+7", plan.overflowText());
     }
 }
