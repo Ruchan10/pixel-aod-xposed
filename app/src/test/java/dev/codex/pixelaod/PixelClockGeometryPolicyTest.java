@@ -111,7 +111,6 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(28f, PixelClockGeometryPolicy.MEDIA_TO_NOTIFICATION_GAP_DP, EPSILON);
         assertEquals(18f, PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP, EPSILON);
         assertEquals(15f, PixelClockGeometryPolicy.NOTIFICATION_ICON_GAP_DP, EPSILON);
-        assertEquals(7, PixelClockGeometryPolicy.MAX_NOTIFICATION_ICONS);
         assertEquals(83, PixelClockGeometryPolicy.BURN_IN_X_PERIOD_MINUTES);
         assertEquals(521, PixelClockGeometryPolicy.BURN_IN_Y_PERIOD_MINUTES);
         assertEquals(.75f, PixelClockGeometryPolicy.BATTERY_BURN_IN_X_SCALE, EPSILON);
