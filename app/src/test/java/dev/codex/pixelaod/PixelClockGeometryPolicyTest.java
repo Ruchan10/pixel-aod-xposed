@@ -102,6 +102,7 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.118f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
         assertEquals(33f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
         assertEquals(1f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
+        assertEquals(12f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
         assertEquals(22f, PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP, EPSILON);
         assertEquals(2f, PixelClockGeometryPolicy.WEATHER_ICON_CONTENT_INSET_DP, EPSILON);
         assertEquals(4f, PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP, EPSILON);
@@ -116,6 +117,24 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.75f, PixelClockGeometryPolicy.BATTERY_BURN_IN_X_SCALE, EPSILON);
         assertEquals(.5f, PixelClockGeometryPolicy.BATTERY_BURN_IN_Y_SCALE, EPSILON);
         assertEquals(64f, PixelClockGeometryPolicy.BATTERY_BOTTOM_MARGIN_DP, EPSILON);
+    }
+
+    @Test
+    public void compactInformationStartKeepsCenteredPositionWhenGapIsAlreadySafe() {
+        assertEquals(760f, PixelClockGeometryPolicy.resolveCompactInformationStart(
+                760f, 700f, 48f, 1200f), EPSILON);
+    }
+
+    @Test
+    public void compactInformationStartMovesRightOnlyEnoughToProtectWideClock() {
+        assertEquals(815f, PixelClockGeometryPolicy.resolveCompactInformationStart(
+                760f, 767f, 48f, 1200f), EPSILON);
+    }
+
+    @Test
+    public void compactInformationStartRespectsRightEdgeCapacity() {
+        assertEquals(820f, PixelClockGeometryPolicy.resolveCompactInformationStart(
+                760f, 810f, 48f, 820f), EPSILON);
     }
 
     private static PixelClockGeometryPolicy.SurfaceTarget target(

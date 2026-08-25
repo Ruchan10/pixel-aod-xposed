@@ -90,6 +90,9 @@ final class PixelAodRuntimeState {
     static boolean nativeKeyguardSceneSupportsNonLockscreenAodBypass() {
         return PixelAodHook.nativeKeyguardSceneSupportsNonLockscreenAodBypass();
     }
+    static boolean nativeKeyguardSceneUsesPixelHostVisibility() {
+        return PixelAodHook.nativeKeyguardSceneUsesPixelHostVisibility();
+    }
 
     static String describeNativeKeyguardSceneEligibility() {
         return PixelAodHook.describeNativeKeyguardSceneEligibility();

@@ -97,6 +97,7 @@ final class PixelClockPluginHostController {
      * Data refresh only. Pixel 2.5 never re-runs ClockPlugin presentation state from unrelated
      * notification/weather/policy callbacks; presentation changes belong to loadPluginReal/render.
      */
+
     static void refreshAll(String source) {
         runOnMain(() -> {
             for (HostRecord record : snapshotRecords()) {
@@ -252,6 +253,13 @@ final class PixelClockPluginHostController {
 
     static void suppressForNativeScene(String source) {
         runOnMain(() -> {
+            if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+                PixelAodLog.i("Pixel bouncer visibility delegated to native ClockViewRoot"
+                        + " rendererMode=PRIMARY action=keep-child-state"
+                        + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                        + " source=" + source);
+                return;
+            }
             int hidden = 0;
             for (HostRecord record : snapshotRecords()) {
                 if (record == null || record.host.getParent() != record.root) {
@@ -289,6 +297,13 @@ final class PixelClockPluginHostController {
 
     static void resyncForNativeScene(String source) {
         runOnMain(() -> {
+            if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+                PixelAodLog.i("Pixel bouncer visibility delegated to native ClockViewRoot"
+                        + " rendererMode=PRIMARY action=skip-child-resync"
+                        + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                        + " source=" + source);
+                return;
+            }
             if (!PixelAodRuntimeState.nativeKeyguardSceneAllowsPresentation()) {
                 return;
             }
@@ -541,6 +556,13 @@ final class PixelClockPluginHostController {
             synchronized (HOSTS) {
                 existing = HOSTS.get(root);
             }
+            if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+                PixelAodLog.log("skipped Pixel ClockPlugin attach/sync reason=native-bouncer-host-visibility"
+                        + " rootId=" + identity(root)
+                        + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                        + " source=" + source);
+                return;
+            }
             if (!nativeSceneAllowsRecord(existing)) {
                 if (existing != null && existing.host.getParent() == root) {
                     suppressRecordForNativeScene(existing, source + "#attach-block");
@@ -648,6 +670,15 @@ final class PixelClockPluginHostController {
             return;
         }
 
+        if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+            PixelAodLog.log("skipped ClockPlugin sync reason=native-bouncer-host-visibility"
+                    + " rendererMode=PRIMARY"
+                    + " rootId=" + identity(record.root)
+                    + " uiState=" + renderState.uiState
+                    + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                    + " source=" + source);
+            return;
+        }
         if (!nativeSceneAllowsRecord(record)) {
             suppressRecordForNativeScene(record, source + "#render-block");
             PixelAodLog.log("blocked stale ClockPlugin render reason=native-scene-ineligible"
