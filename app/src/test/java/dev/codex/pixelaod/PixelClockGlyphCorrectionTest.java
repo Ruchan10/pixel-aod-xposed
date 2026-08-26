@@ -24,6 +24,18 @@ public final class PixelClockGlyphCorrectionTest {
     }
 
     @Test
+    public void localizedZeroAndOneKeepTheSameOpticalCorrections() {
+        assertEquals(-5f,
+                PixelClockGlyphCorrection.leftTrimOffset('٠', 100f), EPSILON);
+        assertEquals(-5f,
+                PixelClockGlyphCorrection.rightSideExpansion('۰', 100f), EPSILON);
+        assertEquals(6f,
+                PixelClockGlyphCorrection.leftTrimOffset('١', 100f), EPSILON);
+        assertEquals(9f,
+                PixelClockGlyphCorrection.rightSideExpansion('۱', 100f), EPSILON);
+    }
+
+    @Test
     public void otherDigitsHaveNoCorrection() {
         assertEquals(0f,
                 PixelClockGlyphCorrection.leftTrimOffset('8', 100f), EPSILON);

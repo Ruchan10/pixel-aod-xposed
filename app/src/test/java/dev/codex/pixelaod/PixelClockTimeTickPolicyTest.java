@@ -11,6 +11,7 @@ public class PixelClockTimeTickPolicyTest {
         assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.TIME_TICK"));
         assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.TIME_SET"));
         assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.TIMEZONE_CHANGED"));
+        assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.LOCALE_CHANGED"));
         assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.SCREEN_ON"));
         assertTrue(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.SCREEN_OFF"));
         assertFalse(PixelClockTimeTickPolicy.acceptsAction("android.intent.action.BATTERY_CHANGED"));
