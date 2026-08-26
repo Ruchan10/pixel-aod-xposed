@@ -66,7 +66,7 @@ final class PixelClockPluginHostController {
             Class<?> pluginClass = ModernHookBridge.findClass(CLOCK_PLUGIN_CLASS, classLoader);
             int hooks = hookPluginClass(pluginClass);
             hooksInstalled = hooks > 0;
-            PixelClockSemanticAdapter.install(context,
+            PixelClockSemanticAdapter.install(context, classLoader,
                     () -> refreshAll("Pixel-semantic-data"));
             PixelAodLog.log("Pixel clock persistent-host hooks installed=" + hooksInstalled
                     + " methods=" + hooks + " class=" + pluginClass.getName()

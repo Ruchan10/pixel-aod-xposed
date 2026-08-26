@@ -51,7 +51,7 @@ final class PixelClockSemanticAdapter {
     private PixelClockSemanticAdapter() {
     }
 
-    static void install(Context context, Runnable listener) {
+    static void install(Context context, ClassLoader classLoader, Runnable listener) {
         if (context == null) {
             return;
         }
@@ -66,19 +66,22 @@ final class PixelClockSemanticAdapter {
             }
             installed = true;
         }
+        NativeSystemUiMediaAdapter.install(applicationContext, classLoader,
+                () -> refreshMediaState("native-systemui-media"));
         try {
             mediaSessionManager = (MediaSessionManager) applicationContext.getSystemService(
                     Context.MEDIA_SESSION_SERVICE);
             if (mediaSessionManager == null) {
-                PixelAodLog.log("Pixel semantic media adapter unavailable reason=no-manager");
+                PixelAodLog.log("Pixel fallback media adapter unavailable reason=no-manager");
                 return;
             }
             mediaSessionManager.addOnActiveSessionsChangedListener(
                     PixelClockSemanticAdapter::replaceControllers, null);
             replaceControllers(mediaSessionManager.getActiveSessions(null));
-            PixelAodLog.log("Pixel semantic media adapter installed rendererMode=PRIMARY");
+            PixelAodLog.log("Pixel fallback media adapter installed rendererMode=PRIMARY"
+                    + " authority=MediaSessionManager");
         } catch (Throwable t) {
-            PixelAodLog.log("Pixel semantic media adapter unavailable", t);
+            PixelAodLog.log("Pixel fallback media adapter unavailable", t);
         }
     }
 
@@ -147,6 +150,18 @@ final class PixelClockSemanticAdapter {
     }
 
     private static MediaData currentMediaData(Context context) {
+        NativeSystemUiMediaAdapter.Snapshot nativeMedia = NativeSystemUiMediaAdapter.snapshot();
+        if (nativeMedia.authoritative) {
+            if (!nativeMedia.present) {
+                return MediaData.empty();
+            }
+            return new MediaData(true, nativeMedia.packageName, nativeMedia.title,
+                    nativeMedia.artist, nativeMedia.appIcon);
+        }
+        return fallbackMediaData(context);
+    }
+
+    private static MediaData fallbackMediaData(Context context) {
         List<MediaController> controllers;
         synchronized (LOCK) {
             controllers = new ArrayList<>(CONTROLLERS);
@@ -157,6 +172,18 @@ final class PixelClockSemanticAdapter {
             }
         }
         return MediaData.empty();
+    }
+
+    static void clearSelectedUserState(String source) {
+        NativeSystemUiMediaAdapter.clearForSelectedUserChange(source);
+        Runnable listener;
+        synchronized (LOCK) {
+            activeMedia = MediaData.empty();
+            listener = changeListener;
+        }
+        if (listener != null) {
+            listener.run();
+        }
     }
 
     private static boolean isPlaying(MediaController controller) {
