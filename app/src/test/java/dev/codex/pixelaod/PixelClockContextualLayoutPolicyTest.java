@@ -68,4 +68,33 @@ public final class PixelClockContextualLayoutPolicyTest {
         assertEquals(336f, PixelClockContextualLayoutPolicy.lowerContentTop(
                 300f, true, 240f, 84, 56f, 12f), 0.001f);
     }
+
+    @Test
+    public void compactContentReclaimsHiddenContextualSlot() {
+        assertEquals(232f, PixelClockContextualLayoutPolicy.compactContentTopWithoutContextual(
+                300f, 220f, 12f), 0.001f);
+        assertEquals(200f, PixelClockContextualLayoutPolicy.compactContentTopWithoutContextual(
+                200f, 220f, 12f), 0.001f);
+    }
+
+    @Test
+    public void smallAodReservesWeatherSlotAcrossAsyncWeatherArrival() {
+        assertTrue(PixelClockContextualLayoutPolicy.reserveSmallAodWeatherSlot(true, true));
+        assertFalse(PixelClockContextualLayoutPolicy.reserveSmallAodWeatherSlot(false, true));
+        assertFalse(PixelClockContextualLayoutPolicy.reserveSmallAodWeatherSlot(true, false));
+    }
+
+    @Test
+    public void smallAodEntryDefersVisibleContextualPixelsUntilEndpoint() {
+        assertTrue(PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
+                true, true, true, true));
+        assertFalse(PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
+                false, true, true, true));
+        assertFalse(PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
+                true, false, true, true));
+        assertFalse(PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
+                true, true, false, true));
+        assertFalse(PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
+                true, true, true, false));
+    }
 }

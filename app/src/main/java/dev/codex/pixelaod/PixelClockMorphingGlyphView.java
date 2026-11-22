@@ -93,6 +93,11 @@ final class PixelClockMorphingGlyphView extends TextView {
         }
     }
 
+    void resetMorphStyleTarget() {
+        targetVariation = null;
+        targetColor = null;
+    }
+
     private static boolean isAodVariation(String variation) {
         return PixelClockFontPolicy.AOD_LARGE_VARIATION.equals(variation)
                 || PixelClockFontPolicy.AOD_SMALL_VARIATION.equals(variation);

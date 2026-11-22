@@ -1,7 +1,9 @@
 package dev.codex.pixelaod;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.view.View;
 
 import java.util.List;
 
@@ -36,8 +38,22 @@ final class ActiveClockRendererController {
         PixelClockPluginHostController.refreshAll(source);
     }
 
+    static boolean drawAodIntoNativePeekSurface(
+            Canvas canvas, View nativeSurface, String source) {
+        return PixelClockPluginHostController.drawAodIntoNativePeekSurface(
+                canvas, nativeSurface, source);
+    }
+
+    static void setPocketGuard(boolean blocked, String source) {
+        PixelClockPluginHostController.setPocketGuard(blocked, source);
+    }
+
     static void prepareAodToLockscreenTransition(String source) {
         PixelClockPluginHostController.prepareAodToLockscreenTransition(source);
+    }
+
+    static void repairFinishedAodToLockscreen(String source) {
+        PixelClockPluginHostController.repairFinishedAodToLockscreen(source);
     }
 
     static void prepareNonLockscreenAodEntry(String source) {
@@ -50,6 +66,10 @@ final class ActiveClockRendererController {
 
     static void prepareLockscreenEntry(String source) {
         PixelClockPluginHostController.prepareLockscreenEntry(source);
+    }
+
+    static void prepareNativeLockscreenReturn(String source) {
+        PixelClockPluginHostController.prepareNativeLockscreenReturn(source);
     }
 
     static void suppressForDirectGone(String source) {
