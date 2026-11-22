@@ -79,8 +79,8 @@ final class PixelClockMorphingGlyphView extends TextView {
         }
         targetVariation = variation;
         targetColor = color;
-        PixelClockFontPolicy.MorphStyleSpec style = PixelClockFontPolicy.morphStyle(
-                sceneForVariation(variation), isAodVariation(variation), color, animate, duration);
+        PixelClockFontPolicy.MorphStyleSpec style = new PixelClockFontPolicy.MorphStyleSpec(
+                variation, color, animate, duration);
         if (bridge != null) {
             bridge.setStyle(style, interpolator);
         } else {
