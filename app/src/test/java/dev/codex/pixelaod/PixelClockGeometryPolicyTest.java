@@ -15,7 +15,7 @@ public final class PixelClockGeometryPolicyTest {
                 PixelClockGeometryPolicy.Surface.LS_LARGE);
 
         assertEquals(.47f, target.baseWidthRatio, EPSILON);
-        assertEquals(.230f, target.topRatio, EPSILON);
+        assertEquals(.215f, target.topRatio, EPSILON);
         assertEquals(-10f, target.topDp, EPSILON);
         assertEquals(1.0f, target.scale, EPSILON);
         assertEquals(450f, target.weight, EPSILON);
@@ -31,7 +31,7 @@ public final class PixelClockGeometryPolicyTest {
                 PixelClockGeometryPolicy.Surface.AOD_LARGE);
 
         assertEquals(.47f, target.baseWidthRatio, EPSILON);
-        assertEquals(.230f, target.topRatio, EPSILON);
+        assertEquals(.215f, target.topRatio, EPSILON);
         assertEquals(-24f, target.topDp, EPSILON);
         assertEquals(.9f, target.scale, EPSILON);
         assertEquals(100f, target.weight, EPSILON);
@@ -46,10 +46,10 @@ public final class PixelClockGeometryPolicyTest {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.LS_SMALL);
 
-        assertEquals(.430f, target.scale, EPSILON);
-        assertEquals(.25f, target.centerRatio, EPSILON);
-        assertEquals(8f, target.centerDp, EPSILON);
-        assertEquals(.132f, target.topRatio, EPSILON);
+        assertEquals(.395f, target.scale, EPSILON);
+        assertEquals(.285f, target.centerRatio, EPSILON);
+        assertEquals(12f, target.centerDp, EPSILON);
+        assertEquals(.130f, target.topRatio, EPSILON);
         assertEquals(26f, target.topDp, EPSILON);
         assertEquals(500f, target.weight, EPSILON);
         assertEquals(96f, target.opsz, EPSILON);
@@ -63,10 +63,10 @@ public final class PixelClockGeometryPolicyTest {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.AOD_SMALL);
 
-        assertEquals(.430f, target.scale, EPSILON);
-        assertEquals(.25f, target.centerRatio, EPSILON);
+        assertEquals(.395f, target.scale, EPSILON);
+        assertEquals(.285f, target.centerRatio, EPSILON);
         assertEquals(10f, target.centerDp, EPSILON);
-        assertEquals(.132f, target.topRatio, EPSILON);
+        assertEquals(.130f, target.topRatio, EPSILON);
         assertEquals(10f, target.topDp, EPSILON);
         assertEquals(180f, target.weight, EPSILON);
         assertEquals(96f, target.opsz, EPSILON);
@@ -97,13 +97,13 @@ public final class PixelClockGeometryPolicyTest {
     @Test
     public void informationContentAndBurnInConstantsMatchDesignLiterals() {
         assertEquals(.75f, PixelClockGeometryPolicy.INFO_CENTER_RATIO, EPSILON);
-        assertEquals(-44f, PixelClockGeometryPolicy.LOCKSCREEN_INFO_X_DP, EPSILON);
-        assertEquals(-42f, PixelClockGeometryPolicy.AOD_INFO_X_DP, EPSILON);
-        assertEquals(.145f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
-        assertEquals(36f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
+        assertEquals(-24f, PixelClockGeometryPolicy.LOCKSCREEN_INFO_X_DP, EPSILON);
+        assertEquals(-22f, PixelClockGeometryPolicy.AOD_INFO_X_DP, EPSILON);
+        assertEquals(.144f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
+        assertEquals(35f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
         assertEquals(1f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
-        assertEquals(10f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
-        assertEquals(19f, PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP, EPSILON);
+        assertEquals(14f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
+        assertEquals(20f, PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP, EPSILON);
         assertEquals(2f, PixelClockGeometryPolicy.WEATHER_ICON_CONTENT_INSET_DP, EPSILON);
         assertEquals(4f, PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP, EPSILON);
         assertEquals(.255f, PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO, EPSILON);

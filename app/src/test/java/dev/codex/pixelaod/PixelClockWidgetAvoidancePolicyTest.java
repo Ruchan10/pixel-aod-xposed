@@ -19,6 +19,8 @@ public class PixelClockWidgetAvoidancePolicyTest {
         assertFalse(PixelClockWidgetAvoidancePolicy.isLockscreenWidgetCandidate(
                 "com.oplus.keyguard.security.widget.PinSimpleLockInputWidget", ""));
         assertFalse(PixelClockWidgetAvoidancePolicy.isLockscreenWidgetCandidate(
+                "com.oplus.systemui.keyguard.clock.big.widget.MyCustomizedFrameLayout", ""));
+        assertFalse(PixelClockWidgetAvoidancePolicy.isLockscreenWidgetCandidate(
                 "dev.codex.pixelaod.PixelClockHostView", "keyguard_widget"));
     }
 
