@@ -30,6 +30,10 @@ An Xposed module that brings a Google Pixel–style Always-On Display (AOD) and 
 ./gradlew :app:assembleDebug
 ```
 
+## Credits
+
+- **COUI Expressive (COE)** by [1-dot](https://github.com/1-dot) ([Telegram Group](https://t.me/couiexpressive)) — the Pixel clock and in-display fingerprint (UDFPS) implementations in this module are based on and adapted from COUI Expressive.
+
 ## License
 
-[MIT](LICENSE)
+All Rights Reserved. This repository is provided for personal learning and non-commercial exchange only; no open-source license is granted. All original rights to COUI Expressive belong to [1-dot](https://github.com/1-dot).
