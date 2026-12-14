@@ -31,9 +31,11 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.lang.ref.WeakReference;
 import java.util.Calendar;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -65,6 +67,7 @@ final class PixelClockHostView extends FrameLayout {
     private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.90f;
     private static final float LARGE_INFO_SIDE_GAP_DP = 10f;
     private static final float BATTERY_Y_OFFSET_DP = 8f;
+    private static final long NOTIFICATION_LIFT_ANIMATION_MS = 260L;
 
     private final PathInterpolator motionInterpolator =
             new PathInterpolator(PixelClockPresentationModel.MOTION_X1,
@@ -151,7 +154,22 @@ final class PixelClockHostView extends FrameLayout {
     private String lastTargetDiagnosticSignature;
     private String lastStyleSettingsSignature;
     private float contextualTargetTopPx;
+    private float lastCompactClockVisualTopPx;
     private float lastCompactClockVisualBottomPx;
+    private float lastCompactInfoBottomPx;
+    private WeakReference<View> notificationStackScrollerRef;
+    private float appliedLockscreenClockLiftPx;
+    private float cachedNotificationRowTopPx = Float.NaN;
+    private long lastNotificationRowScanMs;
+    private long lastScrollerMissLogMs;
+    private final Runnable notificationClearanceTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isAttachedToWindow()) {
+                applyLockscreenNotificationClearance();
+            }
+        }
+    };
     private boolean contextualSurfaceActive;
     private boolean deferredSmallContextualReveal;
     private boolean smallAodContextualTransitionInProgress;
@@ -1381,6 +1399,10 @@ final class PixelClockHostView extends FrameLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(notificationClearanceTick);
+        animate().cancel();
+        appliedLockscreenClockLiftPx = 0f;
+        setTranslationY(0f);
         detachLifecycle();
         super.onDetachedFromWindow();
     }
@@ -1771,6 +1793,7 @@ final class PixelClockHostView extends FrameLayout {
         applyInformationTargets(animate, duration, surface, metricSet, targets);
         applyContentTargets(animate, duration);
         applyBatteryTarget(animate, duration);
+        applyLockscreenNotificationClearance();
         updateAccessibilitySemantics();
     }
 
@@ -1956,6 +1979,8 @@ final class PixelClockHostView extends FrameLayout {
             compactClockBottomPx = compactClockVisualBottom(metricSet, glyphTargets, clockBurnY);
             if (presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL
                     && compactClockBottomPx > 0f) {
+                lastCompactClockVisualTopPx =
+                        compactClockVisualTop(metricSet, glyphTargets, clockBurnY);
                 lastCompactClockVisualBottomPx = compactClockBottomPx;
             }
         }
@@ -1968,6 +1993,13 @@ final class PixelClockHostView extends FrameLayout {
                 : PixelClockContextualLayoutPolicy.contextualTop(
                         dateY, contextualDateHeight, contextualWeatherVisible,
                         weatherY, contextualWeatherHeight, contextualGapPx);
+        if (!presentation.dozing()
+                && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL) {
+            lastCompactInfoBottomPx = Math.max(
+                    dateY + contextualDateHeight, weatherY + contextualWeatherHeight);
+        } else {
+            lastCompactInfoBottomPx = 0f;
+        }
         float xOffset = presentation.dozing() ? burnInX : 0f;
         float yOffset = presentation.dozing() ? burnInY : 0f;
         applyInformationTarget(dateGroup, dateX + xOffset, dateY + yOffset, animate, duration);
@@ -2230,6 +2262,166 @@ final class PixelClockHostView extends FrameLayout {
         return calculateLineTargets(glyphSet, surface);
     }
 
+    private void applyLockscreenNotificationClearance() {
+        boolean applicable = !presentation.dozing()
+                && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL
+                && isShown() && getAlpha() > 0.5f
+                && getWidth() > 0 && getHeight() > 0;
+        if (!applicable) {
+            removeCallbacks(notificationClearanceTick);
+            resetLockscreenClockLift();
+            return;
+        }
+        removeCallbacks(notificationClearanceTick);
+        postDelayed(notificationClearanceTick, 200L);
+        float clockGroupBottomPx = Math.max(lastCompactClockVisualBottomPx,
+                lastCompactInfoBottomPx);
+        if (clockGroupBottomPx <= 0f || lastCompactClockVisualTopPx <= 0f) {
+            resetLockscreenClockLift();
+            return;
+        }
+        View scroller = notificationStackScroller();
+        if (scroller == null) {
+            long now = SystemClock.uptimeMillis();
+            if (now - lastScrollerMissLogMs >= 2000L) {
+                lastScrollerMissLogMs = now;
+                PixelAodLog.log("lockscreen notification clearance: stack scroller not found");
+            }
+            resetLockscreenClockLift();
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastNotificationRowScanMs >= 200L) {
+            lastNotificationRowScanMs = now;
+            cachedNotificationRowTopPx = firstVisibleNotificationRowTopPx(scroller);
+        }
+        float gapDp = LockscreenNotificationClearancePolicy.clampGapDp(
+                PixelAodSettings.getFloat(getContext(),
+                        PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP,
+                        PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
+        float lift = LockscreenNotificationClearancePolicy.resolveClockLiftPx(
+                getHeight(), lastCompactClockVisualTopPx, clockGroupBottomPx,
+                cachedNotificationRowTopPx, dp(gapDp),
+                dp(LockscreenNotificationClearancePolicy.MIN_CLOCK_TOP_DP),
+                dp(LockscreenNotificationClearancePolicy.MAX_LIFT_DP));
+        if (Math.abs(lift - appliedLockscreenClockLiftPx) < 0.5f) {
+            return;
+        }
+        appliedLockscreenClockLiftPx = lift;
+        setLockscreenClockLift(lift, true);
+        PixelAodLog.log("lockscreen notification clearance clockLiftPx=" + lift
+                + " gapDp=" + gapDp
+                + " groupTop=" + lastCompactClockVisualTopPx
+                + " groupBottom=" + clockGroupBottomPx
+                + " rowTop=" + cachedNotificationRowTopPx);
+    }
+
+    private void setLockscreenClockLift(float lift, boolean animate) {
+        animate().cancel();
+        if (!animate) {
+            setTranslationY(lift);
+            return;
+        }
+        animate().translationY(lift)
+                .setDuration(NOTIFICATION_LIFT_ANIMATION_MS)
+                .setInterpolator(motionInterpolator)
+                .start();
+    }
+
+    private void resetLockscreenClockLift() {
+        if (Math.abs(appliedLockscreenClockLiftPx) < 0.5f) {
+            return;
+        }
+        appliedLockscreenClockLiftPx = 0f;
+        setLockscreenClockLift(0f, true);
+    }
+
+    private View notificationStackScroller() {
+        View cached = notificationStackScrollerRef != null
+                ? notificationStackScrollerRef.get() : null;
+        if (cached != null && cached.isAttachedToWindow()) {
+            return cached;
+        }
+        View found = findViewByResourceName(getRootView(), "notification_stack_scroller", 0);
+        if (found != null) {
+            notificationStackScrollerRef = new WeakReference<>(found);
+        }
+        return found;
+    }
+
+    private static View findViewByResourceName(View view, String name, int depth) {
+        if (view == null || depth > 16) {
+            return null;
+        }
+        if (name.equals(resourceEntryName(view))) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            int count = group.getChildCount();
+            for (int i = 0; i < count; i++) {
+                View found = findViewByResourceName(group.getChildAt(i), name, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String resourceEntryName(View view) {
+        try {
+            int id = view.getId();
+            if (id != View.NO_ID && id > 0) {
+                return view.getResources().getResourceEntryName(id);
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    private float firstVisibleNotificationRowTopPx(View scroller) {
+        int[] hostLoc = new int[2];
+        getLocationOnScreen(hostLoc);
+        float[] best = new float[]{Float.NaN};
+        scanNotificationRows(scroller, best, 0);
+        if (Float.isNaN(best[0])) {
+            return Float.NaN;
+        }
+        // Measure against the unlifted host origin so the clearance decision is stable across
+        // frames even while this view is translated up.
+        float baseHostTop = hostLoc[1] - getTranslationY();
+        return best[0] - baseHostTop;
+    }
+
+    private void scanNotificationRows(View view, float[] best, int depth) {
+        if (!(view instanceof ViewGroup) || depth > 10) {
+            return;
+        }
+        ViewGroup group = (ViewGroup) view;
+        int count = group.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != VISIBLE || child.getAlpha() <= 0.05f
+                    || child.getHeight() <= 0) {
+                continue;
+            }
+            String idName = resourceEntryName(child).toLowerCase(Locale.US);
+            String className = child.getClass().getName().toLowerCase(Locale.US);
+            if (idName.contains("expandablenotificationrow")
+                    || className.contains("expandablenotificationrow")) {
+                int[] loc = new int[2];
+                child.getLocationOnScreen(loc);
+                float top = loc[1];
+                if (Float.isNaN(best[0]) || top < best[0]) {
+                    best[0] = top;
+                }
+                continue;
+            }
+            scanNotificationRows(child, best, depth + 1);
+        }
+    }
+
     private float resolveLockscreenWidgetShiftUpPx(PixelClockGeometryPolicy.SurfaceTarget surface) {
         if (surface == null
                 || presentation.dozing()
@@ -2448,6 +2640,15 @@ final class PixelClockHostView extends FrameLayout {
                     + glyphWidth(glyphSet, i) * targets[i].scale);
         }
         return right;
+    }
+
+    private float compactClockVisualTop(GlyphSet glyphSet, GlyphTarget[] targets, float burnY) {
+        float top = Float.POSITIVE_INFINITY;
+        int count = Math.min(4, targets.length);
+        for (int i = 0; i < count; i++) {
+            top = Math.min(top, targets[i].y - burnY);
+        }
+        return Float.isInfinite(top) ? 0f : top;
     }
 
     private float compactClockVisualBottom(GlyphSet glyphSet, GlyphTarget[] targets, float burnY) {
