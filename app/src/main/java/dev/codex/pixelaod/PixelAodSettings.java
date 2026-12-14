@@ -53,6 +53,9 @@ public final class PixelAodSettings {
             PixelAodSettingsSchema.NOTIFICATION_OVERFLOW_STYLE_DOT;
     public static final String KEY_PIXEL_NOTIFICATION_PEEK =
             PixelAodSettingsSchema.KEY_PIXEL_NOTIFICATION_PEEK;
+    public static final String KEY_PEEK_STYLE = PixelAodSettingsSchema.KEY_PEEK_STYLE;
+    public static final String PEEK_STYLE_MATERIAL3 = PixelAodSettingsSchema.PEEK_STYLE_MATERIAL3;
+    public static final String PEEK_STYLE_CLASSIC = PixelAodSettingsSchema.PEEK_STYLE_CLASSIC;
     public static final String KEY_PIXEL_FINGERPRINT_ICON =
             PixelAodSettingsSchema.KEY_PIXEL_FINGERPRINT_ICON;
     public static final String KEY_UDFPS_HDR_PRESS_EFFECT =
@@ -72,6 +75,10 @@ public final class PixelAodSettings {
     public static final String KEY_LOCKSCREEN_WEIGHT = PixelAodSettingsSchema.KEY_LOCKSCREEN_WEIGHT;
     public static final String KEY_CLOCK_WIDTH = PixelAodSettingsSchema.KEY_CLOCK_WIDTH;
     public static final String KEY_CLOCK_ROUNDNESS = PixelAodSettingsSchema.KEY_CLOCK_ROUNDNESS;
+    public static final String KEY_CLOCK_STYLE = PixelAodSettingsSchema.KEY_CLOCK_STYLE;
+    public static final String CLOCK_STYLE_ANDROID_17 =
+            PixelAodSettingsSchema.CLOCK_STYLE_ANDROID_17;
+    public static final String CLOCK_STYLE_CLASSIC = PixelAodSettingsSchema.CLOCK_STYLE_CLASSIC;
     public static final String KEY_CLOCK_COLOR_MODE = PixelAodSettingsSchema.KEY_CLOCK_COLOR_MODE;
     public static final String CLOCK_COLOR_MODE_DYNAMIC = PixelAodSettingsSchema.CLOCK_COLOR_MODE_DYNAMIC;
     public static final String CLOCK_COLOR_MODE_WHITE = PixelAodSettingsSchema.CLOCK_COLOR_MODE_WHITE;
@@ -173,6 +180,16 @@ public final class PixelAodSettings {
     public static String getString(Context context, String key, String fallback) {
         String value = getValue(context, key);
         return value == null ? defaultString(key, fallback) : value;
+    }
+
+    public static boolean isClassicClockStyle(Context context) {
+        return CLOCK_STYLE_CLASSIC.equals(getString(
+                context, KEY_CLOCK_STYLE, CLOCK_STYLE_ANDROID_17));
+    }
+
+    public static boolean isClassicPeekStyle(Context context) {
+        return PEEK_STYLE_CLASSIC.equals(getString(
+                context, KEY_PEEK_STYLE, PEEK_STYLE_MATERIAL3));
     }
 
     public static float getFloat(Context context, String key, float fallback) {

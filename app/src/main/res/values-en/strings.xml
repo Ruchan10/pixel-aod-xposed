@@ -12,7 +12,7 @@
     <string name="title_weather_forecast_start_time">Start Time</string>
     <string name="title_weather_forecast_end_time">End Time</string>
     <string name="generic_weather_alert">Weather alert</string>
-    <string name="weather_tomorrow">Tmr</string>
+    <string name="weather_tomorrow">Tomorrow</string>
     <string name="weather_alert_permission_denied">Requires Breezy Weather permission</string>
     <string name="weather_forecast_permission_denied">Requires Breezy Weather permission</string>
     <string name="title_calendar_events">Calendar Events</string>
@@ -48,6 +48,10 @@
     <string name="title_lockscreen_weight">Lockscreen Weight</string>
     <string name="title_clock_width">Clock Width</string>
     <string name="title_clock_roundness">Clock Roundness</string>
+    <string name="title_clock_style">Clock Style</string>
+    <string name="desc_clock_style">Switch between Android 17 native and Classic Pixel layout</string>
+    <string name="clock_style_android17">Android 17 Native</string>
+    <string name="clock_style_classic">Classic Pixel</string>
     <string name="title_clock_color_mode">Lockscreen Clock Color</string>
     <string name="desc_clock_color_mode">Dynamic wallpaper accent or white</string>
     <string name="clock_color_mode_dynamic">Dynamic (Monet)</string>
@@ -64,6 +68,10 @@
     <string name="section_power_saving_enhancements">Power Saving</string>
     <string name="title_pixel_notification_peek">Pixel Notification Peek</string>
     <string name="desc_pixel_notification_peek">Pixel-style card for new notifications</string>
+    <string name="title_peek_style">Notification Peek Style</string>
+    <string name="desc_peek_style">Choose Material 3 rounded card or Classic pure-black text</string>
+    <string name="peek_style_material3">Material 3 Card</string>
+    <string name="peek_style_classic">Classic Pure-Black</string>
     <string name="title_notification_overflow_style">Notification Overflow Style</string>
     <string name="desc_notification_overflow_style">How extra AOD notification icons are collapsed</string>
     <string name="notification_overflow_plus_count">5 icons + count (+N)</string>
@@ -85,7 +93,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_aod">AOD</string>
     <string name="nav_system_ui">System</string>
-    <string name="system_ui_warning">Options affect SystemUI. Use the top-right restart button on Home to reload hooks.</string>
+    <string name="system_ui_warning">Options affect SystemUI. Use the top-left restart button on Home to reload hooks.</string>
     <string name="desc_page_clock">Weight, width, roundness, and color</string>
     <string name="desc_page_fingerprint">Icon, HDR press glow, and ripple</string>
     <string name="desc_page_at_a_glance">Weather, forecast, alerts, and calendar</string>

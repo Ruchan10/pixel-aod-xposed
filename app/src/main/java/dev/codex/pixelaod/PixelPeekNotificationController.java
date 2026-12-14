@@ -349,6 +349,7 @@ final class PixelPeekNotificationController {
                     + " nativeParent=" + parentChain(nativeView));
             return;
         }
+        boolean classicPeek = PixelAodSettings.isClassicPeekStyle(nativeView.getContext());
         PixelPeekNotificationView overlay = state.overlay.get();
         if (overlay == null || overlay.getParent() != host) {
             removeOverlay(overlay);
@@ -360,10 +361,11 @@ final class PixelPeekNotificationController {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             state.overlay = new WeakReference<>(overlay);
         }
-        overlay.setContent(state.content);
+        overlay.setContent(state.content, classicPeek);
         overlay.setVisibility(View.VISIBLE);
         overlay.bringToFront();
         overlay.setElevation(10_000f);
+        overlay.setTranslationZ(10_000f);
         if (overlay.getAlpha() < 1f) {
             overlay.animate().cancel();
         }

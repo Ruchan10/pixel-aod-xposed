@@ -290,6 +290,9 @@ fun PixelAodPage(
     title: String,
     subtitle: String = "",
     badgeText: String? = null,
+    leadingIcon: ImageVector? = null,
+    leadingDescription: String? = null,
+    onLeadingAction: (() -> Unit)? = null,
     actionIcon: ImageVector? = null,
     actionDescription: String? = null,
     onAction: (() -> Unit)? = null,
@@ -316,7 +319,7 @@ fun PixelAodPage(
                     .fillMaxWidth()
                     .heightIn(min = if (isRoot) 72.dp else 60.dp)
                     .padding(
-                        start = if (isRoot) 20.dp else 8.dp,
+                        start = if (isRoot && leadingIcon == null) 20.dp else 16.dp,
                         end = 16.dp,
                         top = if (isRoot) 12.dp else 4.dp,
                         bottom = 6.dp
@@ -338,6 +341,25 @@ fun PixelAodPage(
                                 contentDescription = backDescription,
                                 tint = s.onSurface,
                                 modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                } else if (leadingIcon != null && onLeadingAction != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = s.secondaryContainer,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onLeadingAction)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = leadingIcon,
+                                contentDescription = leadingDescription,
+                                tint = s.onSecondaryContainer,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -1166,30 +1188,18 @@ fun PixelAodSliderRow(
                         shape = CircleShape,
                         color = if (canReset) s.secondaryContainer else s.block.copy(alpha = 0.5f),
                         modifier = Modifier
+                            .size(28.dp)
                             .clip(CircleShape)
                             .clickable(enabled = canReset, onClick = onReset)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.RestartAlt,
                                 contentDescription = resetLabel,
                                 tint = if (canReset) s.onSecondaryContainer
                                 else s.onSurfaceVariant.copy(alpha = 0.38f),
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            if (!resetLabel.isNullOrEmpty()) {
-                                Text(
-                                    text = resetLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (canReset) s.onSecondaryContainer
-                                    else s.onSurfaceVariant.copy(alpha = 0.38f),
-                                    maxLines = 1
-                                )
-                            }
                         }
                     }
                     Spacer(modifier = Modifier.width(6.dp))

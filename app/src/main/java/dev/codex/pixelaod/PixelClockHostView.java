@@ -72,8 +72,12 @@ final class PixelClockHostView extends FrameLayout {
     private static final float COMPACT_COLON_TRACKING_SCALE = 0.55f;
     private static final float LARGE_LINE_WIDTH_RATIO = 0.82f;
     private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.80f;
+    private static final float CLASSIC_LARGE_INFO_WIDTH_MULTIPLIER = 1.90f;
     private static final float LARGE_INFO_SIDE_GAP_DP = 8f;
+    private static final float CLASSIC_LARGE_INFO_SIDE_GAP_DP = 10f;
     private static final float BATTERY_Y_OFFSET_DP = 0f;
+    private static final float CLASSIC_BATTERY_Y_OFFSET_DP = 8f;
+    private static final float CLASSIC_BATTERY_BOTTOM_MARGIN_DP = 44f;
     private static final long NOTIFICATION_LIFT_ANIMATION_MS = 260L;
 
     private final PathInterpolator motionInterpolator =
@@ -901,7 +905,8 @@ final class PixelClockHostView extends FrameLayout {
         int infoWeight = contextualInfoWeight(card);
         applyContextualIconGeometry(ContextualAtAGlancePresentation.displayed(contextualGroup));
         int contextualAccent = PixelClockVisualStylePolicy.contextualAccentColor(
-                presentation.visualScene(), presentation.dozing(), monetColor, aodMonetColor);
+                presentation.visualScene(), presentation.dozing(), monetColor, aodMonetColor,
+                isClassicClockStyle());
         boolean deferSmallEntryReveal =
                 PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
                         aodEntryInProgress || smallAodContextualTransitionInProgress,
@@ -910,7 +915,7 @@ final class PixelClockHostView extends FrameLayout {
                         card.isVisible());
         boolean changed = ContextualAtAGlancePresentation.apply(
                 getContext(), contextualGroup, contextualIconView, contextualView, card,
-                contextualAccent, contextualAccent, textSizeDp, infoWeight,
+                contextualAccent, contextualAccent, textSizeDp, dpFloat(textSizeDp), infoWeight,
                 animate && surfaceVisible && !deferSmallEntryReveal,
                 this::onContextualDisplayedContentChanged,
                 source == null ? "pixel-contextual" : source);
@@ -1010,6 +1015,7 @@ final class PixelClockHostView extends FrameLayout {
         ContextualAtAGlanceCard displayedCard =
                 ContextualAtAGlancePresentation.displayed(contextualGroup);
         applyContextualIconGeometry(displayedCard);
+        stableLargeForecastContentWidthPx = Float.NaN;
         updateStableLargeForecastCard(displayedCard);
         primeContextualGeometryTarget(displayedCard);
         contextualGroup.requestLayout();
@@ -1044,8 +1050,13 @@ final class PixelClockHostView extends FrameLayout {
         if (presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL) {
             return;
         }
-        float top = getHeight() * PixelClockGeometryPolicy.INFO_Y_RATIO
-                + dp(PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        boolean classicCompact = useClassicLowerCompactAnchors();
+        float top = getHeight() * (classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
+                : PixelClockGeometryPolicy.INFO_Y_RATIO)
+                + dp(classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
+                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
         if (presentation.dozing()) {
             top += compactAodVerticalOffsetPx();
         }
@@ -1069,8 +1080,7 @@ final class PixelClockHostView extends FrameLayout {
         }
         float contextualX = PresentationLayoutDirectionPolicy.startAlignedX(
                 getWidth(), contextualGroup.getMeasuredWidth(),
-                PixelCompactLayout.pixelHostContentLeft(
-                        getResources().getDisplayMetrics().density), isRtl());
+                dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP), isRtl());
         float xOffset = presentation.dozing() ? burnInX : 0f;
         float yOffset = presentation.dozing() ? burnInY : 0f;
         contextualTargetTopPx = contextualY + yOffset;
@@ -1110,8 +1120,10 @@ final class PixelClockHostView extends FrameLayout {
                 ? displayedCard : ContextualAtAGlanceCard.none();
         boolean applicationIcon = safe.kind == ContextualAtAGlanceCard.Kind.CALENDAR_EVENT
                 && ContextualAtAGlanceCalendarIcon.usesApplicationIcon(getContext());
-        ContextualAtAGlanceCalendarIcon.applyGeometry(contextualIconView, getContext(),
+        int iconDp = ContextualAtAGlanceCalendarIcon.iconSizeDp(
                 contextualTextSizeDp(safe), applicationIcon);
+        ContextualAtAGlanceCalendarIcon.applyGeometryPx(
+                contextualIconView, dp(iconDp), applicationIcon);
     }
 
     private int contextualTextSizeDp(ContextualAtAGlanceCard card) {
@@ -1157,6 +1169,9 @@ final class PixelClockHostView extends FrameLayout {
             notificationIconRow.addView(iconView, overflowIndex < 0
                     ? notificationIconRow.getChildCount() : overflowIndex, params);
         }
+        boolean classicStyle = isClassicClockStyle();
+        int classicTint = classicStyle
+                ? PixelAodTypography.resolveMaterialInfoColor(getContext()) : Color.WHITE;
         int iconIndex = 0;
         for (int childIndex = 0; childIndex < notificationIconRow.getChildCount(); childIndex++) {
             View child = notificationIconRow.getChildAt(childIndex);
@@ -1166,7 +1181,11 @@ final class PixelClockHostView extends FrameLayout {
             ImageView iconView = (ImageView) child;
             Drawable icon = iconIndex < count ? lastNotificationIcons.get(iconIndex) : null;
             iconView.setImageDrawable(icon);
-            iconView.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+            if (classicStyle) {
+                iconView.setColorFilter(classicTint, PorterDuff.Mode.SRC_IN);
+            } else {
+                iconView.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+            }
             iconView.setVisibility(icon == null ? GONE : VISIBLE);
             iconIndex++;
         }
@@ -1965,17 +1984,18 @@ final class PixelClockHostView extends FrameLayout {
             float centeredGap = ((1f - dozingScale)
                     * (getWidth() * surface.baseWidthRatio * 1.82f) / 2f)
                     + getHeight() * surface.topRatio;
+            float sideGapPx = dp(largeInfoSideGapDp());
             float pairStart = Math.max(dp(16), (getWidth()
-                    - (dateWidth + dp(LARGE_INFO_SIDE_GAP_DP) + weatherWidth)) / 2f);
+                    - (dateWidth + sideGapPx + weatherWidth)) / 2f);
             if (rtl) {
                 weatherX = pairStart;
-                dateX = weatherX + weatherWidth + dp(LARGE_INFO_SIDE_GAP_DP);
+                dateX = weatherX + weatherWidth + sideGapPx;
             } else {
                 dateX = pairStart;
-                weatherX = dateX + dateWidth + dp(LARGE_INFO_SIDE_GAP_DP);
+                weatherX = dateX + dateWidth + sideGapPx;
             }
             float widgetShiftUp = resolveLockscreenWidgetShiftUpPx(surface);
-            dateY = getWidth() * surface.baseWidthRatio * LARGE_INFO_WIDTH_MULTIPLIER
+            dateY = getWidth() * surface.baseWidthRatio * largeInfoWidthMultiplier()
                     * dozingScale + centeredGap - widgetShiftUp;
             weatherY = dateY;
             ContextualAtAGlanceCard displayedContextual =
@@ -2051,8 +2071,7 @@ final class PixelClockHostView extends FrameLayout {
                     + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
             contextualX = PresentationLayoutDirectionPolicy.startAlignedX(
                     getWidth(), contextualGroup.getMeasuredWidth(),
-                    PixelCompactLayout.pixelHostContentLeft(
-                            getResources().getDisplayMetrics().density), rtl);
+                    dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP), rtl);
             contextualGapPx = dp(PixelAodVisualStyle.PIXEL_COMPACT_INFO_TO_EVENT_GAP_DP);
         }
         float compactClockBottomPx = 0f;
@@ -2167,8 +2186,7 @@ final class PixelClockHostView extends FrameLayout {
                 || (content.kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA
                 && content.notificationIconCount() > 0));
         boolean rtl = isRtl();
-        float startInset = PixelCompactLayout.pixelHostContentLeft(
-                getResources().getDisplayMetrics().density);
+        float startInset = dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP);
         float notificationBaseX = PresentationLayoutDirectionPolicy.startAlignedX(
                 getWidth(), notificationIconRow.getMeasuredWidth(), startInset, rtl) + burnInX;
         float mediaBaseX = PresentationLayoutDirectionPolicy.startAlignedX(
@@ -2252,11 +2270,16 @@ final class PixelClockHostView extends FrameLayout {
 
     private void applyBatteryTarget(boolean animate, long duration) {
         boolean visible = presentation.dozing() && batteryEnabled;
+        boolean classicStyle = isClassicClockStyle();
+        float marginBottomDp = classicStyle
+                ? CLASSIC_BATTERY_BOTTOM_MARGIN_DP
+                : PixelClockGeometryPolicy.BATTERY_BOTTOM_MARGIN_DP;
+        float offsetDp = classicStyle ? CLASSIC_BATTERY_Y_OFFSET_DP : BATTERY_Y_OFFSET_DP;
         float x = Math.max(0f, (getWidth() - batteryView.getMeasuredWidth()) / 2f)
                 + (presentation.dozing() ? burnInX * PixelClockGeometryPolicy.BATTERY_BURN_IN_X_SCALE
                 : 0f);
-        float y = getHeight() - dp(PixelClockGeometryPolicy.BATTERY_BOTTOM_MARGIN_DP)
-                - batteryView.getMeasuredHeight() + dp(BATTERY_Y_OFFSET_DP)
+        float y = getHeight() - dp(marginBottomDp)
+                - batteryView.getMeasuredHeight() + dp(offsetDp)
                 + (presentation.dozing()
                 ? -Math.abs(burnInY) * PixelClockGeometryPolicy.BATTERY_BURN_IN_Y_SCALE : 0f);
         applyViewTarget(batteryView, x, y, visible ? 1f : 0f, animate, duration);
@@ -2314,14 +2337,19 @@ final class PixelClockHostView extends FrameLayout {
         if (getWidth() <= 0 || getHeight() <= 0) {
             return 0;
         }
-        PixelClockGeometryPolicy.SurfaceTarget surface = PixelClockGeometryPolicy.LS_SMALL;
+        boolean classicStyle = isClassicClockStyle();
+        boolean classicCompact = useClassicLowerCompactAnchors();
+        PixelClockGeometryPolicy.SurfaceTarget surface = classicStyle
+                ? PixelClockGeometryPolicy.LS_SMALL_CLASSIC
+                : (classicCompact
+                        ? PixelClockGeometryPolicy.LS_SMALL_LOWER
+                        : PixelClockGeometryPolicy.LS_SMALL);
         float unliftedClockTopPx = getHeight() * surface.topRatio + dp(surface.topDp);
         float digitHeightPx = maxCompactDigitVisualHeightPx(compactSet) * surface.scale;
         if (digitHeightPx <= 0f) {
             digitHeightPx = dp(60f);
         }
         float unliftedClockBottomPx = unliftedClockTopPx + digitHeightPx;
-        boolean classicCompact = useClassicLowerCompactAnchors();
         float unliftedInfoTopPx = getHeight() * (classicCompact
                 ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
                 : PixelClockGeometryPolicy.INFO_Y_RATIO)
@@ -2473,8 +2501,13 @@ final class PixelClockHostView extends FrameLayout {
         float unliftedClockTopPx = getHeight() * surface.topRatio + dp(surface.topDp);
         float unliftedClockBottomPx = unliftedClockTopPx
                 + maxCompactDigitVisualHeightPx(glyphSet) * surface.scale;
-        float unliftedInfoTopPx = getHeight() * PixelClockGeometryPolicy.INFO_Y_RATIO
-                + dp(PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        boolean classicCompact = useClassicLowerCompactAnchors();
+        float unliftedInfoTopPx = getHeight() * (classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
+                : PixelClockGeometryPolicy.INFO_Y_RATIO)
+                + dp(classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
+                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(false);
         boolean weatherVisible = weatherView.getVisibility() == VISIBLE
@@ -2627,7 +2660,7 @@ final class PixelClockHostView extends FrameLayout {
         float clockTop = ((1f - scale) * (1.82f * baseWidth) / 2f)
                 + getHeight() * surface.topRatio + dp(surface.topDp);
         float centeredGap = getHeight() * surface.topRatio;
-        float dateTop = getWidth() * surface.baseWidthRatio * LARGE_INFO_WIDTH_MULTIPLIER
+        float dateTop = getWidth() * surface.baseWidthRatio * largeInfoWidthMultiplier()
                 + centeredGap;
         float dateHeight = Math.max(dateGroup.getMeasuredHeight(), dp(26));
         return PixelClockWidgetAvoidancePolicy.resolveVerticalShiftUpPx(
@@ -2719,6 +2752,35 @@ final class PixelClockHostView extends FrameLayout {
         float top = ((1f - scale) * (1.82f * baseWidth) / 2f)
                 + height * surface.topRatio + dp(surface.topDp) - widgetShiftUp;
         float centerX = width / 2f;
+        if (isClassicClockStyle()) {
+            float lineWidth = baseWidth * LARGE_LINE_WIDTH_RATIO * scale;
+            float tracking = baseWidth * scale * surface.trackingFactor;
+            float firstWidth = glyphWidth(glyphSet, 0) * scale;
+            float secondWidth = glyphWidth(glyphSet, 1) * scale;
+            float thirdWidth = glyphWidth(glyphSet, 2) * scale;
+            float fourthWidth = glyphWidth(glyphSet, 3) * scale;
+            float leftPairStart = centerX - (firstWidth + tracking + secondWidth) / 2f;
+            float rightPairStart = centerX - (thirdWidth + tracking + fourthWidth) / 2f;
+            float hitPadding = dpFloat(12f);
+            largeClockHitBounds.set(
+                    Math.min(leftPairStart, rightPairStart) - hitPadding,
+                    top - hitPadding,
+                    Math.max(leftPairStart + firstWidth + tracking + secondWidth,
+                            rightPairStart + thirdWidth + tracking + fourthWidth) + hitPadding,
+                    top + lineWidth * 2f + dpFloat(24f));
+            float burnX = presentation.dozing() ? burnInX : 0f;
+            float burnY = presentation.dozing() ? burnInY : 0f;
+            return new GlyphTarget[]{
+                    new GlyphTarget(leftPairStart + burnX, top + burnY, scale, 1f),
+                    new GlyphTarget(leftPairStart + firstWidth + tracking + burnX,
+                            top + burnY, scale, 1f),
+                    new GlyphTarget(rightPairStart + burnX, top + lineWidth + burnY, scale, 1f),
+                    new GlyphTarget(rightPairStart + thirdWidth + tracking + burnX,
+                            top + lineWidth + burnY, scale, 1f),
+                    new GlyphTarget(centerX + burnX, top + lineWidth / 2f + burnY,
+                            LARGE_COLON_SCALE, 0f)
+            };
+        }
         Rect bounds = new Rect();
         float[] inkWidths = new float[4];
         float[] inkCenterOffsets = new float[4];
@@ -2852,6 +2914,10 @@ final class PixelClockHostView extends FrameLayout {
                 || presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL) {
             return 0f;
         }
+        if (isClassicClockStyle()) {
+            return dp(PixelClockGeometryPolicy.AOD_SMALL_CLASSIC.topDp
+                    - PixelClockGeometryPolicy.LS_SMALL_CLASSIC.topDp);
+        }
         return dp(PixelClockGeometryPolicy.AOD_SMALL.topDp
                 - PixelClockGeometryPolicy.LS_SMALL.topDp);
     }
@@ -2915,9 +2981,24 @@ final class PixelClockHostView extends FrameLayout {
      * weight-only LS-to-AOD handoff cannot reflow digit slots after the visible weight morph.
      * Large-to-Small still changes metric sets normally; only the doze weight variant is frozen.
      */
+    private boolean isClassicClockStyle() {
+        return PixelAodSettings.isClassicClockStyle(getContext());
+    }
+
+    private float largeInfoWidthMultiplier() {
+        return isClassicClockStyle()
+                ? CLASSIC_LARGE_INFO_WIDTH_MULTIPLIER : LARGE_INFO_WIDTH_MULTIPLIER;
+    }
+
+    private float largeInfoSideGapDp() {
+        return isClassicClockStyle()
+                ? CLASSIC_LARGE_INFO_SIDE_GAP_DP : LARGE_INFO_SIDE_GAP_DP;
+    }
+
     private GlyphSet metricGlyphSet() {
         PixelClockFontPolicy.FallbackSet metricSet = PixelClockFontPolicy.metricSetFor(
-                presentation.visualScene(), presentation.dozing(), morphRuntime != null);
+                presentation.visualScene(), presentation.dozing(), morphRuntime != null,
+                isClassicClockStyle());
         switch (metricSet) {
             case AOD_LARGE:
                 return aodLargeSet;
@@ -2932,6 +3013,9 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private boolean useClassicLowerCompactAnchors() {
+        if (isClassicClockStyle()) {
+            return true;
+        }
         if (PixelAodSettings.getBoolean(getContext(),
                 PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true)) {
             return false;
@@ -2943,24 +3027,35 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private PixelClockGeometryPolicy.SurfaceTarget currentSurfaceTarget() {
+        boolean classicStyle = isClassicClockStyle();
         boolean classicCompact = useClassicLowerCompactAnchors();
         if (presentation.dozing()) {
             if (presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE) {
-                return PixelClockGeometryPolicy.AOD_LARGE;
+                return classicStyle
+                        ? PixelClockGeometryPolicy.AOD_LARGE_CLASSIC
+                        : PixelClockGeometryPolicy.AOD_LARGE;
+            }
+            if (classicStyle) {
+                return PixelClockGeometryPolicy.AOD_SMALL_CLASSIC;
             }
             return classicCompact
-                    ? PixelClockGeometryPolicy.AOD_SMALL_CLASSIC
+                    ? PixelClockGeometryPolicy.AOD_SMALL_LOWER
                     : PixelClockGeometryPolicy.AOD_SMALL;
         }
         switch (presentation.visualScene()) {
             case LARGE:
-                return PixelClockGeometryPolicy.LS_LARGE;
+                return classicStyle
+                        ? PixelClockGeometryPolicy.LS_LARGE_CLASSIC
+                        : PixelClockGeometryPolicy.LS_LARGE;
             case IMMERSED:
                 return PixelClockGeometryPolicy.LS_IMMERSED;
             case SMALL:
             default:
+                if (classicStyle) {
+                    return PixelClockGeometryPolicy.LS_SMALL_CLASSIC;
+                }
                 return classicCompact
-                        ? PixelClockGeometryPolicy.LS_SMALL_CLASSIC
+                        ? PixelClockGeometryPolicy.LS_SMALL_LOWER
                         : PixelClockGeometryPolicy.LS_SMALL;
         }
     }
@@ -3009,9 +3104,10 @@ final class PixelClockHostView extends FrameLayout {
         // is already constructed with its resolved fallback color, so an ImageView tint would
         // only destroy multicolor provider icons.
         weatherIconView.setImageTintList(null);
+        boolean classicStyle = isClassicClockStyle();
         if (presentation.dozing()) {
             int contextualColor = PixelClockVisualStylePolicy.contextualAccentColor(
-                    presentation.visualScene(), true, monetColor, aodMonetColor);
+                    presentation.visualScene(), true, monetColor, aodMonetColor, classicStyle);
             ContextualAtAGlancePresentation.restyleDisplayed(
                     contextualGroup, contextualIconView, contextualView,
                     contextualColor, contextualColor);
@@ -3025,8 +3121,10 @@ final class PixelClockHostView extends FrameLayout {
         // ContextualAtAGlancePresentation owns AOD-only leave styling. In a non-dozing frame the
         // row may still be visually fading out even though its target tag is already NONE; do not
         // repaint those old pixels with the lockscreen accent before they disappear.
-        notificationOverflowView.setTextColor(PixelClockVisualStylePolicy.notificationOverflowColor(
-                Color.WHITE));
+        int overflowColor = classicStyle
+                ? PixelAodTypography.resolveMaterialInfoColor(getContext()) : Color.WHITE;
+        notificationOverflowView.setTextColor(
+                PixelClockVisualStylePolicy.notificationOverflowColor(overflowColor));
         mediaTitleView.setTextColor(Color.WHITE);
         mediaArtistView.setTextColor(Color.WHITE);
         mediaAppIconView.setImageTintList(ColorStateList.valueOf(Color.WHITE));
@@ -3044,10 +3142,14 @@ final class PixelClockHostView extends FrameLayout {
         float roundness = PixelAodSettings.getFloat(getContext(),
                 PixelAodSettings.KEY_CLOCK_ROUNDNESS, PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS);
         return PixelClockFontPolicy.variationFor(
-                scene, dozing, lockscreenWeight, aodWeight, width, roundness);
+                scene, dozing, lockscreenWeight, aodWeight, width, roundness,
+                isClassicClockStyle());
     }
 
     void refreshStyleFromSettings(String source) {
+        String clockStyle = PixelAodSettings.getString(getContext(),
+                PixelAodSettings.KEY_CLOCK_STYLE,
+                PixelAodSettings.CLOCK_STYLE_ANDROID_17);
         String largeVar = currentClockVariation(PixelClockPresentationModel.Scene.LARGE, false);
         String smallVar = currentClockVariation(PixelClockPresentationModel.Scene.SMALL, false);
         String aodLargeVar = currentClockVariation(PixelClockPresentationModel.Scene.LARGE, true);
@@ -3066,7 +3168,7 @@ final class PixelClockHostView extends FrameLayout {
         String overflowStyle = PixelAodSettings.getString(getContext(),
                 PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
                 PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT);
-        String signature = largeVar + "|" + smallVar + "|" + aodLargeVar + "|"
+        String signature = clockStyle + "|" + largeVar + "|" + smallVar + "|" + aodLargeVar + "|"
                 + aodSmallVar + "|" + colorMode + "|" + notificationGapDp + "|"
                 + burnInDisabled + "|" + raiseLockscreenNotifications + "|" + overflowStyle;
         refreshBatteryText();
@@ -3080,6 +3182,8 @@ final class PixelClockHostView extends FrameLayout {
         applyGlyphSetVariation(aodLargeSet, aodLargeVar);
         applyGlyphSetVariation(aodCompactSet, aodSmallVar);
         if (!firstInit) {
+            stableLargeForecastContentWidthPx = Float.NaN;
+            informationShadowApplied = null;
             if (clockBaseWidth > 0) {
                 setClockBaseSize(clockBaseWidth * PixelClockGeometryPolicy.LS_LARGE.baseWidthRatio);
             }
@@ -3091,8 +3195,10 @@ final class PixelClockHostView extends FrameLayout {
             if (!lastNotificationIcons.isEmpty()) {
                 setNotificationIcons(lastNotificationIcons);
             }
+            updateInformationShadow();
             updateMonetColor();
             scheduleApplyTargets(false);
+            LockscreenStackPositionController.requestRefresh("clock-style-refresh");
         }
     }
 
@@ -3133,7 +3239,8 @@ final class PixelClockHostView extends FrameLayout {
     private void updateInformationShadow() {
         boolean apply = PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 presentation.visualScene(), presentation.dozing(), presentation.partialAod(),
-                presentation.content().kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA);
+                presentation.content().kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA,
+                isClassicClockStyle());
         if (informationShadowApplied != null && informationShadowApplied == apply) {
             return;
         }
@@ -3433,7 +3540,9 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private void syncLargeSetFontFeatures(boolean largeScene) {
-        String desired = (morphRuntime == null || largeScene) ? "" : TABULAR_NUMBERS;
+        String desired = isClassicClockStyle()
+                ? TABULAR_NUMBERS
+                : ((morphRuntime == null || largeScene) ? "" : TABULAR_NUMBERS);
         if (desired.equals(appliedLargeSetFontFeature)) {
             return;
         }

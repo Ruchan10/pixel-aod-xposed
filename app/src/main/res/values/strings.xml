@@ -12,7 +12,7 @@
     <string name="title_weather_forecast_start_time">开始时间</string>
     <string name="title_weather_forecast_end_time">结束时间</string>
     <string name="generic_weather_alert">天气预警</string>
-    <string name="weather_tomorrow">明日</string>
+    <string name="weather_tomorrow">明天</string>
     <string name="weather_alert_permission_denied">需要 Breezy Weather 数据权限</string>
     <string name="weather_forecast_permission_denied">需要 Breezy Weather 数据权限</string>
     <string name="title_calendar_events">日历日程</string>
@@ -48,6 +48,10 @@
     <string name="title_lockscreen_weight">锁屏字重</string>
     <string name="title_clock_width">时钟字宽</string>
     <string name="title_clock_roundness">时钟圆角</string>
+    <string name="title_clock_style">时钟样式</string>
+    <string name="desc_clock_style">切换 Android 17 原生与经典 Pixel 布局</string>
+    <string name="clock_style_android17">Android 17 原生</string>
+    <string name="clock_style_classic">经典 Pixel</string>
     <string name="title_clock_color_mode">锁屏时钟配色</string>
     <string name="desc_clock_color_mode">跟随壁纸动态取色或纯白</string>
     <string name="clock_color_mode_dynamic">动态壁纸 (Monet)</string>
@@ -64,6 +68,10 @@
     <string name="section_power_saving_enhancements">省电模式增强</string>
     <string name="title_pixel_notification_peek">Pixel 通知卡片</string>
     <string name="desc_pixel_notification_peek">新通知使用 Pixel 风格息屏卡片</string>
+    <string name="title_peek_style">通知卡片样式</string>
+    <string name="desc_peek_style">选择 Material 3 圆角卡片或经典纯黑文本</string>
+    <string name="peek_style_material3">Material 3 卡片</string>
+    <string name="peek_style_classic">经典纯黑文本</string>
     <string name="title_notification_overflow_style">通知图标折叠样式</string>
     <string name="desc_notification_overflow_style">超出上限时的息屏通知图标显示方式</string>
     <string name="notification_overflow_plus_count">5 个图标 + 数字 (+N)</string>
@@ -85,7 +93,7 @@
     <string name="nav_home">主页</string>
     <string name="nav_aod">AOD</string>
     <string name="nav_system_ui">系统</string>
-    <string name="system_ui_warning">此页选项作用于 SystemUI，开关模块后可在主页右上角重启 SystemUI。</string>
+    <string name="system_ui_warning">此页选项作用于 SystemUI，开关模块后可在主页左上角重启 SystemUI。</string>
     <string name="desc_page_clock">字重、字宽、圆角与配色</string>
     <string name="desc_page_fingerprint">图标替换、HDR 高亮与解锁涟漪</string>
     <string name="desc_page_at_a_glance">天气、预报、预警与日程</string>

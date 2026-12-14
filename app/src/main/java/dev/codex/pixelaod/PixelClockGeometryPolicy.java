@@ -27,9 +27,11 @@ public final class PixelClockGeometryPolicy {
     public static final float LARGE_DIGIT_VERTICAL_BUFFER_DP = 8f;
     /** Android 17 Small Clock keeps zero vertical shift between Lockscreen and AOD. */
     public static final float AOD_SMALL_VERTICAL_SHIFT_DP = 0f;
+    /** Classic Small AOD shifts the upper stack 16 dp upward from lockscreen baseline. */
+    public static final float CLASSIC_AOD_SMALL_VERTICAL_SHIFT_DP = -16f;
     /** Painted compact clock edge shares the contextual/media/notification content column. */
     public static final float AOD_SMALL_PAINTED_LEADING_DP = PARTIAL_CONTENT_X_DP;
-    /** Classic lower compact anchors used when lockscreen notification raising is turned off. */
+    /** Classic lower compact anchors used in Classic style or when raising notifications is off. */
     public static final float CLASSIC_SMALL_TOP_RATIO = .130f;
     public static final float CLASSIC_SMALL_TOP_DP = 26f;
     public static final float CLASSIC_INFO_Y_RATIO = .144f;
@@ -96,23 +98,36 @@ public final class PixelClockGeometryPolicy {
     }
 
     public static final SurfaceTarget LS_LARGE = new SurfaceTarget(
-            .44f, .280f, 0f, 1.0f, 0f, 0f, 500f, 144f, 0f,
+            .47f, .255f, 0f, 1.0f, 0f, 0f, 500f, 144f, 0f,
             0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_LARGE = new SurfaceTarget(
-            .44f, .280f, 0f, .88f, 0f, 0f, 200f, 144f, 0f,
+            .47f, .255f, 0f, .86f, 0f, 0f, 200f, 144f, 0f,
             0f, 0f, AOD_WDTH, true);
+    public static final SurfaceTarget LS_LARGE_CLASSIC = new SurfaceTarget(
+            .47f, .215f, -10f, 1.0f, 0f, 0f, 450f, 144f, -.07f,
+            0f, 0f, WDTH, false);
+    public static final SurfaceTarget AOD_LARGE_CLASSIC = new SurfaceTarget(
+            .47f, .215f, -24f, .9f, 0f, 0f, 100f, 144f, -.06f,
+            0f, 0f, WDTH, true);
     public static final SurfaceTarget LS_SMALL = new SurfaceTarget(
-            0f, .060f, 22f, .395f, .285f, 12f, 500f, 96f, -.09f,
+            0f, .060f, 22f, .460f, .285f, 12f, 500f, 96f, -.09f,
             0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_SMALL = new SurfaceTarget(
-            0f, .060f, 22f + AOD_SMALL_VERTICAL_SHIFT_DP, .395f, .285f, 10f, 200f, 96f, -.09f,
+            0f, .060f, 22f + AOD_SMALL_VERTICAL_SHIFT_DP, .460f, .285f, 10f, 200f, 96f, -.09f,
             0f, 0f, AOD_WDTH, true);
+    public static final SurfaceTarget LS_SMALL_LOWER = new SurfaceTarget(
+            0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP, .460f, .285f, 12f,
+            500f, 96f, -.09f, 0f, 0f, WDTH, false);
+    public static final SurfaceTarget AOD_SMALL_LOWER = new SurfaceTarget(
+            0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP + AOD_SMALL_VERTICAL_SHIFT_DP,
+            .460f, .285f, 10f, 200f, 96f, -.09f, 0f, 0f, AOD_WDTH, true);
     public static final SurfaceTarget LS_SMALL_CLASSIC = new SurfaceTarget(
             0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP, .395f, .285f, 12f,
             500f, 96f, -.09f, 0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_SMALL_CLASSIC = new SurfaceTarget(
-            0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP + AOD_SMALL_VERTICAL_SHIFT_DP,
-            .395f, .285f, 10f, 200f, 96f, -.09f, 0f, 0f, AOD_WDTH, true);
+            0f, CLASSIC_SMALL_TOP_RATIO,
+            CLASSIC_SMALL_TOP_DP + CLASSIC_AOD_SMALL_VERTICAL_SHIFT_DP,
+            .395f, .285f, 10f, 180f, 96f, -.09f, 0f, 0f, WDTH, true);
     public static final SurfaceTarget LS_IMMERSED = new SurfaceTarget(
             0f, .072f, 30f, .32978722f, .25f, 8f, 500f, 96f, -.09f,
             .155f, .09f, WDTH, false);
@@ -154,18 +169,22 @@ public final class PixelClockGeometryPolicy {
     }
 
     public static SurfaceTarget target(Surface surface) {
+        return target(surface, false);
+    }
+
+    public static SurfaceTarget target(Surface surface, boolean classic) {
         if (surface == null) {
             throw new IllegalArgumentException("surface must not be null");
         }
         switch (surface) {
             case LS_LARGE:
-                return LS_LARGE;
+                return classic ? LS_LARGE_CLASSIC : LS_LARGE;
             case AOD_LARGE:
-                return AOD_LARGE;
+                return classic ? AOD_LARGE_CLASSIC : AOD_LARGE;
             case LS_SMALL:
-                return LS_SMALL;
+                return classic ? LS_SMALL_CLASSIC : LS_SMALL;
             case AOD_SMALL:
-                return AOD_SMALL;
+                return classic ? AOD_SMALL_CLASSIC : AOD_SMALL;
             case LS_IMMERSED:
                 return LS_IMMERSED;
             default:

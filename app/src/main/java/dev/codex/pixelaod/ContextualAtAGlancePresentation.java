@@ -46,6 +46,18 @@ final class ContextualAtAGlancePresentation {
     static boolean apply(Context context, LinearLayout row, ImageView icon, TextView text,
             ContextualAtAGlanceCard next, int infoColor, int clockColor, int textSizeDp,
             int infoWeight, boolean animate, Runnable onDisplayedContentChanged, String source) {
+        return apply(context, row, icon, text, next, infoColor, clockColor, textSizeDp, -1f,
+                infoWeight, animate, onDisplayedContentChanged, source);
+    }
+
+    /**
+     * Same presentation contract with an optional explicit pixel text size (for design-dp hosts
+     * such as PixelClockHostView where display density differs from design scale).
+     */
+    static boolean apply(Context context, LinearLayout row, ImageView icon, TextView text,
+            ContextualAtAGlanceCard next, int infoColor, int clockColor, int textSizeDp,
+            float textSizePx, int infoWeight, boolean animate,
+            Runnable onDisplayedContentChanged, String source) {
         if (row == null || icon == null || text == null) {
             return false;
         }
@@ -70,7 +82,11 @@ final class ContextualAtAGlancePresentation {
             row.setTag(safe);
             setDisplayedCard(row, safe);
             int color = visualColor(safe, infoColor, clockColor);
-            text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
+            if (textSizePx > 0f) {
+                text.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx);
+            } else {
+                text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
+            }
             PixelAodTypography.applySharedClockTypeface(text, context, infoWeight);
             PixelAodTypography.applySharedInfoText(text, context, safe.text);
             Drawable drawable = PixelAodContentState.contextualCardIcon(context, safe, color);

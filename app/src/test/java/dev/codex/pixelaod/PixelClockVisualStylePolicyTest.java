@@ -64,4 +64,22 @@ public final class PixelClockVisualStylePolicyTest {
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.SMALL, false, false, false));
     }
+
+    @Test
+    public void classicStyleTintsContextualAodWithMonetAndRestoresInformationShadow() {
+        assertEquals(0xffcde5ff, PixelClockVisualStylePolicy.contextualAccentColor(
+                PixelClockPresentationModel.Scene.SMALL, true,
+                0xff123456, 0xffcde5ff, true));
+        assertEquals(0xff123456, PixelClockVisualStylePolicy.contextualAccentColor(
+                PixelClockPresentationModel.Scene.SMALL, false,
+                0xff123456, 0xffcde5ff, true));
+        assertTrue(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+                PixelClockPresentationModel.Scene.LARGE, false, false, false, true));
+        assertTrue(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+                PixelClockPresentationModel.Scene.SMALL, true, true, false, true));
+        assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+                PixelClockPresentationModel.Scene.IMMERSED, false, false, false, true));
+        assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+                PixelClockPresentationModel.Scene.SMALL, true, true, true, true));
+    }
 }

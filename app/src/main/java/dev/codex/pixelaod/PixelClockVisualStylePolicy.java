@@ -36,6 +36,15 @@ final class PixelClockVisualStylePolicy {
     /** Android 17 secondary AOD At a Glance rows render in crisp white while clock stays Tone 90. */
     static int contextualAccentColor(PixelClockPresentationModel.Scene scene, boolean dozing,
             int monetColor, int aodMonetColor) {
+        return contextualAccentColor(scene, dozing, monetColor, aodMonetColor, false);
+    }
+
+    /** Classic mode tints AOD contextual rows with Monet; Android 17 keeps crisp white. */
+    static int contextualAccentColor(PixelClockPresentationModel.Scene scene, boolean dozing,
+            int monetColor, int aodMonetColor, boolean classic) {
+        if (classic) {
+            return clockColor(scene, dozing, monetColor, aodMonetColor);
+        }
         if (dozing) {
             return 0xffffffff;
         }
@@ -49,6 +58,15 @@ final class PixelClockVisualStylePolicy {
 
     static boolean shouldApplyInformationShadow(PixelClockPresentationModel.Scene visualScene,
             boolean dozing, boolean partialAod, boolean mediaContent) {
-        return false;
+        return shouldApplyInformationShadow(visualScene, dozing, partialAod, mediaContent, false);
+    }
+
+    static boolean shouldApplyInformationShadow(PixelClockPresentationModel.Scene visualScene,
+            boolean dozing, boolean partialAod, boolean mediaContent, boolean classic) {
+        if (!classic) {
+            return false;
+        }
+        return visualScene != PixelClockPresentationModel.Scene.IMMERSED
+                && !(dozing && partialAod && mediaContent);
     }
 }

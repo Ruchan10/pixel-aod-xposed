@@ -93,7 +93,7 @@ final class BreezyWeatherForecast {
 
     String formatText(String tomorrowLabel) {
         String label = tomorrowLabel == null || tomorrowLabel.trim().isEmpty()
-                ? "Tmr" : tomorrowLabel.trim();
+                ? "Tomorrow" : tomorrowLabel.trim();
         return label + " " + formatTemperature(highCelsius) + " / "
                 + formatTemperature(lowCelsius);
     }

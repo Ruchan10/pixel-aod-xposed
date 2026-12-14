@@ -33,6 +33,9 @@ public final class PixelAodSettingsSchema {
     public static final String NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT = "plus_count";
     public static final String NOTIFICATION_OVERFLOW_STYLE_DOT = "dot";
     public static final String KEY_PIXEL_NOTIFICATION_PEEK = "pixel_notification_peek";
+    public static final String KEY_PEEK_STYLE = "peek_style";
+    public static final String PEEK_STYLE_MATERIAL3 = "material3";
+    public static final String PEEK_STYLE_CLASSIC = "classic";
     public static final String KEY_PIXEL_FINGERPRINT_ICON = "pixel_fingerprint_icon";
     public static final String KEY_UDFPS_HDR_PRESS_EFFECT = "udfps_hdr_press_effect";
     public static final String KEY_UDFPS_SUCCESS_RIPPLE = "udfps_success_ripple";
@@ -46,6 +49,9 @@ public final class PixelAodSettingsSchema {
     public static final String KEY_LOCKSCREEN_WEIGHT = "lockscreen_weight";
     public static final String KEY_CLOCK_WIDTH = "clock_width";
     public static final String KEY_CLOCK_ROUNDNESS = "clock_roundness";
+    public static final String KEY_CLOCK_STYLE = "clock_style";
+    public static final String CLOCK_STYLE_ANDROID_17 = "android17";
+    public static final String CLOCK_STYLE_CLASSIC = "classic";
     public static final String KEY_CLOCK_COLOR_MODE = "clock_color_mode";
     public static final String KEY_DISABLE_BURN_IN_OFFSET = "disable_burn_in_offset";
     public static final String KEY_POCKET_MODE = "pocket_mode";
@@ -99,6 +105,8 @@ public final class PixelAodSettingsSchema {
             KEY_NOTIFICATION_OVERFLOW_STYLE, NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT, false);
     public static final SettingSpec PIXEL_NOTIFICATION_PEEK =
             booleanSpec(KEY_PIXEL_NOTIFICATION_PEEK, true, false);
+    public static final SettingSpec PEEK_STYLE = stringSpec(
+            KEY_PEEK_STYLE, PEEK_STYLE_MATERIAL3, false);
     public static final SettingSpec PIXEL_FINGERPRINT_ICON =
             booleanSpec(KEY_PIXEL_FINGERPRINT_ICON, false, false);
     public static final SettingSpec UDFPS_HDR_PRESS_EFFECT =
@@ -118,6 +126,8 @@ public final class PixelAodSettingsSchema {
             floatSpec(KEY_CLOCK_WIDTH, DEFAULT_CLOCK_WIDTH, false);
     public static final SettingSpec CLOCK_ROUNDNESS =
             floatSpec(KEY_CLOCK_ROUNDNESS, DEFAULT_CLOCK_ROUNDNESS, false);
+    public static final SettingSpec CLOCK_STYLE = stringSpec(
+            KEY_CLOCK_STYLE, CLOCK_STYLE_ANDROID_17, false);
     public static final SettingSpec CLOCK_COLOR_MODE =
             stringSpec(KEY_CLOCK_COLOR_MODE, CLOCK_COLOR_MODE_DYNAMIC, false);
     public static final SettingSpec DISABLE_BURN_IN_OFFSET =

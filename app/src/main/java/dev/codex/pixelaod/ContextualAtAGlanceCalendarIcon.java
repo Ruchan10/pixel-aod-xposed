@@ -35,7 +35,14 @@ final class ContextualAtAGlanceCalendarIcon {
         if (icon == null || context == null) {
             return;
         }
-        int sizePx = dp(context, iconSizeDp(textSizeDp, applicationIcon));
+        applyGeometryPx(icon, dp(context, iconSizeDp(textSizeDp, applicationIcon)),
+                applicationIcon);
+    }
+
+    static void applyGeometryPx(ImageView icon, int sizePx, boolean applicationIcon) {
+        if (icon == null || sizePx <= 0) {
+            return;
+        }
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) icon.getLayoutParams();
         if (params != null && (params.width != sizePx || params.height != sizePx)) {
             params.width = sizePx;

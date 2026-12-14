@@ -17,8 +17,19 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
@@ -44,9 +55,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import java.util.Locale
 
@@ -347,6 +360,22 @@ private fun SettingsContent(
             )
         )
     }
+    val clockStyle = remember {
+        mutableStateOf(
+            prefs.schemaString(
+                PixelAodSettings.KEY_CLOCK_STYLE,
+                PixelAodSettings.CLOCK_STYLE_ANDROID_17
+            )
+        )
+    }
+    val peekStyle = remember {
+        mutableStateOf(
+            prefs.schemaString(
+                PixelAodSettings.KEY_PEEK_STYLE,
+                PixelAodSettings.PEEK_STYLE_MATERIAL3
+            )
+        )
+    }
     val clockColorMode = remember {
         mutableStateOf(
             prefs.schemaString(
@@ -432,6 +461,8 @@ private fun SettingsContent(
     var showIconPackDialog by remember { mutableStateOf(false) }
     var showNotificationOverflowStyleDialog by remember { mutableStateOf(false) }
     var showNonLockscreenTransitionDialog by remember { mutableStateOf(false) }
+    var showClockStyleDialog by remember { mutableStateOf(false) }
+    var showPeekStyleDialog by remember { mutableStateOf(false) }
     var showClockColorModeDialog by remember { mutableStateOf(false) }
     var pendingResetPage by remember { mutableStateOf<SettingsPage?>(null) }
     var showResetAllDialog by remember { mutableStateOf(false) }
@@ -493,6 +524,10 @@ private fun SettingsContent(
                 val peekDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, true
                 )
+                val peekStyleDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_PEEK_STYLE,
+                    PixelAodSettings.PEEK_STYLE_MATERIAL3
+                )
                 val overflowDefault = PixelAodSettings.defaultString(
                     PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
                     PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT
@@ -504,15 +539,21 @@ private fun SettingsContent(
                     PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, true
                 )
                 pixelNotificationPeek.value = peekDefault
+                peekStyle.value = peekStyleDefault
                 notificationOverflowStyle.value = overflowDefault
                 powerSavingNotificationAod.value = psNotifDefault
                 powerSavingChargingAod.value = psChargeDefault
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, peekDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_PEEK_STYLE, peekStyleDefault)
                 updateModuleStringSetting(context, PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE, overflowDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, psNotifDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, psChargeDefault)
             }
             SettingsPage.CLOCK -> {
+                val clockStyleDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_CLOCK_STYLE,
+                    PixelAodSettings.CLOCK_STYLE_ANDROID_17
+                )
                 val aodW = PixelAodSettings.DEFAULT_AOD_WEIGHT
                 val lsW = PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT
                 val widthW = PixelAodSettings.DEFAULT_CLOCK_WIDTH
@@ -525,12 +566,14 @@ private fun SettingsContent(
                     PixelAodSettings.KEY_NON_LOCKSCREEN_AOD_TRANSITION,
                     PixelAodSettings.NON_LOCKSCREEN_AOD_TRANSITION_ANIMATED
                 )
+                clockStyle.value = clockStyleDefault
                 aodWeight.floatValue = aodW
                 lockscreenWeight.floatValue = lsW
                 clockWidth.floatValue = widthW
                 clockRoundness.floatValue = roundW
                 clockColorMode.value = colorDefault
                 nonLockscreenAodTransition.value = transDefault
+                updateModuleStringSetting(context, PixelAodSettings.KEY_CLOCK_STYLE, clockStyleDefault)
                 updateModuleFloatSetting(context, PixelAodSettings.KEY_AOD_WEIGHT, aodW)
                 updateModuleFloatSetting(context, PixelAodSettings.KEY_LOCKSCREEN_WEIGHT, lsW)
                 updateModuleFloatSetting(context, PixelAodSettings.KEY_CLOCK_WIDTH, widthW)
@@ -639,22 +682,47 @@ private fun SettingsContent(
         )
     )
 
-    when (currentPage) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surfaces.page)
+    ) {
+        AnimatedContent(
+            targetState = currentPage,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                val initialTab = settingsTabIndex(initialState)
+                val targetTab = settingsTabIndex(targetState)
+                val initialDepth = settingsPageDepth(initialState)
+                val targetDepth = settingsPageDepth(targetState)
+                val forward = when {
+                    targetTab != initialTab -> targetTab > initialTab
+                    else -> targetDepth > initialDepth
+                }
+                val slideSpec = tween<IntOffset>(durationMillis = 240, easing = FastOutSlowInEasing)
+                val fadeInSpec = tween<Float>(durationMillis = 200, delayMillis = 40)
+                val fadeOutSpec = tween<Float>(durationMillis = 140)
+                if (forward) {
+                    (slideInHorizontally(animationSpec = slideSpec) { it / 6 } + fadeIn(fadeInSpec))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = slideSpec) { -it / 8 } + fadeOut(fadeOutSpec)
+                        )
+                } else {
+                    (slideInHorizontally(animationSpec = slideSpec) { -it / 6 } + fadeIn(fadeInSpec))
+                        .togetherWith(
+                            slideOutHorizontally(animationSpec = slideSpec) { it / 8 } + fadeOut(fadeOutSpec)
+                        )
+                }
+            },
+            label = "settings_page_transition"
+        ) { page ->
+            when (page) {
         SettingsPage.HOME -> PixelAodPage(
             title = stringResource(R.string.dashboard_title),
             badgeText = if (versionName.isNotEmpty()) "v" + versionName else null,
-            actionIcon = Icons.Outlined.Language,
-            actionDescription = stringResource(R.string.title_language),
-            onAction = { showLanguageDialog = true },
-            floatingAction = {
-                PixelAodActionFab(
-                    icon = Icons.Outlined.RestartAlt,
-                    label = stringResource(R.string.fab_restart_systemui)
-                ) {
-                    restartSystemUi(context)
-                }
-            },
-            bottomBar = bottomBar
+            leadingIcon = Icons.Outlined.RestartAlt,
+            leadingDescription = stringResource(R.string.restart_systemui),
+            onLeadingAction = { restartSystemUi(context) }
         ) {
             PixelAodStatusCard(
                 title = stringResource(R.string.app_name),
@@ -750,8 +818,7 @@ private fun SettingsContent(
             title = stringResource(R.string.title_page_aod),
             actionIcon = Icons.Outlined.RestartAlt,
             actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.AOD },
-            bottomBar = bottomBar
+            onAction = { pendingResetPage = SettingsPage.AOD }
         ) {
             PixelAodSection(stringResource(R.string.section_aod_pages)) {
                 PixelAodGroup {
@@ -794,6 +861,16 @@ private fun SettingsContent(
                         updateModuleBooleanSetting(
                             context, PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, it
                         )
+                    }
+                    PixelAodChoiceRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.title_peek_style),
+                        subtitle = stringResource(R.string.desc_peek_style),
+                        valueText = peekStyleLabel(peekStyle.value),
+                        showDivider = true,
+                        enabled = pixelNotificationPeek.value
+                    ) {
+                        showPeekStyleDialog = true
                     }
                     PixelAodChoiceRow(
                         icon = Icons.Outlined.Notifications,
@@ -842,11 +919,19 @@ private fun SettingsContent(
             actionDescription = resetPageActionLabel,
             onAction = { pendingResetPage = SettingsPage.CLOCK },
             onBack = navigateAod,
-            backDescription = stringResource(R.string.navigate_back),
-            bottomBar = bottomBar
+            backDescription = stringResource(R.string.navigate_back)
         ) {
             PixelAodSection(stringResource(R.string.section_appearance)) {
                 PixelAodGroup {
+                    PixelAodChoiceRow(
+                        icon = Icons.Outlined.Palette,
+                        title = stringResource(R.string.title_clock_style),
+                        subtitle = stringResource(R.string.desc_clock_style),
+                        valueText = clockStyleLabel(clockStyle.value),
+                        showDivider = true
+                    ) {
+                        showClockStyleDialog = true
+                    }
                     PixelAodSliderRow(
                         icon = Icons.Outlined.Schedule,
                         title = stringResource(R.string.title_aod_weight),
@@ -963,8 +1048,7 @@ private fun SettingsContent(
             actionDescription = resetPageActionLabel,
             onAction = { pendingResetPage = SettingsPage.FINGERPRINT },
             onBack = navigateAod,
-            backDescription = stringResource(R.string.navigate_back),
-            bottomBar = bottomBar
+            backDescription = stringResource(R.string.navigate_back)
         ) {
             PixelAodSection(stringResource(R.string.section_fingerprint)) {
                 PixelAodGroup {
@@ -1024,8 +1108,7 @@ private fun SettingsContent(
             actionDescription = resetPageActionLabel,
             onAction = { pendingResetPage = SettingsPage.AT_A_GLANCE },
             onBack = navigateAod,
-            backDescription = stringResource(R.string.navigate_back),
-            bottomBar = bottomBar
+            backDescription = stringResource(R.string.navigate_back)
         ) {
             PixelAodSection(stringResource(R.string.section_weather)) {
                 PixelAodGroup {
@@ -1191,8 +1274,7 @@ private fun SettingsContent(
             actionDescription = resetPageActionLabel,
             onAction = { pendingResetPage = SettingsPage.LOCKSCREEN },
             onBack = navigateAod,
-            backDescription = stringResource(R.string.navigate_back),
-            bottomBar = bottomBar
+            backDescription = stringResource(R.string.navigate_back)
         ) {
             PixelAodInfoBanner(stringResource(R.string.lockscreen_notifications_compatibility_note))
             PixelAodSection(stringResource(R.string.section_notifications)) {
@@ -1256,8 +1338,7 @@ private fun SettingsContent(
         }
 
         SettingsPage.SYSTEM -> PixelAodPage(
-            title = stringResource(R.string.nav_system_ui),
-            bottomBar = bottomBar
+            title = stringResource(R.string.nav_system_ui)
         ) {
             PixelAodInfoBanner(stringResource(R.string.system_ui_warning))
             PixelAodSection(stringResource(R.string.section_general)) {
@@ -1296,6 +1377,16 @@ private fun SettingsContent(
                     }
                 }
             }
+        }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            bottomBar()
         }
     }
 
@@ -1437,6 +1528,42 @@ private fun SettingsContent(
         )
     }
 
+    if (showClockStyleDialog) {
+        ClockStyleDialog(
+            current = clockStyle.value,
+            onDismiss = { showClockStyleDialog = false },
+            onSelected = { selected ->
+                showClockStyleDialog = false
+                if (selected != clockStyle.value) {
+                    clockStyle.value = selected
+                    updateModuleStringSetting(
+                        context,
+                        PixelAodSettings.KEY_CLOCK_STYLE,
+                        selected
+                    )
+                }
+            }
+        )
+    }
+
+    if (showPeekStyleDialog) {
+        PeekStyleDialog(
+            current = peekStyle.value,
+            onDismiss = { showPeekStyleDialog = false },
+            onSelected = { selected ->
+                showPeekStyleDialog = false
+                if (selected != peekStyle.value) {
+                    peekStyle.value = selected
+                    updateModuleStringSetting(
+                        context,
+                        PixelAodSettings.KEY_PEEK_STYLE,
+                        selected
+                    )
+                }
+            }
+        )
+    }
+
     if (showClockColorModeDialog) {
         ClockColorModeDialog(
             current = clockColorMode.value,
@@ -1533,6 +1660,36 @@ private fun nonLockscreenAodTransitionLabel(value: String): String = when (value
     else -> stringResource(R.string.non_lockscreen_aod_transition_animated)
 }
 
+private fun settingsTabIndex(page: SettingsPage): Int = when (page) {
+    SettingsPage.HOME -> 0
+    SettingsPage.AOD,
+    SettingsPage.CLOCK,
+    SettingsPage.FINGERPRINT,
+    SettingsPage.AT_A_GLANCE,
+    SettingsPage.LOCKSCREEN -> 1
+    SettingsPage.SYSTEM -> 2
+}
+
+private fun settingsPageDepth(page: SettingsPage): Int = when (page) {
+    SettingsPage.CLOCK,
+    SettingsPage.FINGERPRINT,
+    SettingsPage.AT_A_GLANCE,
+    SettingsPage.LOCKSCREEN -> 1
+    else -> 0
+}
+
+@Composable
+private fun clockStyleLabel(value: String): String = when (value) {
+    PixelAodSettings.CLOCK_STYLE_CLASSIC -> stringResource(R.string.clock_style_classic)
+    else -> stringResource(R.string.clock_style_android17)
+}
+
+@Composable
+private fun peekStyleLabel(value: String): String = when (value) {
+    PixelAodSettings.PEEK_STYLE_CLASSIC -> stringResource(R.string.peek_style_classic)
+    else -> stringResource(R.string.peek_style_material3)
+}
+
 @Composable
 private fun clockColorModeLabel(value: String): String = when (value) {
     PixelAodSettings.CLOCK_COLOR_MODE_WHITE -> stringResource(R.string.clock_color_mode_white)
@@ -1563,6 +1720,56 @@ private fun NotificationOverflowStyleDialog(
             PixelAodSelectionOption(
                 PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_DOT,
                 stringResource(R.string.notification_overflow_dot)
+            )
+        ),
+        cancelLabel = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+        onSelected = onSelected
+    )
+}
+
+@Composable
+private fun ClockStyleDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onSelected: (String) -> Unit
+) {
+    PixelAodSelectionDialog(
+        title = stringResource(R.string.title_clock_style),
+        current = current,
+        options = listOf(
+            PixelAodSelectionOption(
+                PixelAodSettings.CLOCK_STYLE_ANDROID_17,
+                stringResource(R.string.clock_style_android17)
+            ),
+            PixelAodSelectionOption(
+                PixelAodSettings.CLOCK_STYLE_CLASSIC,
+                stringResource(R.string.clock_style_classic)
+            )
+        ),
+        cancelLabel = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+        onSelected = onSelected
+    )
+}
+
+@Composable
+private fun PeekStyleDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onSelected: (String) -> Unit
+) {
+    PixelAodSelectionDialog(
+        title = stringResource(R.string.title_peek_style),
+        current = current,
+        options = listOf(
+            PixelAodSelectionOption(
+                PixelAodSettings.PEEK_STYLE_MATERIAL3,
+                stringResource(R.string.peek_style_material3)
+            ),
+            PixelAodSelectionOption(
+                PixelAodSettings.PEEK_STYLE_CLASSIC,
+                stringResource(R.string.peek_style_classic)
             )
         ),
         cancelLabel = stringResource(android.R.string.cancel),

@@ -138,6 +138,8 @@ public final class BreezyWeatherForecastTest {
                 LocalDate.of(2026, 8, 6), 800, "clear", 30.6, 24.4, NOW + 1_000L);
 
         assertEquals("Tomorrow 31\u00b0 / 24\u00b0", first.formatText("Tomorrow"));
+        assertEquals("Tomorrow 31\u00b0 / 24\u00b0", first.formatText(null));
+        assertEquals("Tomorrow 31\u00b0 / 24\u00b0", first.formatText("   "));
         assertEquals("明天 31\u00b0 / 24\u00b0", first.formatText("明天"));
         assertTrue(first.sameDisplay(refreshed));
 

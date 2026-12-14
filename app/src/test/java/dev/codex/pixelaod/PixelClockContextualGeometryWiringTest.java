@@ -20,7 +20,7 @@ public final class PixelClockContextualGeometryWiringTest {
         assertNotNull("repository root", root);
         return new String(Files.readAllBytes(root.resolve(
                 "app/src/main/java/dev/codex/pixelaod/" + name + ".java")),
-                StandardCharsets.UTF_8);
+                StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     private static String section(String text, String from, String to) {
@@ -50,7 +50,8 @@ public final class PixelClockContextualGeometryWiringTest {
                 "private void primeContextualGeometryTarget",
                 "private void applyContextualIconGeometry");
         assertTrue(method.contains("PixelClockPresentationModel.Scene.SMALL"));
-        assertTrue(method.contains("PixelCompactLayout.pixelHostContentLeft"));
+        assertTrue(method.contains("useClassicLowerCompactAnchors()"));
+        assertTrue(method.contains("dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP)"));
         assertTrue(method.contains("PixelClockContextualLayoutPolicy.contextualTop"));
         assertTrue(method.contains("compactAodVerticalOffsetPx()"));
         assertTrue(method.contains("contextualGroup.setTranslationX"));

@@ -131,4 +131,48 @@ public final class PixelClockFontPolicyTest {
                 PixelClockFontPolicy.FallbackSet.AOD_SMALL,
                 PixelClockPresentationModel.Scene.SMALL, true));
     }
+
+    @Test
+    public void classicVariationsKeepWdth100OnAodAndApplySmallOpticalCompensation() {
+        assertEquals(PixelClockFontPolicy.CLASSIC_LARGE_VARIATION,
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        false, 500f, 200f, 100f, 100f, true));
+        assertEquals(PixelClockFontPolicy.CLASSIC_SMALL_VARIATION,
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        false, 500f, 200f, 100f, 100f, true));
+        assertEquals(PixelClockFontPolicy.CLASSIC_AOD_LARGE_VARIATION,
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        true, 500f, 200f, 100f, 100f, true));
+        assertEquals(PixelClockFontPolicy.CLASSIC_AOD_SMALL_VARIATION,
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        true, 500f, 200f, 100f, 100f, true));
+        assertEquals("'wght' 420, 'wdth' 95, 'ROND' 80, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        false, 420f, 160f, 95f, 80f, true));
+        assertEquals("'wght' 470, 'wdth' 95, 'ROND' 80, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        false, 420f, 160f, 95f, 80f, true));
+        assertEquals("'wght' 160, 'wdth' 95, 'ROND' 80, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        true, 420f, 160f, 95f, 80f, true));
+        assertEquals("'wght' 240, 'wdth' 95, 'ROND' 80, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
+                        true, 420f, 160f, 95f, 80f, true));
+    }
+
+    @Test
+    public void classicMorphRuntimeUsesLockscreenMetricCellsForUncondensedAod() {
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, true, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.SMALL, true, true, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_LARGE,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, false, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_SMALL,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.SMALL, true, false, true));
+    }
 }

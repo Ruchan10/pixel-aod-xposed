@@ -939,7 +939,7 @@ public final class PixelAodClockView extends FrameLayout {
                 PixelAodSettings.KEY_CALENDAR_EVENTS, false);
         String genericAlert = moduleString(resolved, R.string.generic_weather_alert,
                 "Weather alert");
-        String tomorrow = moduleString(resolved, R.string.weather_tomorrow, "Tmr");
+        String tomorrow = moduleString(resolved, R.string.weather_tomorrow, "Tomorrow");
         long surfaceEntryId = currentContextualSurfaceEntry();
         if (surfaceVisible && surfaceEntryId <= 0L) {
             surfaceEntryId = beginContextualSurfaceEntry(source + "#implicit-visible");
@@ -1058,6 +1058,15 @@ public final class PixelAodClockView extends FrameLayout {
             try {
                 Context moduleContext = context.createPackageContext(MODULE_PACKAGE,
                         Context.CONTEXT_IGNORE_SECURITY);
+                java.util.Locale resolvedLocale =
+                        SystemPresentationLocalePolicy.resolveLocale(context);
+                if (resolvedLocale != null) {
+                    android.content.res.Configuration config =
+                            new android.content.res.Configuration(
+                                    moduleContext.getResources().getConfiguration());
+                    config.setLocale(resolvedLocale);
+                    moduleContext = moduleContext.createConfigurationContext(config);
+                }
                 return moduleContext.getString(resourceId);
             } catch (Throwable ignored) {
                 // Use the English fallback when SystemUI cannot resolve module resources.
