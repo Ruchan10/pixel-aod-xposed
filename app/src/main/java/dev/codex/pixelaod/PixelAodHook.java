@@ -679,14 +679,15 @@ final class PixelAodHook {
     }
 
     private static boolean shouldSuppressStockClockDraw(View view) {
-        if (!PixelClockPluginHostController.hasValidatedHost()) {
+        if (!ActiveClockRendererController.hasValidatedHost()) {
             return false;
         }
         if (isPixelClockOverlay(view) || hasCustomClockAncestor(view)) {
             return false;
         }
         String className = view.getClass().getName();
-        if (!isStockDrawSuppressionClassCandidate(className)) {
+        if (StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(className)
+                || !isStockDrawSuppressionClassCandidate(className)) {
             return false;
         }
         if (containsPersistentClockPluginHost(view)) {
@@ -711,6 +712,13 @@ final class PixelAodHook {
         }
         if (interactive && !keyguardLocked) {
             logStockSuppressionMiss("draw", view, "interactive-unlocked");
+            return false;
+        }
+        if (!interactive && !PixelAodSettings.getBoolean(
+                context, PixelAodSettings.KEY_CUSTOM_AOD, true)) {
+            return false;
+        }
+        if (interactive && !PixelClockPluginHostController.hasValidatedHost()) {
             return false;
         }
         String marker = markerFor(view);
@@ -771,14 +779,15 @@ final class PixelAodHook {
     }
 
     private static boolean shouldSuppressStockClockByHook(View view) {
-        if (!PixelClockPluginHostController.hasValidatedHost()) {
+        if (!ActiveClockRendererController.hasValidatedHost()) {
             return false;
         }
         if (isPixelClockOverlay(view) || hasCustomClockAncestor(view)) {
             return false;
         }
         String className = view.getClass().getName();
-        if (!isStockDrawSuppressionClassCandidate(className)) {
+        if (StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(className)
+                || !isStockDrawSuppressionClassCandidate(className)) {
             return false;
         }
         if (containsPersistentClockPluginHost(view)) {
@@ -790,6 +799,9 @@ final class PixelAodHook {
         Context context = view.getContext();
         if (context == null) {
             logStockSuppressionMiss("hook", view, "no-context");
+            return false;
+        }
+        if (!PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_CUSTOM_AOD, true)) {
             return false;
         }
         if (!PixelAodClockView.isAodActive()
@@ -2080,6 +2092,7 @@ final class PixelAodHook {
                 if (PixelAodClockView.isVendorAmbientSessionActive()) {
                     PixelAodClockView.invalidateVendorAmbientSession(source);
                 }
+                ActiveClockRendererController.teardownStandaloneAod(source);
                 PixelAodClockView.hideAllAodOverlays(source);
                 PixelAodClockView.stopAllInstances();
                 restoreAdjustedStatusViews();
@@ -2092,6 +2105,7 @@ final class PixelAodHook {
         long ambientEpoch = PixelAodClockView.currentVendorAmbientEpoch();
         boolean directGone = PixelAodClockView.isDirectGoneHandoffActiveForEpoch(ambientEpoch);
         PixelAodClockView.invalidateVendorAmbientSession(transitionSource);
+        ActiveClockRendererController.teardownStandaloneAod(transitionSource);
         if (directGone) {
             PixelLockscreenClockView.suppressForDirectGone(transitionSource);
             ActiveClockRendererController.suppressForDirectGone(transitionSource);
@@ -5161,8 +5175,21 @@ final class PixelAodHook {
         }
     }
 
+    static void suppressStockAodSubtreeForStandaloneHost(ViewGroup clockLayout, String source) {
+        if (clockLayout == null) {
+            return;
+        }
+        hideStockClockViews(clockLayout);
+        adjustPluginStatusViews(clockLayout.getContext(), clockLayout);
+    }
+
     private static void hideStockClockViews(ViewGroup root) {
-        if (!PixelClockPluginHostController.hasValidatedHost()) {
+        if (!ActiveClockRendererController.hasValidatedHost()) {
+            return;
+        }
+        if (root != null && root.getContext() != null
+                && !PixelAodSettings.getBoolean(
+                        root.getContext(), PixelAodSettings.KEY_CUSTOM_AOD, true)) {
             return;
         }
         if (root == null || !StockAodSuppressionScopePolicy.isStockAodSuppressionRootClassName(
@@ -5183,6 +5210,10 @@ final class PixelAodHook {
             }
             if (containsPersistentClockPluginHost(view)) {
                 stats[1]++;
+                return true;
+            }
+            if (StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                    view.getClass().getName())) {
                 return true;
             }
             if (isSystemUiHeaderOrQsView(view)) {
@@ -5269,6 +5300,10 @@ final class PixelAodHook {
             }
             if (containsPersistentClockPluginHost(view)) {
                 stats[1]++;
+                return true;
+            }
+            if (StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                    view.getClass().getName())) {
                 return true;
             }
             if (isSystemUiHeaderOrQsView(view)) {
@@ -5651,7 +5686,11 @@ final class PixelAodHook {
     }
 
     private static void hideView(View view, String marker) {
-        if (containsPersistentClockPluginHost(view) || looksLikeNativeOplusPeekView(marker)) {
+        if (view == null
+                || containsPersistentClockPluginHost(view)
+                || looksLikeNativeOplusPeekView(marker)
+                || StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                        view.getClass().getName())) {
             return;
         }
         StockAodVisibilityController.hideView(view, marker, looksLikeSystemAodMediaView(marker));

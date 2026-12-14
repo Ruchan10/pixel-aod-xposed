@@ -31,6 +31,9 @@ final class NativeAodAvailabilityAdapter {
         int userId = selectedUserId();
         Integer vendorAvailable = secureIntForUser(context.getContentResolver(),
                 OPLUS_AOD_AVAILABLE_SETTING, userId);
+        if (vendorAvailable == null) {
+            vendorAvailable = oplusAodSwitchEnableFallback(context);
+        }
         Integer vendorEnabled = secureIntForUser(context.getContentResolver(),
                 OPLUS_AOD_ENABLED_SETTING, userId);
         Integer alwaysDisplay = secureIntForUser(context.getContentResolver(),
@@ -81,22 +84,36 @@ final class NativeAodAvailabilityAdapter {
             String source) {
         Boolean available = vendorAvailable != null
                 ? Boolean.valueOf(vendorAvailable != 0) : frameworkAvailable;
+        // On non-foldable OOS 16+ devices (including OnePlus Nord CE 5), OPlus uses
+        // Setting_AodSwitchEnable as the sole master AOD toggle and never writes Setting_AodEnable,
+        // while Android framework alwaysOnEnabled (doze_always_on) stays 0 in Power Saving AOD mode.
         Boolean enabled = vendorEnabled != null
-                ? Boolean.valueOf(vendorEnabled != 0) : frameworkEnabled;
+                ? Boolean.valueOf(vendorEnabled != 0)
+                : (vendorAvailable != null
+                        ? Boolean.valueOf(vendorAvailable != 0)
+                        : frameworkEnabled);
         String availabilitySource = vendorAvailable != null
                 ? "oplus-secure:" + OPLUS_AOD_AVAILABLE_SETTING
                 : (frameworkAvailable != null ? "framework-ambient" : "vendor-lifecycle-fallback");
         String enablementSource = vendorEnabled != null
                 ? "oplus-secure:" + OPLUS_AOD_ENABLED_SETTING
-                : (frameworkEnabled != null ? "framework-ambient" : "vendor-lifecycle-fallback");
+                : (vendorAvailable != null
+                        ? "oplus-secure:" + OPLUS_AOD_AVAILABLE_SETTING
+                        : (frameworkEnabled != null
+                                ? "framework-ambient" : "vendor-lifecycle-fallback"));
 
-        // If no stable configuration seam exists, an already-valid native ambient lifecycle is
-        // conservative positive evidence for this session. It never creates or extends Doze.
-        if (available == null && vendorLifecycleValid) {
+        // If no OPlus configuration key was written yet (e.g. out-of-the-box EXP ROM default),
+        // an active vendor ambient session is positive evidence even when AOSP doze_always_on is 0.
+        if (vendorAvailable == null && vendorEnabled == null && vendorLifecycleValid) {
             available = true;
-        }
-        if (enabled == null && vendorLifecycleValid) {
             enabled = true;
+        } else {
+            if (available == null && vendorLifecycleValid) {
+                available = true;
+            }
+            if (enabled == null && vendorLifecycleValid) {
+                enabled = true;
+            }
         }
 
         boolean nativeAvailable = Boolean.TRUE.equals(available);
@@ -105,10 +122,13 @@ final class NativeAodAvailabilityAdapter {
         boolean configuredEligible = nativeAvailable && nativeEnabled && provisioned;
         boolean continuousEligible = configuredEligible && vendorLifecycleValid;
         boolean modeSettingsKnown = alwaysDisplay != null || timingSet != null || energySavingSet != null;
+        boolean defaultOplusEnergySavingFallback = !modeSettingsKnown
+                && minuteOfDay >= 0
+                && (vendorAvailable != null || vendorEnabled != null || vendorLifecycleValid);
         boolean scheduleWindowEligible = true;
         boolean prearmEligible = configuredEligible;
         String displayMode = "native-unspecified";
-        if (configuredEligible && modeSettingsKnown) {
+        if (configuredEligible && (modeSettingsKnown || defaultOplusEnergySavingFallback)) {
             if (energySavingSet != null && energySavingSet != 0) {
                 displayMode = "energy-saving";
                 prearmEligible = false;
@@ -223,6 +243,24 @@ final class NativeAodAvailabilityAdapter {
             return Settings.Global.getInt(resolver, key, defaultValue);
         } catch (Throwable ignored) {
             return defaultValue;
+        }
+    }
+
+    private static Integer oplusAodSwitchEnableFallback(Context context) {
+        if (context == null || context.getClassLoader() == null) {
+            return null;
+        }
+        try {
+            Class<?> proxyClass = Class.forName(
+                    "com.oplus.systemui.aod.proxy.AodSettingsValueProxy",
+                    false,
+                    context.getClassLoader());
+            Method method = proxyClass.getDeclaredMethod("getAodSwitchEnable", Context.class);
+            method.setAccessible(true);
+            Object value = method.invoke(null, context);
+            return value instanceof Number ? ((Number) value).intValue() : null;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 

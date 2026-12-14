@@ -4,8 +4,10 @@ import java.util.Locale;
 
 /**
  * Guards stock AOD view suppression so shade/lockscreen window roots (such as
- * NotificationShadeWindowView under ColorOS 17 Panoramic/Seamless AOD) and shared
- * SystemUIPlugin media/lyric components are never hidden by the legacy AOD hide pass.
+ * NotificationShadeWindowView under ColorOS 17 Panoramic/Seamless AOD), OPlus AOD lifecycle
+ * container roots ({@code AodRootLayout}, {@code BaseRootLayout}, {@code AodClockLayout} whose
+ * {@code setVisibility(0)} owns {@code AODDisplayUtil.requestScreenState(3)}), and shared
+ * SystemUIPlugin media/lyric components are never hidden by the stock AOD hide pass.
  */
 final class StockAodSuppressionScopePolicy {
     private static final String SHARED_TEMPLATE_COMPONENT_PREFIX =
@@ -20,6 +22,23 @@ final class StockAodSuppressionScopePolicy {
         }
         String lower = className.toLowerCase(Locale.US);
         return !lower.contains("notificationshadewindowview");
+    }
+
+    /**
+     * Returns {@code true} for OPlus AOD container roots whose own {@code visibility} or
+     * {@code draw} dispatches vendor panel-doze ownership or hosts our standalone Pixel AOD child.
+     * Stock clock suppression must descend into their children rather than forcing {@code GONE}
+     * or skipping {@code View.draw} on these containers themselves.
+     */
+    static boolean isProtectedAodLifecycleContainerClassName(String className) {
+        if (className == null || className.isEmpty()) {
+            return false;
+        }
+        String lower = className.toLowerCase(Locale.US);
+        return lower.equals("com.oplus.systemui.aod.aodclock.off.aodclocklayout")
+                || lower.equals("com.oplus.systemui.aod.aodclock.off.aodrootlayout")
+                || lower.equals("com.oplus.systemui.aod.aodclock.off.baserootlayout")
+                || lower.equals("com.oplus.aodimpl.aodrootlayout");
     }
 
     static boolean isProtectedSharedPluginOrLyricMarker(String marker) {

@@ -88,6 +88,39 @@ public final class NativeAodAvailabilityAdapterTest {
         assertTrue(NativeAodAvailabilityAdapter.isWithinSchedule(7, 0, 7, 0, 12 * 60));
     }
 
+    @Test
+    public void oplusSwitchEnableAloneAuthorizesPowerSavingWhenAodEnableKeyIsUnset() {
+        // Non-foldable OOS 16+ devices (e.g. OnePlus Nord CE 5) only populate
+        // Setting_AodSwitchEnable (vendorAvailable=1), leave Setting_AodEnable null,
+        // and report framework alwaysOnEnabled=false in Power Saving AOD mode.
+        NativeAodAvailabilityAdapter.Decision nordCe5Default =
+                NativeAodAvailabilityAdapter.evaluate(
+                        1, null, false, false, true, true, false, 0,
+                        null, null, null, 7, 0, 23, 0, 14 * 60, "test-nord-ce5");
+        assertTrue(nordCe5Default.configuredEligible);
+        assertEquals("energy-saving", nordCe5Default.displayMode);
+        assertFalse(nordCe5Default.prearmEligible);
+        assertTrue(PowerSavingAodPolicy.isChargingHoldRequested(
+                true, nordCe5Default.displayMode, nordCe5Default.configuredEligible, true));
+
+        NativeAodAvailabilityAdapter.Decision masterSwitchOff =
+                NativeAodAvailabilityAdapter.evaluate(
+                        0, null, true, true, true, true, true, 0,
+                        null, null, null, 7, 0, 23, 0, 14 * 60, "test-switch-off");
+        assertFalse(masterSwitchOff.configuredEligible);
+    }
+
+    @Test
+    public void activeVendorAmbientSessionOverridesFalseFrameworkDozeAlwaysOnWhenVendorKeysUnset() {
+        NativeAodAvailabilityAdapter.Decision activeOutOfBox =
+                NativeAodAvailabilityAdapter.evaluate(
+                        null, null, false, false, true, true, true, 0,
+                        null, null, null, 7, 0, 23, 0, 14 * 60, "test-out-of-box");
+        assertTrue(activeOutOfBox.configuredEligible);
+        assertTrue(activeOutOfBox.continuousEligible);
+        assertEquals("energy-saving", activeOutOfBox.displayMode);
+    }
+
     private static NativeAodAvailabilityAdapter.Decision decision(
             Integer available, Integer enabled, boolean deviceProvisioned,
             boolean userSetup, boolean lifecycle) {

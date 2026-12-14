@@ -32,4 +32,19 @@ public class StockAodSuppressionScopePolicyTest {
                 "com.oplus.systemui.aod.aodclock.off.media.AodMediaLayout id=com.android.systemui:id/aod_media_container"));
         assertFalse(StockAodSuppressionScopePolicy.isProtectedSharedPluginOrLyricMarker(null));
     }
+
+    @Test
+    public void oplusAodLifecycleContainersAreProtectedFromDirectHideOrDrawShortCircuit() {
+        assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                "com.oplus.systemui.aod.aodclock.off.AodClockLayout"));
+        assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                "com.oplus.systemui.aod.aodclock.off.AodRootLayout"));
+        assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                "com.oplus.systemui.aod.aodclock.off.BaseRootLayout"));
+        assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                "com.oplus.aodimpl.AodRootLayout"));
+        assertFalse(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
+                "com.oplus.systemui.aod.aodclock.off.clock.ClockLayout"));
+        assertFalse(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(null));
+    }
 }
