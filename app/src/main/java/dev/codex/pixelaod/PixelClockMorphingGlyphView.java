@@ -93,6 +93,31 @@ final class PixelClockMorphingGlyphView extends TextView {
         }
     }
 
+    boolean playTransientMorph(String peakVariation, final String restVariation, final int color,
+            final long halfDurationMs, final TimeInterpolator interpolator,
+            final Runnable onFinished) {
+        if (peakVariation == null || restVariation == null || interpolator == null
+                || bridge == null || halfDurationMs <= 0L) {
+            return false;
+        }
+        targetVariation = peakVariation;
+        targetColor = color;
+        PixelClockFontPolicy.MorphStyleSpec peakStyle = new PixelClockFontPolicy.MorphStyleSpec(
+                peakVariation, color, true, halfDurationMs);
+        bridge.setStyle(peakStyle, interpolator, () -> {
+            targetVariation = restVariation;
+            targetColor = color;
+            PixelClockFontPolicy.MorphStyleSpec restStyle = new PixelClockFontPolicy.MorphStyleSpec(
+                    restVariation, color, true, halfDurationMs);
+            if (bridge != null) {
+                bridge.setStyle(restStyle, interpolator, onFinished);
+            } else if (onFinished != null) {
+                onFinished.run();
+            }
+        });
+        return true;
+    }
+
     void resetMorphStyleTarget() {
         targetVariation = null;
         targetColor = null;

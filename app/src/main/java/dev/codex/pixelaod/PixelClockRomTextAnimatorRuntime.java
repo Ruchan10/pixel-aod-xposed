@@ -1,5 +1,7 @@
 package dev.codex.pixelaod;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -507,7 +509,7 @@ final class PixelClockRomTextAnimatorRuntime {
         private Layout layout;
         private ValueAnimator valueAnimator;
         private boolean initialized;
-        private float currentWght = 450f;
+        private float currentWght = 500f;
         private float currentOpsz = 144f;
         private float currentWdth = 100f;
         private float currentRond = 100f;
@@ -597,15 +599,23 @@ final class PixelClockRomTextAnimatorRuntime {
         }
 
         void setStyle(PixelClockFontPolicy.MorphStyleSpec style, TimeInterpolator interpolator) {
+            setStyle(style, interpolator, null);
+        }
+
+        void setStyle(PixelClockFontPolicy.MorphStyleSpec style, TimeInterpolator interpolator,
+                final Runnable onComplete) {
             if (selfRuntime == null) {
                 try {
                     Object romStyle = styleConstructor.newInstance(style.variation(), null,
                             Integer.valueOf(style.color()), null);
                     Object animation = animationConstructor.newInstance(style.animate(), 0L,
-                            style.durationMillis(), interpolator, null);
+                            style.durationMillis(), interpolator, onComplete);
                     setTextStyleMethod.invoke(animator, romStyle, animation);
                 } catch (Throwable t) {
                     PixelAodLog.log("Pixel ROM TextAnimator style update unavailable", t);
+                    if (onComplete != null) {
+                        onComplete.run();
+                    }
                 }
                 return;
             }
@@ -621,6 +631,9 @@ final class PixelClockRomTextAnimatorRuntime {
             if (!initialized || !style.animate() || style.durationMillis() <= 0L) {
                 initialized = true;
                 applySelfContainedState(targetWght, targetOpsz, targetWdth, targetRond, targetColor);
+                if (onComplete != null) {
+                    onComplete.run();
+                }
                 return;
             }
             final float startWght = currentWght;
@@ -642,6 +655,23 @@ final class PixelClockRomTextAnimatorRuntime {
                 int color = interpolateArgb(startColor, targetColor, fraction);
                 applySelfContainedState(wght, opsz, wdth, rond, color);
             });
+            if (onComplete != null) {
+                anim.addListener(new AnimatorListenerAdapter() {
+                    private boolean cancelled;
+
+                    @Override
+                    public void onAnimationCancel(Animator animation) {
+                        cancelled = true;
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (!cancelled) {
+                            onComplete.run();
+                        }
+                    }
+                });
+            }
             valueAnimator = anim;
             anim.start();
         }

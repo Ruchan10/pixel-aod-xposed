@@ -41,11 +41,11 @@ public final class StepOneBugfixRegressionTest {
     @Test
     public void weightDefaultsStayWithinSliderRangeAndMatchAndroid17FlexClockWeights() {
         assertEquals(200f, PixelAodSettingsSchema.DEFAULT_AOD_WEIGHT, 0f);
-        assertEquals(450f, PixelAodSettingsSchema.DEFAULT_LOCKSCREEN_WEIGHT, 0f);
+        assertEquals(500f, PixelAodSettingsSchema.DEFAULT_LOCKSCREEN_WEIGHT, 0f);
         assertTrue(PixelAodSettingsSchema.DEFAULT_AOD_WEIGHT >= 100f
-                && PixelAodSettingsSchema.DEFAULT_AOD_WEIGHT <= 500f);
+                && PixelAodSettingsSchema.DEFAULT_AOD_WEIGHT <= 800f);
         assertTrue(PixelAodSettingsSchema.DEFAULT_LOCKSCREEN_WEIGHT >= 100f
-                && PixelAodSettingsSchema.DEFAULT_LOCKSCREEN_WEIGHT <= 500f);
+                && PixelAodSettingsSchema.DEFAULT_LOCKSCREEN_WEIGHT <= 800f);
     }
 
     @Test

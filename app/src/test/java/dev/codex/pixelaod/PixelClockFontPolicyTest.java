@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 public final class PixelClockFontPolicyTest {
     @Test
     public void usesAndroid17FlexClockVariationsForAllVisualSurfaces() {
-        assertEquals("'wght' 450, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+        assertEquals("'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         false));
         assertEquals("'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
@@ -27,7 +27,7 @@ public final class PixelClockFontPolicyTest {
     public void customWeightsWidthAndRoundnessApplyWithAodWidthCondensationAndClamping() {
         assertEquals(PixelClockFontPolicy.LARGE_VARIATION,
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
-                        false, 450f, 200f, 100f, 100f));
+                        false, 500f, 200f, 100f, 100f));
         assertEquals("'wght' 220, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         true, 420f, 220f, 100f, 100f));
@@ -37,12 +37,23 @@ public final class PixelClockFontPolicyTest {
         assertEquals("'wght' 380, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         false, 380f, 200f, 90f, 50f));
-        assertEquals("'wght' 430, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+        assertEquals("'wght' 380, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         false, 380f, 200f, 90f, 50f));
+        assertEquals("'wght' 700, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
+                        false, 700f, 200f, 100f, 100f));
         assertEquals("'wght' 480, 'wdth' 106, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         true, 900f, 480f, 200f, -10f));
+    }
+
+    @Test
+    public void fidgetVariationThickensDefaultWeightAndInvertsAboveMidpoint() {
+        assertEquals("'wght' 700, 'wdth' 90, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.fidgetVariationFor(500f, 100f, 100f));
+        assertEquals("'wght' 500, 'wdth' 90, 'ROND' 80, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.fidgetVariationFor(700f, 80f, 80f));
     }
 
     @Test

@@ -35,6 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.RestartAlt
+import kotlin.math.abs
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -1134,9 +1136,13 @@ fun PixelAodSliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     showDivider: Boolean,
     enabled: Boolean = true,
+    defaultValue: Float? = null,
+    resetLabel: String? = null,
+    onReset: (() -> Unit)? = null,
     onValueChange: (Float) -> Unit
 ) {
     val s = PixelAodDesignSystem.surfaces
+    val isModified = defaultValue == null || abs(value - defaultValue) >= 0.5f
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -1154,6 +1160,40 @@ fun PixelAodSliderRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (onReset != null) {
+                    val canReset = enabled && isModified
+                    Surface(
+                        shape = CircleShape,
+                        color = if (canReset) s.secondaryContainer else s.block.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(enabled = canReset, onClick = onReset)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestartAlt,
+                                contentDescription = resetLabel,
+                                tint = if (canReset) s.onSecondaryContainer
+                                else s.onSurfaceVariant.copy(alpha = 0.38f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            if (!resetLabel.isNullOrEmpty()) {
+                                Text(
+                                    text = resetLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (canReset) s.onSecondaryContainer
+                                    else s.onSurfaceVariant.copy(alpha = 0.38f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Surface(
                     shape = CircleShape,
                     color = s.primaryContainer
@@ -1433,6 +1473,47 @@ fun PixelAodTimePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(state.hour, state.minute) }) {
+                Text(confirmLabel, color = s.primary, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(cancelLabel, color = s.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@Composable
+fun PixelAodConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val s = PixelAodDesignSystem.surfaces
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = s.floating,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = s.onSurface
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = s.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
                 Text(confirmLabel, color = s.primary, fontWeight = FontWeight.SemiBold)
             }
         },

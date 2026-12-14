@@ -17,8 +17,6 @@
     <string name="weather_forecast_permission_denied">需要 Breezy Weather 数据权限</string>
     <string name="title_calendar_events">日历日程</string>
     <string name="desc_calendar_events">显示未来 24 小时内的下一条日程</string>
-    <string name="title_calendar_icon_app">日历图标</string>
-    <string name="default_calendar_icon_app">默认</string>
     <string name="calendar_all_day">全天</string>
     <string name="calendar_permission_denied">未授予日历权限</string>
     <string name="title_weather_icon_pack">天气图标包</string>
@@ -64,6 +62,10 @@
     <string name="section_power_saving_enhancements">省电模式增强</string>
     <string name="title_pixel_notification_peek">Pixel 通知卡片</string>
     <string name="desc_pixel_notification_peek">新通知使用 Pixel 风格息屏卡片</string>
+    <string name="title_notification_overflow_style">通知图标折叠样式</string>
+    <string name="desc_notification_overflow_style">超出上限时的息屏通知图标显示方式</string>
+    <string name="notification_overflow_plus_count">5 个图标 + 数字 (+N)</string>
+    <string name="notification_overflow_dot">3 个图标 + 圆点 (•)</string>
     <string name="title_power_saving_notification_aod">新通知亮起 AOD</string>
     <string name="desc_power_saving_notification_aod">省电模式下收到新通知时短暂显示</string>
     <string name="title_power_saving_charging_aod">充电保持 AOD</string>
@@ -106,4 +108,14 @@
     <string name="card_fingerprint_meta">HDR · 解锁涟漪</string>
     <string name="card_transition_meta">解锁后熄屏</string>
     <string name="fab_restart_systemui">重启</string>
+    <string name="action_reset_short">默认</string>
+    <string name="action_reset_page_defaults">恢复本页默认</string>
+    <string name="dialog_reset_page_title">恢复本页默认设置</string>
+    <string name="dialog_reset_page_message">将当前页面的所有开关与数值恢复为默认值？</string>
+    <string name="title_reset_all_settings">恢复全部默认设置</string>
+    <string name="desc_reset_all_settings">将所有外观、通知与动画选项重置为默认值</string>
+    <string name="dialog_reset_all_title">恢复全部默认设置</string>
+    <string name="dialog_reset_all_message">确定将模块的所有设置项恢复为默认值吗？</string>
+    <string name="action_reset_confirm">恢复默认</string>
+    <string name="toast_defaults_restored">已恢复默认设置</string>
 </resources>

@@ -13,24 +13,27 @@ public final class PixelClockGeometryPolicy {
     public static final float INFO_CENTER_RATIO = .75f;
     public static final float LOCKSCREEN_INFO_X_DP = -24f;
     public static final float AOD_INFO_X_DP = -22f;
-    public static final float INFO_Y_RATIO = .136f;
-    public static final float INFO_Y_OFFSET_DP = 32f;
+    public static final float INFO_Y_RATIO = .060f;
+    public static final float INFO_Y_OFFSET_DP = 33f;
     public static final float DATE_WEATHER_GAP_DP = 4f;
     public static final float COMPACT_CLOCK_INFO_MIN_GAP_DP = 16f;
     public static final float WEATHER_ICON_SLOT_DP = 20f;
     public static final float WEATHER_ICON_CONTENT_INSET_DP = 2f;
     public static final float WEATHER_ICON_GAP_DP = 4f;
-    public static final float PARTIAL_CONTENT_TOP_RATIO = .255f;
+    public static final float PARTIAL_CONTENT_TOP_RATIO = .220f;
     public static final float PARTIAL_CONTENT_X_DP = 32f;
+    public static final float SMALL_CONTENT_TOP_GAP_DP = 38f;
+    public static final float LARGE_DIGIT_MIN_PAIR_GAP_DP = 5.5f;
+    public static final float LARGE_DIGIT_VERTICAL_BUFFER_DP = 8f;
     /** Android 17 Small Clock keeps zero vertical shift between Lockscreen and AOD. */
     public static final float AOD_SMALL_VERTICAL_SHIFT_DP = 0f;
     /** Painted compact clock edge shares the contextual/media/notification content column. */
     public static final float AOD_SMALL_PAINTED_LEADING_DP = PARTIAL_CONTENT_X_DP;
-    public static final float MEDIA_TO_NOTIFICATION_GAP_DP = 28f;
+    public static final float MEDIA_TO_NOTIFICATION_GAP_DP = 48f;
     public static final float NOTIFICATION_ICON_SIZE_DP = 18f;
     public static final float NOTIFICATION_ICON_GAP_DP = 12f;
     public static final float NOTIFICATION_OVERFLOW_GAP_DP = 12f;
-    public static final int MAX_NOTIFICATION_ICONS = 3;
+    public static final int MAX_NOTIFICATION_ICONS = 5;
     public static final int BURN_IN_X_PERIOD_MINUTES = 83;
     public static final int BURN_IN_Y_PERIOD_MINUTES = 521;
     public static final float BATTERY_BURN_IN_X_SCALE = .75f;
@@ -87,20 +90,29 @@ public final class PixelClockGeometryPolicy {
     }
 
     public static final SurfaceTarget LS_LARGE = new SurfaceTarget(
-            .44f, .280f, 0f, 1.0f, 0f, 0f, 450f, 144f, -.07f,
+            .44f, .280f, 0f, 1.0f, 0f, 0f, 500f, 144f, 0f,
             0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_LARGE = new SurfaceTarget(
-            .44f, .280f, 0f, .88f, 0f, 0f, 200f, 144f, -.06f,
+            .44f, .280f, 0f, .88f, 0f, 0f, 200f, 144f, 0f,
             0f, 0f, AOD_WDTH, true);
     public static final SurfaceTarget LS_SMALL = new SurfaceTarget(
-            0f, .130f, 26f, .395f, .285f, 12f, 500f, 96f, -.09f,
+            0f, .060f, 22f, .395f, .285f, 12f, 500f, 96f, -.09f,
             0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_SMALL = new SurfaceTarget(
-            0f, .130f, 26f + AOD_SMALL_VERTICAL_SHIFT_DP, .395f, .285f, 10f, 200f, 96f, -.09f,
+            0f, .060f, 22f + AOD_SMALL_VERTICAL_SHIFT_DP, .395f, .285f, 10f, 200f, 96f, -.09f,
             0f, 0f, AOD_WDTH, true);
     public static final SurfaceTarget LS_IMMERSED = new SurfaceTarget(
             0f, .072f, 30f, .32978722f, .25f, 8f, 500f, 96f, -.09f,
             .155f, .09f, WDTH, false);
+
+    static float resolveLargeDigitCellWidth(float maxActiveDigitInkWidth,
+            float rowOneInkPairWidth, float rowTwoInkPairWidth, float minimumPairGap) {
+        float safeMaxDigit = Math.max(0f, maxActiveDigitInkWidth);
+        float maxPairSum = Math.max(Math.max(0f, rowOneInkPairWidth),
+                Math.max(0f, rowTwoInkPairWidth));
+        float minCellFromPairs = maxPairSum * 0.5f + Math.max(0f, minimumPairGap);
+        return Math.max(safeMaxDigit, minCellFromPairs);
+    }
 
     static float resolveCompactInformationStart(float centeredStart, float clockRight,
             float minimumGap, float maximumStart) {

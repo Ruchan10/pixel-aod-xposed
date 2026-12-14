@@ -6,8 +6,15 @@ final class PixelClockFontPolicy {
     static final String TABULAR_NUMBERS = "tnum";
     static final float AOD_WDTH = 85f;
     static final float AOD_WDTH_FACTOR = 0.85f;
+    static final int MIN_WEIGHT = 100;
+    static final int MAX_WEIGHT = 800;
+    static final long FIDGET_HALF_DURATION_MS = 250L;
+    static final float FIDGET_X1 = 0.26873f;
+    static final float FIDGET_Y1 = 0f;
+    static final float FIDGET_X2 = 0.45042f;
+    static final float FIDGET_Y2 = 1f;
     static final String LARGE_VARIATION =
-            "'wght' 450, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0";
+            "'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0";
     static final String SMALL_VARIATION =
             "'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0";
     static final String AOD_LARGE_VARIATION =
@@ -54,32 +61,45 @@ final class PixelClockFontPolicy {
 
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
             float width, float roundness) {
-        return variationFor(scene, dozing, 450f, 200f, width, roundness);
+        return variationFor(scene, dozing, 500f, 200f, width, roundness);
     }
 
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
             float lockscreenWeight, float aodWeight, float width, float roundness) {
-        int clampedLockscreenWeight = Math.max(100, Math.min(500, Math.round(lockscreenWeight)));
-        int clampedAodWeight = Math.max(100, Math.min(500, Math.round(aodWeight)));
+        int clampedLockscreenWeight = Math.max(MIN_WEIGHT,
+                Math.min(MAX_WEIGHT, Math.round(lockscreenWeight)));
+        int clampedAodWeight = Math.max(MIN_WEIGHT,
+                Math.min(MAX_WEIGHT, Math.round(aodWeight)));
         int clampedWidth = Math.max(75, Math.min(125, Math.round(width)));
         int resolvedWidth = dozing ? aodWidthFor(clampedWidth) : clampedWidth;
         int clampedRoundness = Math.max(0, Math.min(100, Math.round(roundness)));
-        if (clampedLockscreenWeight == 450 && clampedAodWeight == 200
+        if (clampedLockscreenWeight == 500 && clampedAodWeight == 200
                 && clampedWidth == 100 && clampedRoundness == 100) {
             return variationFor(scene, dozing);
         }
         PixelClockPresentationModel.Scene normalized = scene == null
                 ? PixelClockPresentationModel.Scene.LARGE : scene;
         boolean large = normalized == PixelClockPresentationModel.Scene.LARGE;
-        int wght = dozing
-                ? clampedAodWeight
-                : (large ? clampedLockscreenWeight
-                        : Math.max(100, Math.min(500, clampedLockscreenWeight + 50)));
+        int wght = dozing ? clampedAodWeight : clampedLockscreenWeight;
         int opsz = large ? 144 : 96;
         return "'wght' " + wght
                 + ", 'wdth' " + resolvedWidth
                 + ", 'ROND' " + clampedRoundness
                 + ", 'GRAD' 0, 'opsz' " + opsz + ", 'slnt' 0";
+    }
+
+    static String fidgetVariationFor(float lockscreenWeight, float width, float roundness) {
+        int baseWeight = Math.max(MIN_WEIGHT, Math.min(MAX_WEIGHT, Math.round(lockscreenWeight)));
+        int fidgetWeight = Math.max(100, Math.min(900,
+                baseWeight > 500 ? baseWeight - 200 : baseWeight + 200));
+        int baseWidth = Math.max(75, Math.min(125, Math.round(width)));
+        int fidgetWidth = Math.max(75, Math.min(125,
+                baseWidth > 88 ? baseWidth - 10 : baseWidth + 10));
+        int clampedRoundness = Math.max(0, Math.min(100, Math.round(roundness)));
+        return "'wght' " + fidgetWeight
+                + ", 'wdth' " + fidgetWidth
+                + ", 'ROND' " + clampedRoundness
+                + ", 'GRAD' 0, 'opsz' 144, 'slnt' 0";
     }
 
     static GlyphMode glyphMode(PixelClockPresentationModel.Scene scene, boolean dozing,

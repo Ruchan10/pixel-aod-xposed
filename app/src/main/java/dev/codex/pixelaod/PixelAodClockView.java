@@ -1033,32 +1033,11 @@ public final class PixelAodClockView extends FrameLayout {
         if (context == null) {
             return null;
         }
-        String selectedPackage = PixelAodSettings.getString(context,
-                PixelAodSettings.KEY_CALENDAR_ICON_PACKAGE, "");
-        Drawable drawable = TextUtils.isEmpty(selectedPackage)
-                ? null : loadCalendarApplicationMonochromeIcon(context, selectedPackage);
-        if (drawable == null) {
-            try {
-                drawable = context.getDrawable(android.R.drawable.ic_menu_my_calendar);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-        if (drawable != null) {
-            drawable = drawable.mutate();
-            drawable.setColorFilter(color, PorterDuff.Mode.SRC_IN);
-        }
-        return drawable;
+        return new GoogleCalendarIconDrawable(color);
     }
 
     static boolean hasSelectedCalendarApplicationIcon(Context context) {
-        if (context == null) {
-            return false;
-        }
-        String selectedPackage = PixelAodSettings.getString(context,
-                PixelAodSettings.KEY_CALENDAR_ICON_PACKAGE, "");
-        return !TextUtils.isEmpty(selectedPackage)
-                && loadCalendarApplicationMonochromeIcon(context, selectedPackage) != null;
+        return false;
     }
 
     private static Drawable moduleDrawable(Context context, int resourceId) {
@@ -7446,21 +7425,10 @@ public final class PixelAodClockView extends FrameLayout {
     }
 
     private void applyCalendarIcon(int infoColor) {
-        String selectedPackage = PixelAodSettings.getString(getContext(),
-                PixelAodSettings.KEY_CALENDAR_ICON_PACKAGE, "");
-        if (!TextUtils.equals(appliedCalendarIconPackage, selectedPackage)) {
-            appliedCalendarIconPackage = selectedPackage;
-            usingCalendarApplicationIcon = ContextualAtAGlanceCalendarIcon.usesApplicationIcon(
-                    getContext());
+        if (!"builtin_google_calendar".equals(appliedCalendarIconPackage)) {
+            appliedCalendarIconPackage = "builtin_google_calendar";
+            usingCalendarApplicationIcon = false;
             calendarIconView.setImageDrawable(resolveCalendarIcon(getContext(), infoColor));
-            if (usingCalendarApplicationIcon) {
-                PixelAodLog.log("applied selected calendar application monochrome icon package="
-                        + selectedPackage + " trace=" + currentAodTraceId());
-            } else {
-                PixelAodLog.log("using framework monochrome calendar icon selectedPackage="
-                        + (TextUtils.isEmpty(selectedPackage) ? "none" : selectedPackage)
-                        + " trace=" + currentAodTraceId());
-            }
             updateCalendarRowStyle(contextualTextSizeDp(
                     ContextualAtAGlancePresentation.current(calendarRow)));
         }
@@ -8813,16 +8781,15 @@ public final class PixelAodClockView extends FrameLayout {
     }
 
     static int aodClockWeight(Context context) {
-        // Must match SettingsActivity slider range (100f..500f). Old min=160 silently
-        // ignored user AOD weight=100 and logged 160.
+        // Must match SettingsActivity slider range (100f..800f).
         return PixelAodSettings.getIntFromFloat(context, PixelAodSettings.KEY_AOD_WEIGHT,
-                PixelAodSettings.DEFAULT_AOD_WEIGHT, 100, 500);
+                PixelAodSettings.DEFAULT_AOD_WEIGHT, 100, 800);
     }
 
     static int lockscreenClockWeight(Context context) {
-        // Must match SettingsActivity slider range (100f..500f).
+        // Must match SettingsActivity slider range (100f..800f).
         return PixelAodSettings.getIntFromFloat(context, PixelAodSettings.KEY_LOCKSCREEN_WEIGHT,
-                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT, 100, 500);
+                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT, 100, 800);
     }
 
     static int scaledClockTextDp(Context context, int baseDp) {

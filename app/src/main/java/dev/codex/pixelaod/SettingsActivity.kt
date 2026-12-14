@@ -219,6 +219,14 @@ private fun SettingsContent(
             prefs.schemaBoolean(PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, true)
         )
     }
+    val notificationOverflowStyle = remember {
+        mutableStateOf(
+            prefs.schemaString(
+                PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
+                PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT
+            )
+        )
+    }
     val powerSavingNotificationAod = remember {
         mutableStateOf(
             prefs.schemaBoolean(PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true)
@@ -267,9 +275,6 @@ private fun SettingsContent(
     val pendingBreezyWeatherFeature = remember { mutableStateOf<String?>(null) }
     val calendarEvents = remember {
         mutableStateOf(prefs.schemaBoolean(PixelAodSettings.KEY_CALENDAR_EVENTS, false))
-    }
-    val calendarIconPackage = remember {
-        mutableStateOf(prefs.schemaString(PixelAodSettings.KEY_CALENDAR_ICON_PACKAGE, ""))
     }
     val lockscreenPolicy = remember {
         mutableStateOf(
@@ -420,9 +425,11 @@ private fun SettingsContent(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showWeatherDataSourceDialog by remember { mutableStateOf(false) }
     var showIconPackDialog by remember { mutableStateOf(false) }
-    var showCalendarIconAppDialog by remember { mutableStateOf(false) }
+    var showNotificationOverflowStyleDialog by remember { mutableStateOf(false) }
     var showNonLockscreenTransitionDialog by remember { mutableStateOf(false) }
     var showClockColorModeDialog by remember { mutableStateOf(false) }
+    var pendingResetPage by remember { mutableStateOf<SettingsPage?>(null) }
+    var showResetAllDialog by remember { mutableStateOf(false) }
 
     var currentPageName by rememberSaveable { mutableStateOf(SettingsPage.HOME.name) }
     val currentPage = remember(currentPageName) { SettingsPage.valueOf(currentPageName) }
@@ -472,6 +479,139 @@ private fun SettingsContent(
     }
 
     val surfaces = PixelAodDesignSystem.surfaces
+    val resetShortLabel = stringResource(R.string.action_reset_short)
+    val resetPageActionLabel = stringResource(R.string.action_reset_page_defaults)
+
+    val resetPageToDefaults: (SettingsPage) -> Unit = { page ->
+        when (page) {
+            SettingsPage.AOD -> {
+                val peekDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, true
+                )
+                val overflowDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
+                    PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT
+                )
+                val psNotifDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true
+                )
+                val psChargeDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, true
+                )
+                pixelNotificationPeek.value = peekDefault
+                notificationOverflowStyle.value = overflowDefault
+                powerSavingNotificationAod.value = psNotifDefault
+                powerSavingChargingAod.value = psChargeDefault
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, peekDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE, overflowDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, psNotifDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, psChargeDefault)
+            }
+            SettingsPage.CLOCK -> {
+                val aodW = PixelAodSettings.DEFAULT_AOD_WEIGHT
+                val lsW = PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT
+                val widthW = PixelAodSettings.DEFAULT_CLOCK_WIDTH
+                val roundW = PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS
+                val colorDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_CLOCK_COLOR_MODE,
+                    PixelAodSettings.CLOCK_COLOR_MODE_DYNAMIC
+                )
+                val transDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_NON_LOCKSCREEN_AOD_TRANSITION,
+                    PixelAodSettings.NON_LOCKSCREEN_AOD_TRANSITION_ANIMATED
+                )
+                aodWeight.floatValue = aodW
+                lockscreenWeight.floatValue = lsW
+                clockWidth.floatValue = widthW
+                clockRoundness.floatValue = roundW
+                clockColorMode.value = colorDefault
+                nonLockscreenAodTransition.value = transDefault
+                updateModuleFloatSetting(context, PixelAodSettings.KEY_AOD_WEIGHT, aodW)
+                updateModuleFloatSetting(context, PixelAodSettings.KEY_LOCKSCREEN_WEIGHT, lsW)
+                updateModuleFloatSetting(context, PixelAodSettings.KEY_CLOCK_WIDTH, widthW)
+                updateModuleFloatSetting(context, PixelAodSettings.KEY_CLOCK_ROUNDNESS, roundW)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_CLOCK_COLOR_MODE, colorDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_NON_LOCKSCREEN_AOD_TRANSITION, transDefault)
+            }
+            SettingsPage.FINGERPRINT -> {
+                val fpDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_PIXEL_FINGERPRINT_ICON, false
+                )
+                val hdrDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_UDFPS_HDR_PRESS_EFFECT, true
+                )
+                val rippleDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_UDFPS_SUCCESS_RIPPLE, true
+                )
+                val exitDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_UDFPS_AOD_EXIT_ANIMATION, true
+                )
+                pixelFingerprintIcon.value = fpDefault
+                udfpsHdrPressEffect.value = hdrDefault
+                udfpsSuccessRipple.value = rippleDefault
+                udfpsAodExitAnimation.value = exitDefault
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_PIXEL_FINGERPRINT_ICON, fpDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_UDFPS_HDR_PRESS_EFFECT, hdrDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_UDFPS_SUCCESS_RIPPLE, rippleDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_UDFPS_AOD_EXIT_ANIMATION, exitDefault)
+            }
+            SettingsPage.AT_A_GLANCE -> {
+                val weatherDefault = PixelAodSettings.defaultBoolean(PixelAodSettings.KEY_WEATHER, true)
+                val sourceDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_WEATHER_DATA_SOURCE,
+                    PixelAodSettings.WEATHER_DATA_SOURCE_AUTO
+                )
+                val packDefault = ""
+                val forecastDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_WEATHER_FORECAST, false
+                )
+                val startDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_WEATHER_FORECAST_START_TIME, "21:00"
+                )
+                val endDefault = PixelAodSettings.defaultString(
+                    PixelAodSettings.KEY_WEATHER_FORECAST_END_TIME, "23:30"
+                )
+                val alertsDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_WEATHER_ALERTS, false
+                )
+                val calendarDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_CALENDAR_EVENTS, false
+                )
+                weather.value = weatherDefault
+                weatherDataSource.value = sourceDefault
+                weatherIconPack.value = packDefault
+                weatherForecast.value = forecastDefault
+                weatherForecastStartTime.value = startDefault
+                weatherForecastEndTime.value = endDefault
+                weatherAlerts.value = alertsDefault
+                calendarEvents.value = calendarDefault
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_WEATHER, weatherDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_DATA_SOURCE, sourceDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_ICON_PACK, packDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_WEATHER_FORECAST, forecastDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_FORECAST_START_TIME, startDefault)
+                updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_FORECAST_END_TIME, endDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_WEATHER_ALERTS, alertsDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_CALENDAR_EVENTS, calendarDefault)
+                requestBreezyWeatherRefresh(context)
+            }
+            SettingsPage.LOCKSCREEN -> {
+                val policyDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY, true
+                )
+                val gapDefault = PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP
+                lockscreenPolicy.value = policyDefault
+                lockscreenNotificationGap.floatValue = gapDefault
+                updateModuleBooleanSetting(
+                    context, PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY, policyDefault
+                )
+                updateModuleFloatSetting(
+                    context, PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP, gapDefault
+                )
+            }
+            else -> Unit
+        }
+    }
     val weatherSourceSegments = listOf(
         PixelAodSelectionOption(
             PixelAodSettings.WEATHER_DATA_SOURCE_AUTO,
@@ -596,6 +736,9 @@ private fun SettingsContent(
 
         SettingsPage.AOD -> PixelAodPage(
             title = stringResource(R.string.title_page_aod),
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = resetPageActionLabel,
+            onAction = { pendingResetPage = SettingsPage.AOD },
             bottomBar = bottomBar
         ) {
             PixelAodSection(stringResource(R.string.section_aod_pages)) {
@@ -633,12 +776,21 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_pixel_notification_peek),
                         subtitle = stringResource(R.string.desc_pixel_notification_peek),
                         checked = pixelNotificationPeek.value,
-                        showDivider = false
+                        showDivider = true
                     ) {
                         pixelNotificationPeek.value = it
                         updateModuleBooleanSetting(
                             context, PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, it
                         )
+                    }
+                    PixelAodChoiceRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.title_notification_overflow_style),
+                        subtitle = stringResource(R.string.desc_notification_overflow_style),
+                        valueText = notificationOverflowStyleLabel(notificationOverflowStyle.value),
+                        showDivider = false
+                    ) {
+                        showNotificationOverflowStyleDialog = true
                     }
                 }
             }
@@ -674,6 +826,9 @@ private fun SettingsContent(
 
         SettingsPage.CLOCK -> PixelAodPage(
             title = stringResource(R.string.section_clock),
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = resetPageActionLabel,
+            onAction = { pendingResetPage = SettingsPage.CLOCK },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back),
             bottomBar = bottomBar
@@ -685,8 +840,18 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_aod_weight),
                         valueText = aodWeight.floatValue.toInt().toString(),
                         value = aodWeight.floatValue,
-                        valueRange = 100f..500f,
-                        showDivider = true
+                        valueRange = 100f..800f,
+                        showDivider = true,
+                        defaultValue = PixelAodSettings.DEFAULT_AOD_WEIGHT,
+                        resetLabel = resetShortLabel,
+                        onReset = {
+                            aodWeight.floatValue = PixelAodSettings.DEFAULT_AOD_WEIGHT
+                            updateModuleFloatSetting(
+                                context,
+                                PixelAodSettings.KEY_AOD_WEIGHT,
+                                PixelAodSettings.DEFAULT_AOD_WEIGHT
+                            )
+                        }
                     ) {
                         aodWeight.floatValue = it
                         updateModuleFloatSetting(context, PixelAodSettings.KEY_AOD_WEIGHT, it)
@@ -696,8 +861,18 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_lockscreen_weight),
                         valueText = lockscreenWeight.floatValue.toInt().toString(),
                         value = lockscreenWeight.floatValue,
-                        valueRange = 100f..500f,
-                        showDivider = true
+                        valueRange = 100f..800f,
+                        showDivider = true,
+                        defaultValue = PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT,
+                        resetLabel = resetShortLabel,
+                        onReset = {
+                            lockscreenWeight.floatValue = PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT
+                            updateModuleFloatSetting(
+                                context,
+                                PixelAodSettings.KEY_LOCKSCREEN_WEIGHT,
+                                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT
+                            )
+                        }
                     ) {
                         lockscreenWeight.floatValue = it
                         updateModuleFloatSetting(context, PixelAodSettings.KEY_LOCKSCREEN_WEIGHT, it)
@@ -708,7 +883,17 @@ private fun SettingsContent(
                         valueText = clockWidth.floatValue.toInt().toString(),
                         value = clockWidth.floatValue,
                         valueRange = 75f..125f,
-                        showDivider = true
+                        showDivider = true,
+                        defaultValue = PixelAodSettings.DEFAULT_CLOCK_WIDTH,
+                        resetLabel = resetShortLabel,
+                        onReset = {
+                            clockWidth.floatValue = PixelAodSettings.DEFAULT_CLOCK_WIDTH
+                            updateModuleFloatSetting(
+                                context,
+                                PixelAodSettings.KEY_CLOCK_WIDTH,
+                                PixelAodSettings.DEFAULT_CLOCK_WIDTH
+                            )
+                        }
                     ) {
                         clockWidth.floatValue = it
                         updateModuleFloatSetting(context, PixelAodSettings.KEY_CLOCK_WIDTH, it)
@@ -719,7 +904,17 @@ private fun SettingsContent(
                         valueText = clockRoundness.floatValue.toInt().toString(),
                         value = clockRoundness.floatValue,
                         valueRange = 0f..100f,
-                        showDivider = true
+                        showDivider = true,
+                        defaultValue = PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS,
+                        resetLabel = resetShortLabel,
+                        onReset = {
+                            clockRoundness.floatValue = PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS
+                            updateModuleFloatSetting(
+                                context,
+                                PixelAodSettings.KEY_CLOCK_ROUNDNESS,
+                                PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS
+                            )
+                        }
                     ) {
                         clockRoundness.floatValue = it
                         updateModuleFloatSetting(context, PixelAodSettings.KEY_CLOCK_ROUNDNESS, it)
@@ -752,6 +947,9 @@ private fun SettingsContent(
 
         SettingsPage.FINGERPRINT -> PixelAodPage(
             title = stringResource(R.string.section_fingerprint),
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = resetPageActionLabel,
+            onAction = { pendingResetPage = SettingsPage.FINGERPRINT },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back),
             bottomBar = bottomBar
@@ -810,16 +1008,13 @@ private fun SettingsContent(
 
         SettingsPage.AT_A_GLANCE -> PixelAodPage(
             title = stringResource(R.string.section_at_a_glance),
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = resetPageActionLabel,
+            onAction = { pendingResetPage = SettingsPage.AT_A_GLANCE },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back),
             bottomBar = bottomBar
         ) {
-            val calendarIconOptions = remember { getCalendarIconAppOptions(context) }
-            val currentCalendarIconLabel = calendarIconOptions
-                .find { it.first == calendarIconPackage.value }
-                ?.second
-                ?: calendarIconPackage.value
-
             PixelAodSection(stringResource(R.string.section_weather)) {
                 PixelAodGroup {
                     PixelAodToggleRow(
@@ -952,7 +1147,7 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_calendar_events),
                         subtitle = stringResource(R.string.desc_calendar_events),
                         checked = calendarEvents.value,
-                        showDivider = true
+                        showDivider = false
                     ) { enabled ->
                         if (!enabled) {
                             calendarEvents.value = false
@@ -974,21 +1169,15 @@ private fun SettingsContent(
                             calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                         }
                     }
-                    PixelAodChoiceRow(
-                        icon = Icons.Outlined.Schedule,
-                        title = stringResource(R.string.title_calendar_icon_app),
-                        valueText = currentCalendarIconLabel,
-                        showDivider = false,
-                        enabled = calendarEvents.value
-                    ) {
-                        showCalendarIconAppDialog = true
-                    }
                 }
             }
         }
 
         SettingsPage.LOCKSCREEN -> PixelAodPage(
             title = stringResource(R.string.section_lockscreen),
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = resetPageActionLabel,
+            onAction = { pendingResetPage = SettingsPage.LOCKSCREEN },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back),
             bottomBar = bottomBar
@@ -1016,7 +1205,18 @@ private fun SettingsContent(
                         valueText = "${lockscreenNotificationGap.floatValue.toInt()} dp",
                         value = lockscreenNotificationGap.floatValue,
                         valueRange = 0f..120f,
-                        showDivider = false
+                        showDivider = false,
+                        defaultValue = PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP,
+                        resetLabel = resetShortLabel,
+                        onReset = {
+                            lockscreenNotificationGap.floatValue =
+                                PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP
+                            updateModuleFloatSetting(
+                                context,
+                                PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP,
+                                PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP
+                            )
+                        }
                     ) {
                         lockscreenNotificationGap.floatValue = it
                         updateModuleFloatSetting(
@@ -1042,6 +1242,12 @@ private fun SettingsContent(
                         valueText = languageLabel(language.value),
                         showDivider = true
                     ) { showLanguageDialog = true }
+                    PixelAodNavigationRow(
+                        icon = Icons.Outlined.RestartAlt,
+                        title = stringResource(R.string.title_reset_all_settings),
+                        subtitle = stringResource(R.string.desc_reset_all_settings),
+                        showDivider = true
+                    ) { showResetAllDialog = true }
                     PixelAodNavigationRow(
                         icon = Icons.Outlined.RestartAlt,
                         title = stringResource(R.string.restart_systemui),
@@ -1121,22 +1327,68 @@ private fun SettingsContent(
         )
     }
 
-    if (showCalendarIconAppDialog) {
-        val calendarIconOptions = remember { getCalendarIconAppOptions(context) }
-        CalendarIconAppDialog(
-            current = calendarIconPackage.value,
-            options = calendarIconOptions,
-            onDismiss = { showCalendarIconAppDialog = false },
+    if (showNotificationOverflowStyleDialog) {
+        NotificationOverflowStyleDialog(
+            current = notificationOverflowStyle.value,
+            onDismiss = { showNotificationOverflowStyleDialog = false },
             onSelected = { selected ->
-                showCalendarIconAppDialog = false
-                if (selected != calendarIconPackage.value) {
-                    calendarIconPackage.value = selected
+                showNotificationOverflowStyleDialog = false
+                if (selected != notificationOverflowStyle.value) {
+                    notificationOverflowStyle.value = selected
                     updateModuleStringSetting(
                         context,
-                        PixelAodSettings.KEY_CALENDAR_ICON_PACKAGE,
+                        PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
                         selected
                     )
                 }
+            }
+        )
+    }
+
+    if (pendingResetPage != null) {
+        val targetPage = pendingResetPage!!
+        PixelAodConfirmDialog(
+            title = stringResource(R.string.dialog_reset_page_title),
+            message = stringResource(R.string.dialog_reset_page_message),
+            confirmLabel = stringResource(R.string.action_reset_confirm),
+            cancelLabel = stringResource(android.R.string.cancel),
+            onDismiss = { pendingResetPage = null },
+            onConfirm = {
+                pendingResetPage = null
+                resetPageToDefaults(targetPage)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_defaults_restored),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+
+    if (showResetAllDialog) {
+        PixelAodConfirmDialog(
+            title = stringResource(R.string.dialog_reset_all_title),
+            message = stringResource(R.string.dialog_reset_all_message),
+            confirmLabel = stringResource(R.string.action_reset_confirm),
+            cancelLabel = stringResource(android.R.string.cancel),
+            onDismiss = { showResetAllDialog = false },
+            onConfirm = {
+                showResetAllDialog = false
+                resetPageToDefaults(SettingsPage.AOD)
+                resetPageToDefaults(SettingsPage.CLOCK)
+                resetPageToDefaults(SettingsPage.FINGERPRINT)
+                resetPageToDefaults(SettingsPage.AT_A_GLANCE)
+                resetPageToDefaults(SettingsPage.LOCKSCREEN)
+                val debugDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_DEBUG_LOGGING, false
+                )
+                debugLogging.value = debugDefault
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_DEBUG_LOGGING, debugDefault)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_defaults_restored),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         )
     }
@@ -1262,6 +1514,38 @@ private fun clockColorModeLabel(value: String): String = when (value) {
 }
 
 @Composable
+private fun notificationOverflowStyleLabel(value: String): String = when (value) {
+    PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_DOT ->
+        stringResource(R.string.notification_overflow_dot)
+    else -> stringResource(R.string.notification_overflow_plus_count)
+}
+
+@Composable
+private fun NotificationOverflowStyleDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onSelected: (String) -> Unit
+) {
+    PixelAodSelectionDialog(
+        title = stringResource(R.string.title_notification_overflow_style),
+        current = current,
+        options = listOf(
+            PixelAodSelectionOption(
+                PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT,
+                stringResource(R.string.notification_overflow_plus_count)
+            ),
+            PixelAodSelectionOption(
+                PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_DOT,
+                stringResource(R.string.notification_overflow_dot)
+            )
+        ),
+        cancelLabel = stringResource(android.R.string.cancel),
+        onDismiss = onDismiss,
+        onSelected = onSelected
+    )
+}
+
+@Composable
 private fun ClockColorModeDialog(
     current: String,
     onDismiss: () -> Unit,
@@ -1368,50 +1652,6 @@ private fun getAvailableIconPacks(context: Context): List<Pair<String, String>> 
         }
     }
     return packs
-}
-
-private fun getCalendarIconAppOptions(context: Context): List<Pair<String, String>> {
-    val options = mutableListOf("" to context.getString(R.string.default_calendar_icon_app))
-    val pm = context.packageManager
-    val calendarEventIntent = Intent(Intent.ACTION_INSERT)
-        .setType("vnd.android.cursor.item/event")
-    val packages = linkedMapOf<String, String>()
-    for (resolveInfo in pm.queryIntentActivities(calendarEventIntent, PackageManager.MATCH_DEFAULT_ONLY)) {
-        if (resolveInfo.priority < 0) {
-            continue
-        }
-        val packageName = resolveInfo.activityInfo?.packageName ?: continue
-        try {
-            val applicationInfo = pm.getApplicationInfo(packageName, 0)
-            val label = pm.getApplicationLabel(applicationInfo).toString()
-            if (!packages.containsKey(packageName)) {
-                packages[packageName] = label
-            }
-        } catch (_: Exception) {
-        }
-    }
-    packages.toList()
-        .sortedBy { it.second.lowercase(Locale.getDefault()) }
-        .forEach { options.add(it.first to it.second) }
-    return options
-}
-
-@Composable
-private fun CalendarIconAppDialog(
-    current: String,
-    options: List<Pair<String, String>>,
-    onDismiss: () -> Unit,
-    onSelected: (String) -> Unit
-) {
-    PixelAodSelectionDialog(
-        title = stringResource(R.string.title_calendar_icon_app),
-        current = current,
-        options = options.map { PixelAodSelectionOption(it.first, it.second) },
-        cancelLabel = stringResource(android.R.string.cancel),
-        onDismiss = onDismiss,
-        onSelected = onSelected,
-        scrollable = true
-    )
 }
 
 @Composable

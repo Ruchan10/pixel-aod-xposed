@@ -85,4 +85,35 @@ public final class Android17VisualOverhaulTest {
         String runtime = source("PixelClockRomTextAnimatorRuntime");
         assertTrue(runtime.contains("Paint.Align.LEFT"));
     }
+
+    @Test
+    public void largeDigitCellWidthCentersColumnsAndPreservesMinimumGapAcrossDigitPairs() {
+        // 12:24 style proportional ink widths on 1080px display: [1]=171, [2]=249, [4]=279
+        float cell1224 = PixelClockGeometryPolicy.resolveLargeDigitCellWidth(
+                279f, 171f + 249f, 249f + 279f, 15f);
+        assertEquals(279f, cell1224, 0.5f);
+
+        // 11:11 narrow pairs preserve the 15px minimum inter-digit gap
+        float cell1111 = PixelClockGeometryPolicy.resolveLargeDigitCellWidth(
+                171f, 342f, 342f, 15f);
+        assertEquals(186f, cell1111, 0.001f);
+
+        // 44:44 wide pairs expand cell width so wide glyphs never touch
+        float cell4444 = PixelClockGeometryPolicy.resolveLargeDigitCellWidth(
+                279f, 558f, 558f, 15f);
+        assertEquals(294f, cell4444, 0.001f);
+    }
+
+    @Test
+    public void hostWiresFidgetHapticsBuiltInCalendarGlyphAndNotificationOverflowSetting()
+            throws Exception {
+        String host = source("PixelClockHostView");
+        assertTrue(host.contains("triggerLargeClockFidget()"));
+        assertTrue(host.contains("PRIMITIVE_THUD"));
+        assertTrue(host.contains("KEY_NOTIFICATION_OVERFLOW_STYLE"));
+        assertTrue(host.contains("resolveLargeDigitCellWidth"));
+
+        String clockView = source("PixelAodClockView");
+        assertTrue(clockView.contains("new GoogleCalendarIconDrawable(color)"));
+    }
 }

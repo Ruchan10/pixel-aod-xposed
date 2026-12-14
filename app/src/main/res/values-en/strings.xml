@@ -17,8 +17,6 @@
     <string name="weather_forecast_permission_denied">Requires Breezy Weather permission</string>
     <string name="title_calendar_events">Calendar Events</string>
     <string name="desc_calendar_events">Next event within 24 hours</string>
-    <string name="title_calendar_icon_app">Calendar Icon</string>
-    <string name="default_calendar_icon_app">Default</string>
     <string name="calendar_all_day">All day</string>
     <string name="calendar_permission_denied">Calendar access not granted</string>
     <string name="title_weather_icon_pack">Weather Icon Pack</string>
@@ -64,6 +62,10 @@
     <string name="section_power_saving_enhancements">Power Saving</string>
     <string name="title_pixel_notification_peek">Pixel Notification Peek</string>
     <string name="desc_pixel_notification_peek">Pixel-style card for new notifications</string>
+    <string name="title_notification_overflow_style">Notification Overflow Style</string>
+    <string name="desc_notification_overflow_style">How extra AOD notification icons are collapsed</string>
+    <string name="notification_overflow_plus_count">5 icons + count (+N)</string>
+    <string name="notification_overflow_dot">3 icons + dot (•)</string>
     <string name="title_power_saving_notification_aod">Wake AOD on Notifications</string>
     <string name="desc_power_saving_notification_aod">Briefly show AOD in Power Saving mode</string>
     <string name="title_power_saving_charging_aod">Keep AOD While Charging</string>
@@ -106,4 +108,14 @@
     <string name="card_fingerprint_meta">HDR · Unlock Ripple</string>
     <string name="card_transition_meta">After unlock</string>
     <string name="fab_restart_systemui">Restart</string>
+    <string name="action_reset_short">Reset</string>
+    <string name="action_reset_page_defaults">Reset page defaults</string>
+    <string name="dialog_reset_page_title">Reset Page to Defaults</string>
+    <string name="dialog_reset_page_message">Restore all toggles and adjustments on this page to their default values?</string>
+    <string name="title_reset_all_settings">Reset All Settings</string>
+    <string name="desc_reset_all_settings">Restore all appearance, notification, and transition settings to defaults</string>
+    <string name="dialog_reset_all_title">Reset All Settings</string>
+    <string name="dialog_reset_all_message">Restore every module setting to its default value?</string>
+    <string name="action_reset_confirm">Reset</string>
+    <string name="toast_defaults_restored">Restored default settings</string>
 </resources>

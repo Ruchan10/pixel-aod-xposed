@@ -21,8 +21,12 @@ import android.graphics.drawable.Drawable;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -33,7 +37,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +81,11 @@ final class PixelClockHostView extends FrameLayout {
                     PixelClockPresentationModel.MOTION_Y1,
                     PixelClockPresentationModel.MOTION_X2,
                     PixelClockPresentationModel.MOTION_Y2);
+    private final PathInterpolator fidgetInterpolator =
+            new PathInterpolator(PixelClockFontPolicy.FIDGET_X1,
+                    PixelClockFontPolicy.FIDGET_Y1,
+                    PixelClockFontPolicy.FIDGET_X2,
+                    PixelClockFontPolicy.FIDGET_Y2);
     private final Calendar calendar = Calendar.getInstance();
     private final PixelClockTransitionGeneration transitionGeneration =
             new PixelClockTransitionGeneration();
@@ -177,6 +188,10 @@ final class PixelClockHostView extends FrameLayout {
     private boolean deferredSmallContextualReveal;
     private boolean smallAodContextualTransitionInProgress;
     private Runnable finishSmallAodContextualTransitionRunnable;
+    private List<Drawable> lastNotificationIcons = Collections.emptyList();
+    private String appliedLargeSetFontFeature = "";
+    private boolean fidgetInProgress;
+    private final RectF largeClockHitBounds = new RectF();
 
     PixelClockHostView(Context context) {
         this(context, context != null ? context.getClassLoader() : null);
@@ -194,10 +209,10 @@ final class PixelClockHostView extends FrameLayout {
                 + " glyphMode=" + PixelClockFontPolicy.glyphMode(
                 PixelClockPresentationModel.Scene.LARGE, false, morphRuntime != null)
                 + " fontVariation=" + LARGE_VARIATION);
-        largeSet = createGlyphSet(LARGE_VARIATION, morphRuntime != null);
-        compactSet = createGlyphSet(SMALL_VARIATION, false);
-        aodLargeSet = createGlyphSet(AOD_LARGE_VARIATION, false);
-        aodCompactSet = createGlyphSet(AOD_SMALL_VARIATION, false);
+        largeSet = createGlyphSet(LARGE_VARIATION, morphRuntime != null, false);
+        compactSet = createGlyphSet(SMALL_VARIATION, false, true);
+        aodLargeSet = createGlyphSet(AOD_LARGE_VARIATION, false, false);
+        aodCompactSet = createGlyphSet(AOD_SMALL_VARIATION, false, true);
         glyphSets = new GlyphSet[]{largeSet, compactSet, aodLargeSet, aodCompactSet};
 
         dateGroup = new LinearLayout(context);
@@ -1120,9 +1135,16 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     void setNotificationIcons(List<? extends Drawable> icons) {
-        int totalCount = icons == null ? 0 : icons.size();
+        lastNotificationIcons = icons == null
+                ? Collections.emptyList() : new ArrayList<>(icons);
+        int totalCount = lastNotificationIcons.size();
+        PixelClockNotificationOverflowPolicy.Style overflowStyle =
+                PixelClockNotificationOverflowPolicy.Style.fromSetting(
+                        PixelAodSettings.getString(getContext(),
+                                PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
+                                PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT));
         PixelClockNotificationOverflowPolicy.Plan plan =
-                PixelClockNotificationOverflowPolicy.forCount(totalCount);
+                PixelClockNotificationOverflowPolicy.forCount(totalCount, overflowStyle);
         int count = plan.visibleCount();
         while (notificationIconCount() < count) {
             ImageView iconView = new ImageView(getContext());
@@ -1142,7 +1164,7 @@ final class PixelClockHostView extends FrameLayout {
                 continue;
             }
             ImageView iconView = (ImageView) child;
-            Drawable icon = icons != null && iconIndex < count ? icons.get(iconIndex) : null;
+            Drawable icon = iconIndex < count ? lastNotificationIcons.get(iconIndex) : null;
             iconView.setImageDrawable(icon);
             iconView.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
             iconView.setVisibility(icon == null ? GONE : VISIBLE);
@@ -1748,6 +1770,7 @@ final class PixelClockHostView extends FrameLayout {
 
     private void cancelRunningPropertyAnimations() {
         // Cancelled animations can stop between frames; their cached endpoints are not applied.
+        fidgetInProgress = false;
         appliedGlyphTargets.clear();
         appliedInformationTargets.clear();
         for (GlyphSet glyphSet : glyphSets) {
@@ -1778,6 +1801,8 @@ final class PixelClockHostView extends FrameLayout {
         // Explicit target ordering: a target transaction owns this frame and cancels any
         // queued scheduleApplyTargets runnable before calculating/applying the new targets.
         cancelScheduledTargetApply();
+        syncLargeSetFontFeatures(
+                presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE);
         GlyphSet activeSet = activeGlyphSet();
         PixelClockGeometryPolicy.SurfaceTarget surface = currentSurfaceTarget();
         GlyphSet metricSet = metricGlyphSet();
@@ -2161,7 +2186,8 @@ final class PixelClockHostView extends FrameLayout {
             // slot instead of falling back to the old fixed partial-content ratio and leaving a
             // large empty band below the newly raised compact AOD clock.
             baseY = PixelClockContextualLayoutPolicy.compactContentTopWithoutContextual(
-                    baseY, contextualTargetTopPx, contextualToContentGapPx);
+                    baseY, contextualTargetTopPx,
+                    dp(PixelClockGeometryPolicy.SMALL_CONTENT_TOP_GAP_DP));
         } else {
             baseY = PixelClockContextualLayoutPolicy.lowerContentTop(baseY, contextualVisible,
                     contextualTargetTopPx, contextualGroup.getMeasuredHeight(),
@@ -2619,25 +2645,58 @@ final class PixelClockHostView extends FrameLayout {
         float widgetShiftUp = resolveLockscreenWidgetShiftUpPx(surface);
         float top = ((1f - scale) * (1.82f * baseWidth) / 2f)
                 + height * surface.topRatio + dp(surface.topDp) - widgetShiftUp;
-        float lineWidth = baseWidth * LARGE_LINE_WIDTH_RATIO * scale;
         float centerX = width / 2f;
-        float tracking = baseWidth * scale * surface.trackingFactor;
-        float firstWidth = glyphWidth(glyphSet, 0) * scale;
-        float secondWidth = glyphWidth(glyphSet, 1) * scale;
-        float thirdWidth = glyphWidth(glyphSet, 2) * scale;
-        float fourthWidth = glyphWidth(glyphSet, 3) * scale;
-        float leftPairStart = centerX - (firstWidth + tracking + secondWidth) / 2f;
-        float rightPairStart = centerX - (thirdWidth + tracking + fourthWidth) / 2f;
+        Rect bounds = new Rect();
+        float[] inkWidths = new float[4];
+        float[] inkCenterOffsets = new float[4];
+        float maxInkWidth = 0f;
+        float maxInkHeight = 0f;
+        for (int i = 0; i < 4; i++) {
+            String digitText = String.valueOf(timeText.charAt(i));
+            Paint paint = glyphSet.digits[i].getPaint();
+            paint.getTextBounds(digitText, 0, digitText.length(), bounds);
+            float inkWidth = bounds.width() * scale;
+            float inkHeight = bounds.height() * scale;
+            if (inkWidth <= 0f) {
+                inkWidth = paint.measureText(digitText) * scale;
+                inkCenterOffsets[i] = inkWidth * 0.5f;
+            } else {
+                inkCenterOffsets[i] = (bounds.left + bounds.right) * 0.5f * scale;
+            }
+            inkWidths[i] = inkWidth;
+            maxInkWidth = Math.max(maxInkWidth, inkWidth);
+            maxInkHeight = Math.max(maxInkHeight, inkHeight);
+        }
+        float cellWidth = PixelClockGeometryPolicy.resolveLargeDigitCellWidth(
+                maxInkWidth,
+                inkWidths[0] + inkWidths[1],
+                inkWidths[2] + inkWidths[3],
+                dpFloat(PixelClockGeometryPolicy.LARGE_DIGIT_MIN_PAIR_GAP_DP));
+        float leftColumnCenter = centerX - cellWidth * 0.5f;
+        float rightColumnCenter = centerX + cellWidth * 0.5f;
+        float lineStep = maxInkHeight > 0f
+                ? maxInkHeight + dpFloat(PixelClockGeometryPolicy.LARGE_DIGIT_VERTICAL_BUFFER_DP)
+                : baseWidth * LARGE_LINE_WIDTH_RATIO * scale;
+        float hitPadding = dpFloat(12f);
+        float estimatedRowHeight = maxInkHeight > 0f
+                ? maxInkHeight : baseWidth * LARGE_LINE_WIDTH_RATIO * scale;
+        largeClockHitBounds.set(
+                centerX - cellWidth - hitPadding,
+                top - hitPadding,
+                centerX + cellWidth + hitPadding,
+                top + lineStep + estimatedRowHeight + dpFloat(24f));
         float burnX = presentation.dozing() ? burnInX : 0f;
         float burnY = presentation.dozing() ? burnInY : 0f;
         return new GlyphTarget[]{
-                new GlyphTarget(leftPairStart + burnX, top + burnY, scale, 1f),
-                new GlyphTarget(leftPairStart + firstWidth + tracking + burnX,
+                new GlyphTarget(leftColumnCenter - inkCenterOffsets[0] + burnX,
                         top + burnY, scale, 1f),
-                new GlyphTarget(rightPairStart + burnX, top + lineWidth + burnY, scale, 1f),
-                new GlyphTarget(rightPairStart + thirdWidth + tracking + burnX,
-                        top + lineWidth + burnY, scale, 1f),
-                new GlyphTarget(centerX + burnX, top + lineWidth / 2f + burnY,
+                new GlyphTarget(rightColumnCenter - inkCenterOffsets[1] + burnX,
+                        top + burnY, scale, 1f),
+                new GlyphTarget(leftColumnCenter - inkCenterOffsets[2] + burnX,
+                        top + lineStep + burnY, scale, 1f),
+                new GlyphTarget(rightColumnCenter - inkCenterOffsets[3] + burnX,
+                        top + lineStep + burnY, scale, 1f),
+                new GlyphTarget(centerX + burnX, top + lineStep / 2f + burnY,
                         LARGE_COLON_SCALE, 0f)
         };
     }
@@ -2911,8 +2970,12 @@ final class PixelClockHostView extends FrameLayout {
                         PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
         boolean burnInDisabled = PixelAodSettings.getBoolean(getContext(),
                 PixelAodSettings.KEY_DISABLE_BURN_IN_OFFSET, false);
+        String overflowStyle = PixelAodSettings.getString(getContext(),
+                PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
+                PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT);
         String signature = largeVar + "|" + smallVar + "|" + aodLargeVar + "|"
-                + aodSmallVar + "|" + colorMode + "|" + notificationGapDp + "|" + burnInDisabled;
+                + aodSmallVar + "|" + colorMode + "|" + notificationGapDp + "|"
+                + burnInDisabled + "|" + overflowStyle;
         refreshBatteryText();
         if (signature.equals(lastStyleSettingsSignature)) {
             return;
@@ -2932,6 +2995,9 @@ final class PixelClockHostView extends FrameLayout {
                 appliedInformationTargets.clear();
             }
             diagnosticSource = source == null ? "settings-style-refresh" : source;
+            if (!lastNotificationIcons.isEmpty()) {
+                setNotificationIcons(lastNotificationIcons);
+            }
             updateMonetColor();
         }
     }
@@ -3169,23 +3235,141 @@ final class PixelClockHostView extends FrameLayout {
         return view;
     }
 
-    private GlyphSet createGlyphSet(String variation, boolean useMorphingGlyphs) {
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event != null
+                && event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && !presentation.dozing()
+                && presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE
+                && !isTransitionActive()
+                && !fidgetInProgress
+                && getVisibility() == VISIBLE
+                && getAlpha() > 0.5f
+                && !largeClockHitBounds.isEmpty()
+                && largeClockHitBounds.contains(event.getX(), event.getY())) {
+            triggerLargeClockFidget();
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private void triggerLargeClockFidget() {
+        performLargeClockFidgetHaptics();
+        if (!SystemAnimationScalePolicy.shouldAnimate(true)) {
+            return;
+        }
+        String restVariation = currentClockVariation(
+                PixelClockPresentationModel.Scene.LARGE, false);
+        String peakVariation = currentLargeClockFidgetVariation();
+        int color = PixelClockVisualStylePolicy.clockColor(
+                PixelClockPresentationModel.Scene.LARGE, false, monetColor, aodMonetColor);
+        if (morphRuntime != null) {
+            fidgetInProgress = true;
+            final int[] remaining = new int[]{largeSet.digits.length};
+            int startedCount = 0;
+            for (TextView digit : largeSet.digits) {
+                if (digit instanceof PixelClockMorphingGlyphView) {
+                    boolean started = ((PixelClockMorphingGlyphView) digit).playTransientMorph(
+                            peakVariation, restVariation, color,
+                            PixelClockFontPolicy.FIDGET_HALF_DURATION_MS, fidgetInterpolator,
+                            () -> {
+                                remaining[0]--;
+                                if (remaining[0] <= 0) {
+                                    fidgetInProgress = false;
+                                }
+                            });
+                    if (started) {
+                        startedCount++;
+                    }
+                }
+            }
+            if (startedCount == 0) {
+                fidgetInProgress = false;
+            }
+            return;
+        }
+        fidgetInProgress = true;
+        applyGlyphSetVariation(largeSet, peakVariation);
+        postDelayed(() -> {
+            if (!presentation.dozing()
+                    && presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE) {
+                applyGlyphSetVariation(largeSet, restVariation);
+            }
+            fidgetInProgress = false;
+        }, PixelClockFontPolicy.FIDGET_HALF_DURATION_MS);
+    }
+
+    private String currentLargeClockFidgetVariation() {
+        float lockscreenWeight = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_LOCKSCREEN_WEIGHT,
+                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT);
+        float width = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_CLOCK_WIDTH, PixelAodSettings.DEFAULT_CLOCK_WIDTH);
+        float roundness = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_CLOCK_ROUNDNESS, PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS);
+        return PixelClockFontPolicy.fidgetVariationFor(lockscreenWeight, width, roundness);
+    }
+
+    private void performLargeClockFidgetHaptics() {
+        boolean vibrated = false;
+        try {
+            Vibrator vibrator = getContext().getSystemService(Vibrator.class);
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        && vibrator.areAllPrimitivesSupported(
+                                VibrationEffect.Composition.PRIMITIVE_THUD)) {
+                    vibrator.vibrate(VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1.0f, 0)
+                            .compose());
+                    vibrated = true;
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    vibrator.vibrate(VibrationEffect.createPredefined(
+                            VibrationEffect.EFFECT_CLICK));
+                    vibrated = true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (!vibrated) {
+            try {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void syncLargeSetFontFeatures(boolean largeScene) {
+        String desired = (morphRuntime == null || largeScene) ? "" : TABULAR_NUMBERS;
+        if (desired.equals(appliedLargeSetFontFeature)) {
+            return;
+        }
+        appliedLargeSetFontFeature = desired;
+        for (TextView digit : largeSet.digits) {
+            digit.setFontFeatureSettings(desired);
+        }
+        largeSet.colon.setFontFeatureSettings(desired);
+    }
+
+    private GlyphSet createGlyphSet(String variation, boolean useMorphingGlyphs,
+            boolean useTabularNumbers) {
         Typeface typeface = PixelClockFontLoader.buildCustomFont(getContext(), variation);
         if (typeface == null) {
             typeface = Typeface.DEFAULT;
         }
         TextView[] digits = new TextView[4];
         for (int i = 0; i < digits.length; i++) {
-            digits[i] = createClockGlyph(typeface, variation, false, useMorphingGlyphs);
+            digits[i] = createClockGlyph(typeface, variation, false, useMorphingGlyphs,
+                    useTabularNumbers);
             digits[i].setText(String.valueOf(timeText.charAt(i)));
         }
-        TextView colon = createClockGlyph(typeface, variation, true, useMorphingGlyphs);
+        TextView colon = createClockGlyph(typeface, variation, true, useMorphingGlyphs,
+                useTabularNumbers);
         colon.setText(COLON);
         return new GlyphSet(digits, colon);
     }
 
     private TextView createClockGlyph(Typeface typeface, String variation, boolean colon,
-            boolean useMorphingGlyphs) {
+            boolean useMorphingGlyphs, boolean useTabularNumbers) {
         TextView view = useMorphingGlyphs && morphRuntime != null
                 ? new PixelClockMorphingGlyphView(getContext(), morphRuntime)
                 : new TextView(getContext());
@@ -3195,7 +3379,7 @@ final class PixelClockHostView extends FrameLayout {
         view.setTextColor(PixelClockVisualStylePolicy.LOCKSCREEN_FALLBACK_CLOCK_COLOR);
         view.setTypeface(typeface);
         view.setFontVariationSettings(variation);
-        view.setFontFeatureSettings(TABULAR_NUMBERS);
+        view.setFontFeatureSettings(useTabularNumbers ? TABULAR_NUMBERS : "");
         view.setPivotX(0f);
         view.setPivotY(0f);
         view.setClickable(false);

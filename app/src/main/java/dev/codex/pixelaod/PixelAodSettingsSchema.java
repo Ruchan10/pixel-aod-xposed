@@ -28,6 +28,9 @@ public final class PixelAodSettingsSchema {
     public static final String KEY_CALENDAR_EVENTS = "calendar_events";
     public static final String KEY_CALENDAR_ICON_PACKAGE = "calendar_icon_package";
     public static final String KEY_NOTIFICATION_ICONS = "notification_icons";
+    public static final String KEY_NOTIFICATION_OVERFLOW_STYLE = "notification_overflow_style";
+    public static final String NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT = "plus_count";
+    public static final String NOTIFICATION_OVERFLOW_STYLE_DOT = "dot";
     public static final String KEY_PIXEL_NOTIFICATION_PEEK = "pixel_notification_peek";
     public static final String KEY_PIXEL_FINGERPRINT_ICON = "pixel_fingerprint_icon";
     public static final String KEY_UDFPS_HDR_PRESS_EFFECT = "udfps_hdr_press_effect";
@@ -58,7 +61,7 @@ public final class PixelAodSettingsSchema {
     public static final String CLOCK_COLOR_MODE_DYNAMIC = "dynamic";
     public static final String CLOCK_COLOR_MODE_WHITE = "white";
     public static final float DEFAULT_AOD_WEIGHT = 200f;
-    public static final float DEFAULT_LOCKSCREEN_WEIGHT = 450f;
+    public static final float DEFAULT_LOCKSCREEN_WEIGHT = 500f;
     public static final float DEFAULT_CLOCK_WIDTH = 100f;
     public static final float DEFAULT_CLOCK_ROUNDNESS = 100f;
     public static final float DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP = 16f;
@@ -89,6 +92,8 @@ public final class PixelAodSettingsSchema {
             stringSpec(KEY_CALENDAR_ICON_PACKAGE, "", false);
     public static final SettingSpec NOTIFICATION_ICONS =
             alwaysEnabledBooleanSpec(KEY_NOTIFICATION_ICONS);
+    public static final SettingSpec NOTIFICATION_OVERFLOW_STYLE = stringSpec(
+            KEY_NOTIFICATION_OVERFLOW_STYLE, NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT, false);
     public static final SettingSpec PIXEL_NOTIFICATION_PEEK =
             booleanSpec(KEY_PIXEL_NOTIFICATION_PEEK, true, false);
     public static final SettingSpec PIXEL_FINGERPRINT_ICON =

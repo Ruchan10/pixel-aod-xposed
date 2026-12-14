@@ -7,7 +7,7 @@ import static org.junit.Assert.assertEquals;
 public final class PixelClockRomTextAnimatorFallbackTest {
     @Test
     public void parsesWeightWidthAndOpticalSizeAxesFromVariationString() {
-        assertEquals(450f, PixelClockRomTextAnimatorRuntime.parseAxis(
+        assertEquals(500f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.LARGE_VARIATION, "wght", 0f), 0.001f);
         assertEquals(144f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.LARGE_VARIATION, "opsz", 0f), 0.001f);
@@ -47,7 +47,7 @@ public final class PixelClockRomTextAnimatorFallbackTest {
 
     @Test
     public void supportsCustomClockWidthWithAodCondensationAndRoundnessAxes() {
-        assertEquals("'wght' 450, 'wdth' 85, 'ROND' 40, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+        assertEquals("'wght' 500, 'wdth' 85, 'ROND' 40, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(
                         PixelClockPresentationModel.Scene.LARGE, false, 85f, 40f));
         assertEquals("'wght' 200, 'wdth' 102, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
