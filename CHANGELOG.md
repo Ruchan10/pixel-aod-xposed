@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.75] - 2026-12-14
+### Bug Fixes
+- Fixed AOD clock not appearing on OxygenOS 16 / ColorOS devices that use Classic AOD (`ClassicAodController`, such as OnePlus Nord CE 5) ([#8](https://github.com/nonlog/pixel-aod-xposed/issues/8)).
+- Fixed **Keep AOD While Charging** not activating on non-foldable OxygenOS 16 devices ([#9](https://github.com/nonlog/pixel-aod-xposed/issues/9)).
+- Prevented lockscreen notifications from overlapping or appearing above the compact clock, and added a **Notification Gap** slider in Settings ([#7](https://github.com/nonlog/pixel-aod-xposed/pull/7), thanks to [@Ruchan10](https://github.com/Ruchan10)).
+- Fixed **Lockscreen Weight** and **AOD Weight** sliders not taking effect on the Pixel clock renderer.
+- Improved Dynamic Wallpaper (Monet) color resolution for the Pixel fingerprint icon, localized AOD charging status labels, and aligned Pixel Notification Peek margins (`32dp`) and variable font rendering.
+
 ## [0.1.74] - 2026-11-26
 ### Bug Fixes
 - The Pixel fingerprint circle on the lock screen no longer stays overly bright on OLED displays.
