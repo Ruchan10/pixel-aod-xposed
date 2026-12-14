@@ -19,8 +19,8 @@ final class LockscreenStackPositionController {
     private static final String NOTIFICATION_PANEL_VIEW_CONTROLLER_EX_IMP =
             "com.oplus.systemui.shade.NotificationPanelViewControllerExImp";
     private static final float MIN_SAFE_TOP_DP = 56f;
-    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    private static volatile Handler mainHandler;
     private static volatile WeakReference<Object> lastPanelController = new WeakReference<>(null);
     private static volatile int lastReclaimedTopPaddingPx;
     private static volatile int lastLoggedPaddingPx = -1;
@@ -92,11 +92,28 @@ final class LockscreenStackPositionController {
                         + source, t);
             }
         };
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        Looper mainLooper = Looper.getMainLooper();
+        if (mainLooper != null && Looper.myLooper() == mainLooper) {
             task.run();
         } else {
-            MAIN.post(task);
+            Handler handler = mainHandler();
+            if (handler != null) {
+                handler.post(task);
+            }
         }
+    }
+
+    private static Handler mainHandler() {
+        Handler handler = mainHandler;
+        if (handler == null) {
+            Looper mainLooper = Looper.getMainLooper();
+            if (mainLooper == null) {
+                return null;
+            }
+            handler = new Handler(mainLooper);
+            mainHandler = handler;
+        }
+        return handler;
     }
 
     private static void onAfterUpdateClockAppearance(Object controller) {
