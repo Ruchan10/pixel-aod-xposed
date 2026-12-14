@@ -17,9 +17,7 @@ screenshots/
 
 # Local checkpoints, test artifacts and secrets (never commit)
 .local/
-
-# Local-only decompiled Pixel reference; never commit/push.
-/reference/pixel-2.5.0-260802/
+/reference/
 
 # Local signing keystores (never commit)
 *.jks

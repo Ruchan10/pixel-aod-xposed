@@ -29,7 +29,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Independent Pixel Expressive 2.5 UDFPS port.
+ * In-display fingerprint (UDFPS) visual and HDR press controller.
  *
  * <p>This class deliberately owns only the replacement glyph and its Pixel press/success visual
  * effects. OPlus still owns the carrier view's visibility, HBM/highlight, optical sensing and
@@ -62,7 +62,7 @@ final class PixelUdfpsController {
             "com.oplus.systemui.biometrics.finger.udfps.OnScreenFingerprintUiMech$updateFpColor$1",
             "com.oplus.systemui.biometrics.finger.udfps.OnScreenFingerprintUiMech$updateFpColor$3"
     };
-    // Exact Pixel Expressive 2.5 state-refresh surface for OnScreenFingerprintUiMech.
+    // State-refresh surface for OnScreenFingerprintUiMech.
     private static final String[] VISUAL_METHODS = {
             "loadAnimDrawables",
             "restoreIconDrawable",
@@ -293,7 +293,7 @@ final class PixelUdfpsController {
                 || "onVisibilityChanged".equals(name);
     }
 
-    /** Pixel 2.5 hooks these decisions on OnScreenFingerprintUiMech, not pressedIcon. */
+    /** Hooks pressed-visual decisions on OnScreenFingerprintUiMech, not pressedIcon. */
     private static int hookPressedAnimationDecisions(ClassLoader classLoader) {
         try {
             Class<?> clazz = ModernHookBridge.findClass(UI_MECH_CLASS, classLoader);
@@ -595,7 +595,7 @@ final class PixelUdfpsController {
     }
 
     /**
-     * Pixel 2.5 treats every UiMech callback as a request to re-read the live vendor fields. It
+     * Treat every UiMech callback as a request to re-read the live vendor fields. It
      * does not maintain a second SHOW/HIDE/TOUCH lifecycle beside OPlus.
      */
     private static void handleVisualCallback(Context context, Object uiMech, String methodName,
@@ -720,7 +720,7 @@ final class PixelUdfpsController {
                         request.animate, request.force);
             }
         };
-        // Match Pixel 2.5: once the fingerprint carrier exists, coalesce state refreshes at the
+        // Once the fingerprint carrier exists, coalesce state refreshes at the
         // next frame boundary rather than draining multiple MAIN.post() callbacks in one frame.
         // This is especially important during optical wake/auth where several UiMech and async
         // callbacks arrive back-to-back before the success ripple starts.
@@ -1038,7 +1038,7 @@ final class PixelUdfpsController {
             return;
         }
         synchronized (HDR_ATTACH_LISTENERS) {
-            // Match Pixel 2.5: HDR window preparation is a one-time per pressed carrier setup.
+            // HDR window preparation is a one-time per pressed carrier setup.
             // The previous port kept falling through here on every visual refresh and therefore
             // posted WindowManager.updateViewLayout() repeatedly during optical wake/auth.
             if (HDR_ATTACH_LISTENERS.containsKey(pressedIcon)) {

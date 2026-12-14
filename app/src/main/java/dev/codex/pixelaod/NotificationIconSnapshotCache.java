@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Bounded per-notification snapshot cache modeled after Pixel 2.7's 64-entry icon cache. */
+/** Bounded 64-entry per-notification icon snapshot cache. */
 final class NotificationIconSnapshotCache<T> {
     private final int maxEntries;
     private final LinkedHashMap<String, SnapshotEntry<T>> entries;

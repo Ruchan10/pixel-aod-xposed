@@ -22,7 +22,7 @@ import android.view.animation.PathInterpolator;
 final class PixelUdfpsGlowOverlay {
     private static final int[] WINDOW_TYPES = { 2315, 2027, 2026, 2017, 2038 };
     private static final int WINDOW_FLAGS = 16_778_008;
-    private static final String WINDOW_TITLE = "PixelExpressiveUdfpsGlow";
+    private static final String WINDOW_TITLE = "PixelAodUdfpsGlow";
     private static final long PRESS_EXPAND_MS = 180L;
     private static final long PRESS_RETRACT_MS = 160L;
     private static final long SUCCESS_MS = 500L;

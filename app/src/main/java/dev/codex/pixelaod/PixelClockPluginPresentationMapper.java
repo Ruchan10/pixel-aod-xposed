@@ -1,7 +1,7 @@
 package dev.codex.pixelaod;
 
 /**
- * Direct ClockPlugin-state mapping matching Pixel Expressive 2.5's syncHost contract.
+ * Direct ClockPlugin-state mapping for the primary clock host.
  *
  * <p>ClockPlugin does not have a transient "hide replacement" presentation. A non-zero UI state
  * with a known clock size remains a presentation update on the same persistent host. State 0 (or
@@ -69,7 +69,7 @@ final class PixelClockPluginPresentationMapper {
     }
 
     /**
-     * Mirrors Pixel 2.5 syncHost's presentation branch.
+     * Resolves the active presentation branch from ClockPlugin render state.
      *
      * @param lastLockscreenScene the last known non-AOD scene, used only by panoramic AOD when the
      *                            vendor size tracker is temporarily unavailable.

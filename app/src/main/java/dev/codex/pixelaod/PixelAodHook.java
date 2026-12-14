@@ -3717,7 +3717,7 @@ final class PixelAodHook {
     }
 
     /**
-     * Mirrors Pixel 2.5's pre-Keyguard sleep-origin latch. KeyguardManager is already allowed to
+     * Pre-Keyguard sleep-origin latch. KeyguardManager is already allowed to
      * report locked by dispatchStartedGoingToSleep on this OPlus build, so querying it there can
      * misclassify an unlocked desktop screen-off as a lockscreen-origin transition.
      */

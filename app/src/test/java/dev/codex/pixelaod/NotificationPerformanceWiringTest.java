@@ -11,7 +11,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-/** Source contracts for the Pixel 2.7 notification performance port. */
+/** Source contracts for notification icon caching and refresh batching. */
 public final class NotificationPerformanceWiringTest {
     private static String source(String name) throws Exception {
         Path directory = Paths.get(System.getProperty("user.dir")).toAbsolutePath();

@@ -84,7 +84,7 @@ final class PixelClockMorphingGlyphView extends TextView {
         if (bridge != null) {
             bridge.setStyle(style, interpolator);
         } else {
-            // Match the reference: pending styles are applied immediately once the bridge is
+            // Apply pending styles immediately once the bridge is
             // created, while the TextView remains a safe visual fallback if creation fails.
             pendingStyle = new PendingStyle(
                     new PixelClockFontPolicy.MorphStyleSpec(variation, color, false, 0L),

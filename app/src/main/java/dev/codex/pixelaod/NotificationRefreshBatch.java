@@ -3,7 +3,7 @@ package dev.codex.pixelaod;
 /**
  * Coalesces repeated multi-delay notification refresh requests.
  *
- * <p>Mirrors the Pixel 2.7 scheduling contract: each delay has at most one pending runnable,
+ * <p>Scheduling contract: each delay has at most one pending runnable,
  * a newer request replaces the pending action, and the final delayed runnable is moved to the
  * trailing edge so a burst still receives one last reconciliation pass.</p>
  */

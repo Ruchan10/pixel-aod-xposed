@@ -184,7 +184,7 @@ final class PixelClockPluginHostController {
     }
 
     /**
-     * Data refresh only. Pixel 2.5 never re-runs ClockPlugin presentation state from unrelated
+     * Data refresh only. Do not re-run ClockPlugin presentation state from unrelated
      * notification/weather/policy callbacks; presentation changes belong to loadPluginReal/render.
      */
 
@@ -1016,7 +1016,7 @@ final class PixelClockPluginHostController {
     }
 
     /**
-     * Mirrors Pixel Expressive 2.5 PixelLockscreenClockHook.syncHost: only ClockPlugin load/render
+     * Synchronizes the clock host: only ClockPlugin load/render
      * drive presentation, every non-zero state with a known scene keeps the same replacement host,
      * and animation is exactly renderDriven && uiState.isAnim().
      */
@@ -1184,7 +1184,7 @@ final class PixelClockPluginHostController {
         suppressNativeVisuals(record);
         record.host.setPrimaryVisible(true, source + "#visible");
 
-        // Pixel 2.5 reserves beginAodEntry for the screen-off-from-unlocked normalization path;
+        // Reserve beginAodEntry for the screen-off-from-unlocked normalization path;
         // a real lockscreen -> AOD transition goes straight through setPresentation/present so
         // the lockscreen geometry can morph continuously into AOD.
         if (normalizeUnlockedAodEntry && !record.host.isTransitionActive()) {

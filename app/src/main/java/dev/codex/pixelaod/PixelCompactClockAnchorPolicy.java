@@ -1,6 +1,6 @@
 package dev.codex.pixelaod;
 
-/** Stable Pixel 2.7 compact-clock centering independent of the current time digits. */
+/** Stable compact-clock centering independent of the current time digits. */
 final class PixelCompactClockAnchorPolicy {
     static final String ANCHOR_DIGIT = "8";
     private static final int DIGIT_COUNT = 4;

@@ -1,9 +1,9 @@
 package dev.codex.pixelaod;
 
 /**
- * Pixel 2.5's special screen-off-from-unlocked AOD entry normalization.
+ * Screen-off-from-unlocked AOD entry normalization.
  *
- * <p>The anti-obfuscation build resolves partial-AOD content before calling beginAodEntry().
+ * <p>Resolves partial-AOD content before calling beginAodEntry().
  * When content is present it passes SMALL as the entry scene; it does not pass the raw LARGE
  * partial-AOD request and wait for visualScene() to correct it one frame later.</p>
  */

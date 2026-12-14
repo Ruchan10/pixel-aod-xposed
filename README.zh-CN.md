@@ -32,8 +32,8 @@
 
 ## 致谢
 
-- **COUI Expressive（COE）**，作者 [1-dot](https://github.com/1-dot)（[Telegram 群组](https://t.me/couiexpressive)）——本模块中的 Pixel 时钟与屏下指纹（UDFPS）等实现基于并参考了 COUI Expressive。
+- **COUI Expressive（COE）**，作者 [1-dot](https://github.com/1-dot)（[Telegram 群组](https://t.me/couiexpressive)）——本模块在 Pixel 时钟与屏下指纹（UDFPS）等实现上借鉴了 COUI Expressive 的思路与设计，特此感谢原作者 [1-dot](https://github.com/1-dot)。
 
 ## 版权与使用说明
 
-All Rights Reserved（保留所有权利）。本仓库内容仅限个人学习与交流使用，不附带开源许可证，请勿用于商业用途。COUI Expressive 相关原始代码的版权归原作者 [1-dot](https://github.com/1-dot) 所有。
+All Rights Reserved（保留所有权利）。本仓库内容仅限个人学习与交流使用，不附带开源许可证，请勿用于商业用途。

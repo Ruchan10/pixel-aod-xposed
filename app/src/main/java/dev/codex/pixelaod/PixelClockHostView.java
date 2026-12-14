@@ -475,7 +475,7 @@ final class PixelClockHostView extends FrameLayout {
         applyTargets(false, 0L);
     }
 
-    /** Begins an AOD entry with one deferred finalization frame, as in the reference host. */
+    /** Begins an AOD entry with one deferred finalization frame. */
     void beginAodEntry(PixelClockPresentationModel next, boolean animate, String source) {
         if (next == null || !next.dozing()) {
             return;
@@ -542,7 +542,7 @@ final class PixelClockHostView extends FrameLayout {
             aodData = dataForContent(normalized);
             return;
         }
-        // Pixel 2.5's setAodContent returns immediately for equal semantic content. The visual
+        // setAodContent returns immediately for equal semantic content. The visual
         // payload (icons/media text) is already refreshed through the data-only adapter, so
         // replaying the same target here would only restart the 550 ms clock morph.
         if (PixelClockAodTransitionPolicy.sameContent(presentation.content(), normalized)) {
@@ -627,7 +627,7 @@ final class PixelClockHostView extends FrameLayout {
     private void scheduleLiveAodRetarget(final PixelClockPresentationModel.AodContent content,
             final boolean animate) {
         cancelPendingLiveAodRetarget(true);
-        // Reference PixelClockHostView#setLiveAodContent cancels the current property target set
+        // setLiveAodContent cancels the current property target set
         // before staging a new pre-draw transaction. Without this, semantic refreshes can leave a
         // previous 550 ms target animator alive while the next target set is installed.
         cancelRunningPropertyAnimations();
@@ -1157,7 +1157,7 @@ final class PixelClockHostView extends FrameLayout {
         scheduleApplyTargets(false);
     }
 
-    /** Mirrors Pixel 2.5 media-icon extraction: monochrome/foreground first, then alpha trim. */
+    /** Media-icon extraction: monochrome/foreground first, then alpha trim. */
     private Drawable normalizeMediaAppIcon(Drawable appIcon) {
         if (appIcon == null) {
             return null;
@@ -1419,7 +1419,7 @@ final class PixelClockHostView extends FrameLayout {
     @Override
     protected void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        // Pixel 2.7 derives visual dp from the measured design width instead of the current
+        // Derive visual dp from the measured design width instead of the current
         // density override. Force one new measure pass so DPI/display changes recompute every
         // dependent metric as a single geometry transaction.
         clockBaseWidth = 0;
@@ -1739,7 +1739,7 @@ final class PixelClockHostView extends FrameLayout {
             animate = false;
             duration = 0L;
         }
-        // Exact Pixel 2.5 ordering: an explicit target transaction owns this frame and cancels any
+        // Explicit target ordering: a target transaction owns this frame and cancels any
         // queued scheduleApplyTargets runnable before calculating/applying the new targets.
         cancelScheduledTargetApply();
         GlyphSet activeSet = activeGlyphSet();
@@ -2150,7 +2150,7 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     /**
-     * Exact Pixel 2.5 content-row behavior: geometry is committed before the frame's fade starts.
+     * Content-row behavior: geometry is committed before the frame's fade starts.
      * Clock glyphs still animate their X/Y/scale over the normal target duration, but AOD
      * notification/media rows only animate alpha. This prevents a newly visible notification row
      * from exposing the pre-AOD anchor while burn-in translation is being applied.

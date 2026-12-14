@@ -3,7 +3,7 @@ package dev.codex.pixelaod;
 /**
  * Exact-value target snapshots used to preserve an already-running Pixel property animation.
  *
- * <p>The Pixel 2.5 host remembers the last target assigned to each glyph/information view and
+ * <p>The clock host remembers the last target assigned to each glyph/information view and
  * returns before calling {@code ViewPropertyAnimator.cancel()} when a later data refresh computes
  * the same target. Without this guard an unrelated time/weather/media refresh can cancel the
  * position leg of a lockscreen/AOD transition while the font morph continues.</p>

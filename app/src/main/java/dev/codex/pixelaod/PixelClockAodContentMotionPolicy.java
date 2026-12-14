@@ -1,6 +1,6 @@
 package dev.codex.pixelaod;
 
-/** Exact Pixel 2.5 motion policy for partial-AOD content rows. */
+/** Motion policy for partial-AOD content rows. */
 final class PixelClockAodContentMotionPolicy {
     private PixelClockAodContentMotionPolicy() {
     }
@@ -15,7 +15,7 @@ final class PixelClockAodContentMotionPolicy {
     }
 
     /**
-     * Pixel 2.5 snaps notification/media rows to their target geometry before an alpha animation;
+     * Snap notification/media rows to their target geometry before an alpha animation;
      * their X/Y is never part of the normal AOD-entry property animation.
      */
     static boolean animateTranslation() {

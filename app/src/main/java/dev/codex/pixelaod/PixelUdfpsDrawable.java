@@ -15,7 +15,7 @@ import android.graphics.drawable.Drawable;
 import android.view.animation.PathInterpolator;
 
 /**
- * Project-native rendering of Pixel Expressive 2.5's stock UDFPS glyph.
+ * Vector-rendered Pixel in-display fingerprint (UDFPS) glyph.
  *
  * <p>The OPlus fingerprint carrier remains the owner of visibility, HBM and highlight alpha.
  * This drawable owns only the Pixel glyph pixels and its 420 ms solid-to-dashed transition.</p>

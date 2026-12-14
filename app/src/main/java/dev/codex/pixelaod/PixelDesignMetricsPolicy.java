@@ -1,6 +1,6 @@
 package dev.codex.pixelaod;
 
-/** Pixel 2.7 width-based design metrics for lockscreen/AOD geometry. */
+/** Width-based design metrics for lockscreen/AOD geometry. */
 final class PixelDesignMetricsPolicy {
     static final float REFERENCE_DENSITY_DPI = 538f;
     static final float REFERENCE_DISPLAY_WIDTH_PX = 1272f;

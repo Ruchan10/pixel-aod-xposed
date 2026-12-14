@@ -26,7 +26,7 @@ final class PixelClockContextualLayoutPolicy {
         return Math.max(0f, (container - content) / 2f);
     }
 
-    /** Large only centers the rendered weather forecast; other contextual kinds keep S25 X. */
+    /** Large only centers the rendered weather forecast; other contextual kinds stay start-aligned. */
     static float largeContextualStartForDisplayedCard(float containerWidthPx,
             float visibleContentWidthPx, float defaultStartPx, boolean displayedForecast) {
         return displayedForecast

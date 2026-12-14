@@ -3,7 +3,7 @@ package dev.codex.pixelaod;
 import android.graphics.drawable.Drawable;
 import android.text.Layout;
 
-/** Privacy-processed content copied from OPlus' native incoming-notification paint model. */
+/** Privacy-processed notification content derived from the active system notification state. */
 final class PixelPeekNotificationContent {
     final String notificationKey;
     final String packageName;

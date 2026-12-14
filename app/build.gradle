@@ -81,6 +81,6 @@ dependencies {
     compileOnly(project(":libxposed-stubs"))
     testImplementation("junit:junit:4.13.2")
     // Android's org.json methods are framework stubs in local JVM tests; use the same API's
-    // reference implementation so provider-payload parsing has executable regression coverage.
+    // JSON parser so provider-payload parsing has executable regression coverage.
     testImplementation("org.json:json:20240303")
 }

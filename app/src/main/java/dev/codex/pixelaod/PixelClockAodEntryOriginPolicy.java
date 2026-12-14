@@ -25,7 +25,7 @@ final class PixelClockAodEntryOriginPolicy {
     }
 
     /**
-     * Pixel 2.5's pre-Keyguard binder latch is authoritative when present. On OPlus the
+     * The pre-Keyguard binder latch is authoritative when present. On OPlus the
      * WakefulnessLifecycle callback may run after KeyguardManager already reports locked, so an
      * unlocked desktop screen-off must not be reclassified as lockscreen-origin at that point.
      */

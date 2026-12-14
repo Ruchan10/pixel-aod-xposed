@@ -1,6 +1,6 @@
 package dev.codex.pixelaod;
 
-/** Pure media eligibility contract copied from the Pixel 2.5 anti-obfuscation build. */
+/** Pure media playback-state eligibility contract for AOD media display. */
 final class PixelClockMediaPolicy {
     private static final int PLAYBACK_STATE_PLAYING = 3;
 
