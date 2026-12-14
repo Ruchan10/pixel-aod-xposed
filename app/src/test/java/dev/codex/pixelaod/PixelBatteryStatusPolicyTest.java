@@ -48,4 +48,26 @@ public class PixelBatteryStatusPolicyTest {
                         BatteryManager.BATTERY_STATUS_DISCHARGING));
         assertEquals("", PixelBatteryStatusPolicy.suffix(PixelBatteryStatusPolicy.State.NONE));
     }
+
+    @Test
+    public void suffixLocalizesForSimplifiedAndTraditionalChineseAndFallsBackToEnglish() {
+        assertEquals(" \u00b7 \u6b63\u5728\u5145\u7535",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.CHARGING, java.util.Locale.SIMPLIFIED_CHINESE));
+        assertEquals(" \u00b7 \u5df2\u5145\u6ee1",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.CHARGED, java.util.Locale.SIMPLIFIED_CHINESE));
+        assertEquals(" \u00b7 \u5145\u96fb\u4e2d",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.CHARGING, java.util.Locale.TRADITIONAL_CHINESE));
+        assertEquals(" \u00b7 \u5df2\u5145\u98fd",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.CHARGED, java.util.Locale.TRADITIONAL_CHINESE));
+        assertEquals(" \u00b7 Charging",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.CHARGING, java.util.Locale.US));
+        assertEquals("",
+                PixelBatteryStatusPolicy.suffix(
+                        PixelBatteryStatusPolicy.State.NONE, java.util.Locale.SIMPLIFIED_CHINESE));
+    }
 }

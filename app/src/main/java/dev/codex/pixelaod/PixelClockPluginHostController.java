@@ -194,6 +194,7 @@ final class PixelClockPluginHostController {
                 if (record == null || record.host.getParent() != record.root) {
                     continue;
                 }
+                record.host.refreshStyleFromSettings(source + "#style-refresh");
                 record.host.onTimeTick(source + "#data-refresh");
                 PixelClockSemanticAdapter.Snapshot semantic =
                         PixelClockSemanticAdapter.snapshot(record.root.getContext());

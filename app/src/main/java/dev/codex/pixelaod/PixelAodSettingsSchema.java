@@ -56,8 +56,8 @@ public final class PixelAodSettingsSchema {
 
     public static final String CLOCK_COLOR_MODE_DYNAMIC = "dynamic";
     public static final String CLOCK_COLOR_MODE_WHITE = "white";
-    public static final float DEFAULT_AOD_WEIGHT = 280f;
-    public static final float DEFAULT_LOCKSCREEN_WEIGHT = 520f;
+    public static final float DEFAULT_AOD_WEIGHT = 100f;
+    public static final float DEFAULT_LOCKSCREEN_WEIGHT = 450f;
     public static final float DEFAULT_CLOCK_WIDTH = 100f;
     public static final float DEFAULT_CLOCK_ROUNDNESS = 100f;
 

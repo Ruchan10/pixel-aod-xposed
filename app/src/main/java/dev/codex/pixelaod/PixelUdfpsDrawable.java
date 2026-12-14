@@ -109,14 +109,26 @@ final class PixelUdfpsDrawable extends Drawable {
         return path;
     }
 
+    static String[] toneColorLookupPackages(String hostPackageName) {
+        if (hostPackageName == null || hostPackageName.isEmpty()
+                || "com.android.systemui".equals(hostPackageName)) {
+            return new String[]{"com.android.systemui", "android"};
+        }
+        if ("android".equals(hostPackageName)) {
+            return new String[]{"android"};
+        }
+        return new String[]{hostPackageName, "com.android.systemui", "android"};
+    }
+
     private int resolveToneColor(String name, int fallback) {
         try {
-            int id = context.getResources().getIdentifier(
-                    name, "color", context.getPackageName());
-            if (id == 0) {
-                id = context.getResources().getIdentifier(name, "color", "com.android.systemui");
+            for (String pkg : toneColorLookupPackages(context.getPackageName())) {
+                int id = context.getResources().getIdentifier(name, "color", pkg);
+                if (id != 0) {
+                    return context.getColor(id);
+                }
             }
-            return id != 0 ? context.getColor(id) : fallback;
+            return fallback;
         } catch (Throwable ignored) {
             return fallback;
         }

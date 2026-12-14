@@ -47,15 +47,27 @@ final class PixelClockFontPolicy {
 
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
             float width, float roundness) {
+        return variationFor(scene, dozing, 450f, 100f, width, roundness);
+    }
+
+    static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
+            float lockscreenWeight, float aodWeight, float width, float roundness) {
+        int clampedLockscreenWeight = Math.max(100, Math.min(500, Math.round(lockscreenWeight)));
+        int clampedAodWeight = Math.max(100, Math.min(500, Math.round(aodWeight)));
         int clampedWidth = Math.max(75, Math.min(125, Math.round(width)));
         int clampedRoundness = Math.max(0, Math.min(100, Math.round(roundness)));
-        if (clampedWidth == 100 && clampedRoundness == 100) {
+        if (clampedLockscreenWeight == 450 && clampedAodWeight == 100
+                && clampedWidth == 100 && clampedRoundness == 100) {
             return variationFor(scene, dozing);
         }
         PixelClockPresentationModel.Scene normalized = scene == null
                 ? PixelClockPresentationModel.Scene.LARGE : scene;
         boolean large = normalized == PixelClockPresentationModel.Scene.LARGE;
-        int wght = dozing ? (large ? 100 : 180) : (large ? 450 : 500);
+        int baseWeight = dozing ? clampedAodWeight : clampedLockscreenWeight;
+        int smallOpticalCompensation = dozing ? 80 : 50;
+        int wght = large
+                ? baseWeight
+                : Math.max(100, Math.min(500, baseWeight + smallOpticalCompensation));
         int opsz = large ? 144 : 96;
         return "'wght' " + wght
                 + ", 'wdth' " + clampedWidth

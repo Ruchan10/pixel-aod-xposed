@@ -1772,11 +1772,13 @@ final class PixelUdfpsController {
             return fallback;
         }
         try {
-            int id = context.getResources().getIdentifier(name, "color", context.getPackageName());
-            if (id == 0) {
-                id = context.getResources().getIdentifier(name, "color", "com.android.systemui");
+            for (String pkg : PixelUdfpsDrawable.toneColorLookupPackages(context.getPackageName())) {
+                int id = context.getResources().getIdentifier(name, "color", pkg);
+                if (id != 0) {
+                    return context.getColor(id);
+                }
             }
-            return id != 0 ? context.getColor(id) : fallback;
+            return fallback;
         } catch (Throwable ignored) {
             return fallback;
         }

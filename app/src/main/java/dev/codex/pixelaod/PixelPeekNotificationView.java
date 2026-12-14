@@ -20,7 +20,7 @@ import android.view.View;
  * Pixel compact clock margin: monochrome small icon + muted app header, bold title, 2-line body.
  */
 final class PixelPeekNotificationView extends View {
-    private static final float SIDE_MARGIN_DP = 24f;
+    static final float SIDE_MARGIN_DP = PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP;
     private static final float HEADER_ICON_DP = 17f;
     private static final float HEADER_ICON_GAP_DP = 8f;
     private static final float HEADER_BOTTOM_GAP_DP = 6f;
@@ -49,15 +49,27 @@ final class PixelPeekNotificationView extends View {
 
         headerPaint.setColor(HEADER_TEXT_COLOR);
         headerPaint.setTextSize(sp(HEADER_TEXT_SP));
-        headerPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        applyPeekTypeface(context, headerPaint, 450, "sans-serif");
 
         titlePaint.setColor(PRIMARY_TEXT_COLOR);
         titlePaint.setTextSize(sp(TITLE_TEXT_SP));
-        titlePaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        applyPeekTypeface(context, titlePaint, 500, "sans-serif-medium");
 
         bodyPaint.setColor(SECONDARY_TEXT_COLOR);
         bodyPaint.setTextSize(sp(BODY_TEXT_SP));
-        bodyPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        applyPeekTypeface(context, bodyPaint, 400, "sans-serif");
+    }
+
+    private static void applyPeekTypeface(Context context, TextPaint paint, int weight,
+            String fallbackFamily) {
+        String variation = PixelClockFontPolicy.informationVariation(weight, false);
+        Typeface custom = PixelClockFontLoader.buildCustomFont(context, variation);
+        if (custom != null) {
+            paint.setTypeface(custom);
+            paint.setFontVariationSettings(variation);
+        } else {
+            paint.setTypeface(Typeface.create(fallbackFamily, Typeface.NORMAL));
+        }
     }
 
     void setContent(PixelPeekNotificationContent content) {
@@ -81,7 +93,8 @@ final class PixelPeekNotificationView extends View {
             return;
         }
 
-        float side = dp(SIDE_MARGIN_DP);
+        float side = PixelDesignMetricsPolicy.toPixels(
+                SIDE_MARGIN_DP, getWidth(), getResources().getDisplayMetrics().widthPixels);
         float left = side;
         float right = getWidth() - side;
         if (right <= left) {

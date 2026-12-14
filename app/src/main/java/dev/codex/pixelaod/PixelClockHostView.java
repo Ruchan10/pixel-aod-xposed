@@ -149,6 +149,7 @@ final class PixelClockHostView extends FrameLayout {
     private Boolean informationShadowApplied;
     private String diagnosticSource = "constructor";
     private String lastTargetDiagnosticSignature;
+    private String lastStyleSettingsSignature;
     private float contextualTargetTopPx;
     private float lastCompactClockVisualBottomPx;
     private boolean contextualSurfaceActive;
@@ -314,6 +315,7 @@ final class PixelClockHostView extends FrameLayout {
         };
         onTimeTick();
         setMediaData("", "", null);
+        refreshStyleFromSettings("constructor");
         updateMonetColor();
         updateAccessibilitySemantics();
         scheduleApplyTargets(false);
@@ -751,6 +753,7 @@ final class PixelClockHostView extends FrameLayout {
             invalidate();
             try {
                 refreshInformationFromExistingAdapters("time-tick:" + source);
+                refreshBatteryText();
                 if (presentation.dozing() && !manualBurnIn) {
                     updateBurnInForPresentation();
                 }
@@ -1245,10 +1248,22 @@ final class PixelClockHostView extends FrameLayout {
     void setBatteryState(int level, PixelBatteryStatusPolicy.State state) {
         lastBatteryLevel = Math.max(0, Math.min(level, 100));
         lastBatteryState = state;
-        batteryView.setText(lastBatteryLevel + "%" + PixelBatteryStatusPolicy.suffix(state));
-        batteryView.requestLayout();
+        refreshBatteryText();
         updateAccessibilitySemantics();
         scheduleApplyTargets(false);
+    }
+
+    private void refreshBatteryText() {
+        if (lastBatteryLevel < 0) {
+            return;
+        }
+        String nextText = lastBatteryLevel + "%"
+                + PixelBatteryStatusPolicy.suffix(lastBatteryState,
+                SystemPresentationLocalePolicy.resolveLocale(getContext()));
+        if (!TextUtils.equals(batteryView.getText(), nextText)) {
+            batteryView.setText(nextText);
+            batteryView.requestLayout();
+        }
     }
 
     void setBatteryEnabled(boolean enabled) {
@@ -1377,6 +1392,7 @@ final class PixelClockHostView extends FrameLayout {
         // density override. Force one new measure pass so DPI/display changes recompute every
         // dependent metric as a single geometry transaction.
         clockBaseWidth = 0;
+        refreshBatteryText();
         requestLayout();
         scheduleApplyTargets(false);
     }
@@ -2583,11 +2599,68 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private String currentClockVariation(PixelClockPresentationModel.Scene scene, boolean dozing) {
+        float lockscreenWeight = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_LOCKSCREEN_WEIGHT,
+                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT);
+        float aodWeight = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_AOD_WEIGHT,
+                PixelAodSettings.DEFAULT_AOD_WEIGHT);
         float width = PixelAodSettings.getFloat(getContext(),
                 PixelAodSettings.KEY_CLOCK_WIDTH, PixelAodSettings.DEFAULT_CLOCK_WIDTH);
         float roundness = PixelAodSettings.getFloat(getContext(),
                 PixelAodSettings.KEY_CLOCK_ROUNDNESS, PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS);
-        return PixelClockFontPolicy.variationFor(scene, dozing, width, roundness);
+        return PixelClockFontPolicy.variationFor(
+                scene, dozing, lockscreenWeight, aodWeight, width, roundness);
+    }
+
+    void refreshStyleFromSettings(String source) {
+        String largeVar = currentClockVariation(PixelClockPresentationModel.Scene.LARGE, false);
+        String smallVar = currentClockVariation(PixelClockPresentationModel.Scene.SMALL, false);
+        String aodLargeVar = currentClockVariation(PixelClockPresentationModel.Scene.LARGE, true);
+        String aodSmallVar = currentClockVariation(PixelClockPresentationModel.Scene.SMALL, true);
+        String colorMode = PixelAodSettings.getString(getContext(),
+                PixelAodSettings.KEY_CLOCK_COLOR_MODE,
+                PixelAodSettings.CLOCK_COLOR_MODE_DYNAMIC);
+        String signature = largeVar + "|" + smallVar + "|" + aodLargeVar + "|"
+                + aodSmallVar + "|" + colorMode;
+        refreshBatteryText();
+        if (signature.equals(lastStyleSettingsSignature)) {
+            return;
+        }
+        boolean firstInit = lastStyleSettingsSignature == null;
+        lastStyleSettingsSignature = signature;
+        applyGlyphSetVariation(largeSet, largeVar);
+        applyGlyphSetVariation(compactSet, smallVar);
+        applyGlyphSetVariation(aodLargeSet, aodLargeVar);
+        applyGlyphSetVariation(aodCompactSet, aodSmallVar);
+        if (!firstInit) {
+            if (clockBaseWidth > 0) {
+                setClockBaseSize(clockBaseWidth * PixelClockGeometryPolicy.LS_LARGE.baseWidthRatio);
+            }
+            if (!isTransitionActive()) {
+                appliedGlyphTargets.clear();
+                appliedInformationTargets.clear();
+            }
+            diagnosticSource = source == null ? "settings-style-refresh" : source;
+            updateMonetColor();
+        }
+    }
+
+    private void applyGlyphSetVariation(GlyphSet glyphSet, String variation) {
+        if (glyphSet == null || variation == null) {
+            return;
+        }
+        Typeface typeface = PixelClockFontLoader.buildCustomFont(getContext(), variation);
+        for (TextView digit : glyphSet.digits) {
+            if (typeface != null) {
+                digit.setTypeface(typeface);
+            }
+            digit.setFontVariationSettings(variation);
+        }
+        if (typeface != null) {
+            glyphSet.colon.setTypeface(typeface);
+        }
+        glyphSet.colon.setFontVariationSettings(variation);
     }
 
     private void applyMorphStyle(boolean animate, long duration) {
