@@ -66,11 +66,11 @@ public final class PixelPeekMaterialYouPaletteTest {
     @Test
     public void relativeTimestampMatchesAndroid17ChineseAndEnglishLabels() {
         long base = 1_700_000_000_000L;
-        assertEquals("åˆšåˆš", PixelPeekNotificationContent.formatRelativeTime(
+        assertEquals("刚刚", PixelPeekNotificationContent.formatRelativeTime(
                 base, base + 15_000L, Locale.SIMPLIFIED_CHINESE));
         assertEquals("now", PixelPeekNotificationContent.formatRelativeTime(
                 base, base + 15_000L, Locale.US));
-        assertEquals("5 åˆ†é’Ÿ", PixelPeekNotificationContent.formatRelativeTime(
+        assertEquals("5 分钟", PixelPeekNotificationContent.formatRelativeTime(
                 base, base + 5 * 60_000L, Locale.SIMPLIFIED_CHINESE));
         assertEquals("5m", PixelPeekNotificationContent.formatRelativeTime(
                 base, base + 5 * 60_000L, Locale.US));

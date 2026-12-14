@@ -116,7 +116,7 @@ final class PixelPeekNotificationView extends View {
         bodyPaint.setColor(colors.secondaryText);
         bellPaint.setColor(colors.secondaryText);
 
-        float margin = dp(PixelPeekGeometryPolicy.CARD_HORIZONTAL_MARGIN_DP);
+        float margin = designDp(PixelPeekGeometryPolicy.CARD_HORIZONTAL_MARGIN_DP);
         float cardLeft = margin;
         float cardRight = getWidth() - margin;
         if (cardRight <= cardLeft) {
@@ -130,7 +130,7 @@ final class PixelPeekNotificationView extends View {
             return;
         }
 
-        float padH = dp(PixelPeekGeometryPolicy.CARD_HORIZONTAL_PADDING_DP);
+        float padH = designDp(PixelPeekGeometryPolicy.CARD_HORIZONTAL_PADDING_DP);
         float padV = dp(PixelPeekGeometryPolicy.CARD_VERTICAL_PADDING_DP);
         float avatarSize = dp(PixelPeekGeometryPolicy.AVATAR_SIZE_DP);
         float pillWidth = dp(PixelPeekGeometryPolicy.EXPAND_PILL_WIDTH_DP);
@@ -329,6 +329,11 @@ final class PixelPeekNotificationView extends View {
             return "";
         }
         return TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END);
+    }
+
+    private float designDp(float value) {
+        return PixelDesignMetricsPolicy.toPixels(
+                value, getWidth(), getResources().getDisplayMetrics().widthPixels);
     }
 
     private float dp(float value) {

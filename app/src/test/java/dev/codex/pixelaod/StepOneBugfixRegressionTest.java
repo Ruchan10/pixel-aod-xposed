@@ -61,7 +61,9 @@ public final class StepOneBugfixRegressionTest {
     @Test
     public void pixelPeekAlignsWithCompact32DpContentColumnAndUsesGoogleSansFlex()
             throws Exception {
-        assertEquals(32f, PixelPeekNotificationView.SIDE_MARGIN_DP, 0f);
+        assertEquals(16f, PixelPeekGeometryPolicy.CARD_HORIZONTAL_MARGIN_DP, 0f);
+        assertEquals(32f, PixelPeekGeometryPolicy.CARD_HORIZONTAL_MARGIN_DP
+                + PixelPeekGeometryPolicy.CARD_HORIZONTAL_PADDING_DP, 0f);
         String peek = source("PixelPeekNotificationView");
         assertTrue(peek.contains("PixelClockFontLoader.buildCustomFont"));
         assertTrue(peek.contains("PixelDesignMetricsPolicy.toPixels"));
