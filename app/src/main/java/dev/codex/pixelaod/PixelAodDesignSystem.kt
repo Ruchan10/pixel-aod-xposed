@@ -3,15 +3,22 @@ package dev.codex.pixelaod
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -74,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -305,9 +314,7 @@ fun PixelAodPage(
     val s = PixelAodDesignSystem.surfaces
     val isRoot = onBack == null
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(s.page)
+        modifier = Modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
@@ -1259,54 +1266,94 @@ fun PixelAodBottomBar(
             tonalElevation = 6.dp,
             shadowElevation = 6.dp
         ) {
-            Row(
+            val animationsEnabled = SystemAnimationScalePolicy.animationsEnabled()
+            val pressEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                items.forEach { item ->
-                    val selected = item.value == selectedValue
-                    val itemBg by animateColorAsState(
-                        targetValue = if (selected) s.secondaryContainer else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "dockPlatter"
-                    )
-                    val contentTint by animateColorAsState(
-                        targetValue = if (selected) s.onSecondaryContainer else s.onSurfaceVariant,
-                        animationSpec = tween(200),
-                        label = "dockTint"
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(itemBg)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelected(item.value) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = contentTint,
-                            modifier = Modifier.size(21.dp)
+                val slotCount = items.size.coerceAtLeast(1)
+                val itemGap = 4.dp
+                val slotWidth = ((maxWidth - itemGap * (slotCount - 1)) / slotCount).coerceAtLeast(0.dp)
+                val selectedIndex = items.indexOfFirst { it.value == selectedValue }.coerceAtLeast(0)
+                val indicatorOffset by animateDpAsState(
+                    targetValue = (slotWidth + itemGap) * selectedIndex,
+                    animationSpec = if (animationsEnabled) {
+                        spring(dampingRatio = 0.82f, stiffness = 480f)
+                    } else {
+                        snap()
+                    },
+                    label = "dockIndicatorOffset"
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(s.secondaryContainer)
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(itemGap),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val selected = item.value == selectedValue
+                        val interactionSource = remember(item.value) { MutableInteractionSource() }
+                        val pressed by interactionSource.collectIsPressedAsState()
+                        val pressScale by animateFloatAsState(
+                            targetValue = if (pressed && animationsEnabled) 0.94f else 1f,
+                            animationSpec = if (animationsEnabled) {
+                                tween(durationMillis = 110, easing = pressEasing)
+                            } else {
+                                snap()
+                            },
+                            label = "dockPressScale"
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = item.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = contentTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        val contentTint by animateColorAsState(
+                            targetValue = if (selected) s.onSecondaryContainer else s.onSurfaceVariant,
+                            animationSpec = if (animationsEnabled) {
+                                tween(durationMillis = 160, easing = pressEasing)
+                            } else {
+                                snap()
+                            },
+                            label = "dockTint"
                         )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .graphicsLayer {
+                                    scaleX = pressScale
+                                    scaleY = pressScale
+                                }
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null
+                                ) { onSelected(item.value) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = contentTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = contentTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

@@ -93,7 +93,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_aod">AOD</string>
     <string name="nav_system_ui">System</string>
-    <string name="system_ui_warning">Options affect SystemUI. Use the top-left restart button on Home to reload hooks.</string>
+    <string name="system_ui_warning">Options affect SystemUI. Use the top-right restart button on Home to reload hooks.</string>
     <string name="desc_page_clock">Weight, width, roundness, and color</string>
     <string name="desc_page_fingerprint">Icon, HDR press glow, and ripple</string>
     <string name="desc_page_at_a_glance">Weather, forecast, alerts, and calendar</string>

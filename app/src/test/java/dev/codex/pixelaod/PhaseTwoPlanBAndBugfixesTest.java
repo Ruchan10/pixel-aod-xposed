@@ -83,23 +83,28 @@ public final class PhaseTwoPlanBAndBugfixesTest {
         String enStrings = readRepoFile("app/src/main/res/values-en/strings.xml");
         assertTrue(zhStrings.contains("<string name=\"weather_tomorrow\">明天</string>"));
         assertTrue(enStrings.contains("<string name=\"weather_tomorrow\">Tomorrow</string>"));
-        assertTrue(zhStrings.contains("左上角"));
-        assertTrue(enStrings.contains("top-left"));
+        assertTrue(zhStrings.contains("右上角"));
+        assertTrue(enStrings.contains("top-right"));
     }
 
     @Test
-    public void settingsUiPolishWiresTopLeftRestartIconOnlyResetAndAnimatedPages() throws Exception {
+    public void settingsUiPolishWiresTopRightRestartFadeThroughTabsAndSpringDock() throws Exception {
         String designSystem = readRepoFile(
                 "app/src/main/java/dev/codex/pixelaod/PixelAodDesignSystem.kt");
-        assertTrue(designSystem.contains("leadingIcon: ImageVector? = null"));
         assertTrue(designSystem.contains("28.dp"));
+        assertTrue(designSystem.contains("dockIndicatorOffset"));
+        assertTrue(designSystem.contains("collectIsPressedAsState"));
+        assertTrue(designSystem.contains("spring(dampingRatio = 0.82f, stiffness = 480f)"));
 
         String settingsActivity = readRepoFile(
                 "app/src/main/java/dev/codex/pixelaod/SettingsActivity.kt");
         assertTrue(settingsActivity.contains("ClockStyleDialog"));
         assertTrue(settingsActivity.contains("PeekStyleDialog"));
         assertTrue(settingsActivity.contains("AnimatedContent("));
-        assertTrue(settingsActivity.contains("leadingIcon = Icons."));
+        assertTrue(settingsActivity.contains("actionIcon = Icons.Outlined.RestartAlt"));
+        assertTrue(settingsActivity.contains("scaleIn("));
+        assertTrue(settingsActivity.contains("SystemAnimationScalePolicy.animationsEnabled()"));
+        assertTrue(settingsActivity.contains("SizeTransform(clip = false)"));
         assertFalse(settingsActivity.contains("FloatingActionButton"));
     }
 }

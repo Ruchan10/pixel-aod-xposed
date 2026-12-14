@@ -50,7 +50,8 @@ public final class PixelClockContextualGeometryWiringTest {
                 "private void primeContextualGeometryTarget",
                 "private void applyContextualIconGeometry");
         assertTrue(method.contains("PixelClockPresentationModel.Scene.SMALL"));
-        assertTrue(method.contains("useClassicLowerCompactAnchors()"));
+        assertTrue(method.contains("compactInfoYRatio()"));
+        assertTrue(method.contains("compactInfoYOffsetDp()"));
         assertTrue(method.contains("dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP)"));
         assertTrue(method.contains("PixelClockContextualLayoutPolicy.contextualTop"));
         assertTrue(method.contains("compactAodVerticalOffsetPx()"));

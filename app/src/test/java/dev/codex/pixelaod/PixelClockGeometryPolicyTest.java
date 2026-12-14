@@ -100,7 +100,9 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(-24f, PixelClockGeometryPolicy.LOCKSCREEN_INFO_X_DP, EPSILON);
         assertEquals(-22f, PixelClockGeometryPolicy.AOD_INFO_X_DP, EPSILON);
         assertEquals(.060f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
-        assertEquals(33f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
+        assertEquals(52f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
+        assertEquals(.130f, PixelClockGeometryPolicy.LOWER_INFO_Y_RATIO, EPSILON);
+        assertEquals(56f, PixelClockGeometryPolicy.LOWER_INFO_Y_OFFSET_DP, EPSILON);
         assertEquals(4f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
         assertEquals(16f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
         assertEquals(20f, PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP, EPSILON);

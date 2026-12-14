@@ -1050,13 +1050,7 @@ final class PixelClockHostView extends FrameLayout {
         if (presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL) {
             return;
         }
-        boolean classicCompact = useClassicLowerCompactAnchors();
-        float top = getHeight() * (classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
-                : PixelClockGeometryPolicy.INFO_Y_RATIO)
-                + dp(classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
-                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        float top = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         if (presentation.dozing()) {
             top += compactAodVerticalOffsetPx();
         }
@@ -2018,18 +2012,17 @@ final class PixelClockHostView extends FrameLayout {
                     getWidth(), ltrCenterX, rtl);
             boolean immersed = presentation.visualScene()
                     == PixelClockPresentationModel.Scene.IMMERSED;
-            boolean classicCompact = presentation.visualScene()
-                    == PixelClockPresentationModel.Scene.SMALL
-                    && useClassicLowerCompactAnchors();
+            boolean compactSmall = presentation.visualScene()
+                    == PixelClockPresentationModel.Scene.SMALL;
             float infoYRatio = immersed && !presentation.dozing()
                     ? PixelClockGeometryPolicy.LS_IMMERSED.infoYRatio
-                    : (classicCompact
-                            ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
+                    : (compactSmall
+                            ? compactInfoYRatio()
                             : PixelClockGeometryPolicy.INFO_Y_RATIO);
             float infoYOffsetDp = immersed && !presentation.dozing()
                     ? 30f
-                    : (classicCompact
-                            ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
+                    : (compactSmall
+                            ? compactInfoYOffsetDp()
                             : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
             float top = getHeight() * infoYRatio + dp(infoYOffsetDp);
             if (presentation.dozing()
@@ -2049,10 +2042,15 @@ final class PixelClockHostView extends FrameLayout {
                 float clockRight = compactClockRight(metricSet, glyphTargets, clockBurnX);
                 float minimumInformationStart = dp(16);
                 float maximumInformationStart = getWidth() - dp(16) - maximumWidth;
-                dateX = PresentationLayoutDirectionPolicy.adjacentCompactInformationStart(
-                        maximumWidth, clockLeft, clockRight,
-                        dp(PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP),
-                        minimumInformationStart, maximumInformationStart, rtl);
+                dateX = isClassicClockStyle()
+                        ? PresentationLayoutDirectionPolicy.compactInformationStart(
+                                centeredInformationStart, maximumWidth, clockLeft, clockRight,
+                                dp(PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP),
+                                minimumInformationStart, maximumInformationStart, rtl)
+                        : PresentationLayoutDirectionPolicy.adjacentCompactInformationStart(
+                                maximumWidth, clockLeft, clockRight,
+                                dp(PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP),
+                                minimumInformationStart, maximumInformationStart, rtl);
             }
             dateY = top;
             weatherX = dateX;
@@ -2350,12 +2348,7 @@ final class PixelClockHostView extends FrameLayout {
             digitHeightPx = dp(60f);
         }
         float unliftedClockBottomPx = unliftedClockTopPx + digitHeightPx;
-        float unliftedInfoTopPx = getHeight() * (classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
-                : PixelClockGeometryPolicy.INFO_Y_RATIO)
-                + dp(classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
-                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        float unliftedInfoTopPx = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(false);
         boolean weatherVisible = weatherView.getVisibility() == VISIBLE
@@ -2501,13 +2494,7 @@ final class PixelClockHostView extends FrameLayout {
         float unliftedClockTopPx = getHeight() * surface.topRatio + dp(surface.topDp);
         float unliftedClockBottomPx = unliftedClockTopPx
                 + maxCompactDigitVisualHeightPx(glyphSet) * surface.scale;
-        boolean classicCompact = useClassicLowerCompactAnchors();
-        float unliftedInfoTopPx = getHeight() * (classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
-                : PixelClockGeometryPolicy.INFO_Y_RATIO)
-                + dp(classicCompact
-                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
-                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        float unliftedInfoTopPx = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(false);
         boolean weatherVisible = weatherView.getVisibility() == VISIBLE
@@ -3010,6 +2997,24 @@ final class PixelClockHostView extends FrameLayout {
             default:
                 return largeSet;
         }
+    }
+
+    private float compactInfoYRatio() {
+        if (isClassicClockStyle()) {
+            return PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO;
+        }
+        return useClassicLowerCompactAnchors()
+                ? PixelClockGeometryPolicy.LOWER_INFO_Y_RATIO
+                : PixelClockGeometryPolicy.INFO_Y_RATIO;
+    }
+
+    private float compactInfoYOffsetDp() {
+        if (isClassicClockStyle()) {
+            return PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP;
+        }
+        return useClassicLowerCompactAnchors()
+                ? PixelClockGeometryPolicy.LOWER_INFO_Y_OFFSET_DP
+                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP;
     }
 
     private boolean useClassicLowerCompactAnchors() {

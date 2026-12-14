@@ -14,7 +14,8 @@ public final class PixelClockGeometryPolicy {
     public static final float LOCKSCREEN_INFO_X_DP = -24f;
     public static final float AOD_INFO_X_DP = -22f;
     public static final float INFO_Y_RATIO = .060f;
-    public static final float INFO_Y_OFFSET_DP = 33f;
+    // Vertically centers the 2-line Date/Weather stack on the 0.460x Small Clock (marble parity).
+    public static final float INFO_Y_OFFSET_DP = 52f;
     public static final float DATE_WEATHER_GAP_DP = 4f;
     public static final float COMPACT_CLOCK_INFO_MIN_GAP_DP = 16f;
     public static final float WEATHER_ICON_SLOT_DP = 20f;
@@ -36,6 +37,9 @@ public final class PixelClockGeometryPolicy {
     public static final float CLASSIC_SMALL_TOP_DP = 26f;
     public static final float CLASSIC_INFO_Y_RATIO = .144f;
     public static final float CLASSIC_INFO_Y_OFFSET_DP = 35f;
+    // Lower compact info anchor for Android 17 0.460x Small Clock when raising notifications is off.
+    public static final float LOWER_INFO_Y_RATIO = CLASSIC_SMALL_TOP_RATIO;
+    public static final float LOWER_INFO_Y_OFFSET_DP = 56f;
     public static final float CLASSIC_PARTIAL_CONTENT_TOP_RATIO = .255f;
     public static final float MEDIA_TO_NOTIFICATION_GAP_DP = 48f;
     public static final float NOTIFICATION_ICON_SIZE_DP = 18f;

@@ -93,7 +93,7 @@
     <string name="nav_home">主页</string>
     <string name="nav_aod">AOD</string>
     <string name="nav_system_ui">系统</string>
-    <string name="system_ui_warning">此页选项作用于 SystemUI，开关模块后可在主页左上角重启 SystemUI。</string>
+    <string name="system_ui_warning">此页选项作用于 SystemUI，开关模块后可在主页右上角重启 SystemUI。</string>
     <string name="desc_page_clock">字重、字宽、圆角与配色</string>
     <string name="desc_page_fingerprint">图标替换、HDR 高亮与解锁涟漪</string>
     <string name="desc_page_at_a_glance">天气、预报、预警与日程</string>

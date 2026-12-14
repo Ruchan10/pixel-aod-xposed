@@ -18,10 +18,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -59,13 +65,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import java.util.Locale
 
 private const val BREEZY_READ_PROVIDER_PERMISSION = "org.breezyweather.READ_PROVIDER"
 private const val REQUEST_BREEZY_WEATHER_RELAY =
     "dev.codex.pixelaod.REQUEST_BREEZY_WEATHER_RELAY"
+private val SettingsExpressiveDecelerateEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 private enum class ClockDialTarget {
     FORECAST_START,
@@ -691,27 +697,73 @@ private fun SettingsContent(
             targetState = currentPage,
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
-                val initialTab = settingsTabIndex(initialState)
-                val targetTab = settingsTabIndex(targetState)
-                val initialDepth = settingsPageDepth(initialState)
-                val targetDepth = settingsPageDepth(targetState)
-                val forward = when {
-                    targetTab != initialTab -> targetTab > initialTab
-                    else -> targetDepth > initialDepth
-                }
-                val slideSpec = tween<IntOffset>(durationMillis = 240, easing = FastOutSlowInEasing)
-                val fadeInSpec = tween<Float>(durationMillis = 200, delayMillis = 40)
-                val fadeOutSpec = tween<Float>(durationMillis = 140)
-                if (forward) {
-                    (slideInHorizontally(animationSpec = slideSpec) { it / 6 } + fadeIn(fadeInSpec))
-                        .togetherWith(
-                            slideOutHorizontally(animationSpec = slideSpec) { -it / 8 } + fadeOut(fadeOutSpec)
-                        )
+                if (!SystemAnimationScalePolicy.animationsEnabled()) {
+                    EnterTransition.None togetherWith ExitTransition.None
                 } else {
-                    (slideInHorizontally(animationSpec = slideSpec) { -it / 6 } + fadeIn(fadeInSpec))
-                        .togetherWith(
-                            slideOutHorizontally(animationSpec = slideSpec) { it / 8 } + fadeOut(fadeOutSpec)
+                    val initialDepth = settingsPageDepth(initialState)
+                    val targetDepth = settingsPageDepth(targetState)
+                    if (initialDepth == 0 && targetDepth == 0) {
+                        // Material 3 Fade-Through for peer top-level bottom-bar destinations
+                        val enter = fadeIn(
+                            animationSpec = tween(
+                                durationMillis = 210,
+                                delayMillis = 45,
+                                easing = SettingsExpressiveDecelerateEasing
+                            )
+                        ) + scaleIn(
+                            initialScale = 0.97f,
+                            animationSpec = tween(
+                                durationMillis = 220,
+                                delayMillis = 45,
+                                easing = SettingsExpressiveDecelerateEasing
+                            )
                         )
+                        val exit = fadeOut(
+                            animationSpec = tween(
+                                durationMillis = 90,
+                                easing = FastOutLinearInEasing
+                            )
+                        )
+                        ContentTransform(
+                            targetContentEnter = enter,
+                            initialContentExit = exit,
+                            targetContentZIndex = 1f,
+                            sizeTransform = SizeTransform(clip = false)
+                        )
+                    } else {
+                        // Material 3 Shared-Axis X for hierarchical drill-down push/pop
+                        val isPush = targetDepth > initialDepth
+                        val direction = if (isPush) 1 else -1
+                        val enter = fadeIn(
+                            animationSpec = tween(
+                                durationMillis = 210,
+                                delayMillis = 35,
+                                easing = SettingsExpressiveDecelerateEasing
+                            )
+                        ) + slideInHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 240,
+                                easing = SettingsExpressiveDecelerateEasing
+                            )
+                        ) { fullWidth -> direction * (fullWidth / 12) }
+                        val exit = fadeOut(
+                            animationSpec = tween(
+                                durationMillis = 90,
+                                easing = FastOutLinearInEasing
+                            )
+                        ) + slideOutHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 180,
+                                easing = FastOutLinearInEasing
+                            )
+                        ) { fullWidth -> -direction * (fullWidth / 12) }
+                        ContentTransform(
+                            targetContentEnter = enter,
+                            initialContentExit = exit,
+                            targetContentZIndex = if (isPush) 1f else 0f,
+                            sizeTransform = SizeTransform(clip = false)
+                        )
+                    }
                 }
             },
             label = "settings_page_transition"
@@ -720,9 +772,9 @@ private fun SettingsContent(
         SettingsPage.HOME -> PixelAodPage(
             title = stringResource(R.string.dashboard_title),
             badgeText = if (versionName.isNotEmpty()) "v" + versionName else null,
-            leadingIcon = Icons.Outlined.RestartAlt,
-            leadingDescription = stringResource(R.string.restart_systemui),
-            onLeadingAction = { restartSystemUi(context) }
+            actionIcon = Icons.Outlined.RestartAlt,
+            actionDescription = stringResource(R.string.restart_systemui),
+            onAction = { restartSystemUi(context) }
         ) {
             PixelAodStatusCard(
                 title = stringResource(R.string.app_name),
@@ -1658,16 +1710,6 @@ private fun nonLockscreenAodTransitionLabel(value: String): String = when (value
     PixelAodSettings.NON_LOCKSCREEN_AOD_TRANSITION_DIRECT_FINAL ->
         stringResource(R.string.non_lockscreen_aod_transition_direct_final)
     else -> stringResource(R.string.non_lockscreen_aod_transition_animated)
-}
-
-private fun settingsTabIndex(page: SettingsPage): Int = when (page) {
-    SettingsPage.HOME -> 0
-    SettingsPage.AOD,
-    SettingsPage.CLOCK,
-    SettingsPage.FINGERPRINT,
-    SettingsPage.AT_A_GLANCE,
-    SettingsPage.LOCKSCREEN -> 1
-    SettingsPage.SYSTEM -> 2
 }
 
 private fun settingsPageDepth(page: SettingsPage): Int = when (page) {
