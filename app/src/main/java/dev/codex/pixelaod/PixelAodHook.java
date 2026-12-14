@@ -861,6 +861,7 @@ final class PixelAodHook {
         }
         String name = className.toLowerCase(Locale.US);
         if (name.contains("pixelaod")
+                || StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(className)
                 || StockAodSuppressionScopePolicy.isProtectedSharedPluginOrLyricMarker(className)
                 || name.contains("media")
                 || name.contains("music")
@@ -5212,6 +5213,10 @@ final class PixelAodHook {
                 stats[1]++;
                 return true;
             }
+            if (StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                    view.getClass().getName())) {
+                return false;
+            }
             if (StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
                     view.getClass().getName())) {
                 return true;
@@ -5688,6 +5693,8 @@ final class PixelAodHook {
     private static void hideView(View view, String marker) {
         if (view == null
                 || containsPersistentClockPluginHost(view)
+                || StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                        view.getClass().getName())
                 || looksLikeNativeOplusPeekView(marker)
                 || StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
                         view.getClass().getName())) {
@@ -5836,6 +5843,8 @@ final class PixelAodHook {
 
     private static boolean looksLikeGenericStockAodVisual(String marker, View view) {
         if (view == null
+                || StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                        view.getClass().getName())
                 || looksLikeNativeOplusPeekView(marker)
                 || StockAodSuppressionScopePolicy.isProtectedSharedPluginOrLyricMarker(marker)) {
             return false;

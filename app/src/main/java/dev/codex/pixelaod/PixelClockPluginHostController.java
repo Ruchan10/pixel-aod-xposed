@@ -209,7 +209,53 @@ final class PixelClockPluginHostController {
                     }
                 }
             }
+            LockscreenStackPositionController.requestRefresh(source + "#pixel-refresh");
         });
+    }
+
+    static void onPixelPeekOverlayChanged(String source) {
+        runOnMain(() -> {
+            for (HostRecord record : snapshotRecords()) {
+                if (record == null || record.host.getParent() != record.root) {
+                    continue;
+                }
+                record.host.onPixelPeekOverlayChanged(source);
+            }
+        });
+    }
+
+    static int desiredLockscreenNotificationTopInWindowPx() {
+        HostRecord best = null;
+        for (HostRecord record : snapshotRecords()) {
+            if (record == null || record.host.getParent() != record.root
+                    || !PrimaryDisplayPolicy.isPrimary(record.root)
+                    || record.host.getWidth() <= 0 || record.host.getHeight() <= 0) {
+                continue;
+            }
+            if (best == null || record.generation > best.generation) {
+                best = record;
+            }
+        }
+        return best != null ? best.host.desiredLockscreenNotificationTopInWindowPx() : 0;
+    }
+
+    static boolean isPrimaryLockscreenCompactScene() {
+        HostRecord best = null;
+        for (HostRecord record : snapshotRecords()) {
+            if (record == null || record.host.getParent() != record.root
+                    || !PrimaryDisplayPolicy.isPrimary(record.root)) {
+                continue;
+            }
+            if (best == null || record.generation > best.generation) {
+                best = record;
+            }
+        }
+        if (best == null || best.host.presentation() == null) {
+            return false;
+        }
+        PixelClockPresentationModel model = best.host.presentation();
+        return !model.dozing()
+                && model.visualScene() != PixelClockPresentationModel.Scene.LARGE;
     }
 
     static void setPocketGuard(boolean blocked, String source) {

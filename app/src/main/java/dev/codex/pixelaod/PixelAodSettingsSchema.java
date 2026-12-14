@@ -12,6 +12,7 @@ public final class PixelAodSettingsSchema {
     public static final String KEY_CUSTOM_AOD = "custom_aod";
     public static final String KEY_LOCKSCREEN_CLOCK = "lockscreen_clock";
     public static final String KEY_LOCKSCREEN_NOTIFICATION_POLICY = "lockscreen_notification_policy";
+    public static final String KEY_RAISE_LOCKSCREEN_NOTIFICATIONS = "raise_lockscreen_notifications";
     public static final String KEY_LOCKSCREEN_NOTIFICATION_GAP = "lockscreen_notification_gap_dp";
     public static final String KEY_NON_LOCKSCREEN_AOD_TRANSITION = "non_lockscreen_aod_transition";
     public static final String KEY_WEATHER = "weather";
@@ -73,6 +74,8 @@ public final class PixelAodSettingsSchema {
     public static final SettingSpec LOCKSCREEN_CLOCK = booleanSpec(KEY_LOCKSCREEN_CLOCK, true, true);
     public static final SettingSpec LOCKSCREEN_NOTIFICATION_POLICY =
             booleanSpec(KEY_LOCKSCREEN_NOTIFICATION_POLICY, true, false);
+    public static final SettingSpec RAISE_LOCKSCREEN_NOTIFICATIONS =
+            booleanSpec(KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true, false);
     public static final SettingSpec LOCKSCREEN_NOTIFICATION_GAP = floatSpec(
             KEY_LOCKSCREEN_NOTIFICATION_GAP, DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP, false);
     public static final SettingSpec NON_LOCKSCREEN_AOD_TRANSITION = stringSpec(

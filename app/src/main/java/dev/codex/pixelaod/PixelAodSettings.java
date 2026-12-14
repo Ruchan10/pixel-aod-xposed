@@ -20,6 +20,8 @@ public final class PixelAodSettings {
     public static final String KEY_LOCKSCREEN_CLOCK = PixelAodSettingsSchema.KEY_LOCKSCREEN_CLOCK;
     public static final String KEY_LOCKSCREEN_NOTIFICATION_POLICY =
             PixelAodSettingsSchema.KEY_LOCKSCREEN_NOTIFICATION_POLICY;
+    public static final String KEY_RAISE_LOCKSCREEN_NOTIFICATIONS =
+            PixelAodSettingsSchema.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS;
     public static final String KEY_LOCKSCREEN_NOTIFICATION_GAP =
             PixelAodSettingsSchema.KEY_LOCKSCREEN_NOTIFICATION_GAP;
     public static final String KEY_NON_LOCKSCREEN_AOD_TRANSITION =

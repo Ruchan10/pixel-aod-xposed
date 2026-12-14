@@ -43,6 +43,22 @@ final class PixelPeekNotificationController {
     private PixelPeekNotificationController() {
     }
 
+    static boolean hasVisiblePixelPeekOverlay() {
+        synchronized (STATES) {
+            for (State state : STATES.values()) {
+                if (state == null || !state.nativeAttached) {
+                    continue;
+                }
+                PixelPeekNotificationView overlay = state.overlay.get();
+                if (overlay != null && overlay.getParent() != null
+                        && overlay.getVisibility() == View.VISIBLE) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static void install(ClassLoader classLoader) {
         try {
             Class<?> peekClass = ModernHookBridge.findClass(OPLUS_PEEK_VIEW, classLoader);
@@ -104,7 +120,6 @@ final class PixelPeekNotificationController {
                 state.replacementCount = 0;
                 state.deferToken++;
                 state.bypassDefer = false;
-        state.deferDismissScheduled = false;
                 state.deferDismissScheduled = false;
                 state.vendorDisplayTimeMs = readIntField(nativeView, "mNotificationDisplayTime", -1);
                 Object existingListener = readFieldOrNull(nativeView, "mAnimationEndListener");
@@ -354,6 +369,7 @@ final class PixelPeekNotificationController {
         }
         overlay.setAlpha(1f);
         layoutOverlayToHost(host, overlay);
+        ActiveClockRendererController.onPixelPeekOverlayChanged("PixelPeek#" + source);
         positionOverlayBelowAmbientContent(host, overlay, source + "#initial");
         PixelPeekNotificationView positionedOverlay = overlay;
         host.post(() -> positionOverlayBelowAmbientContent(
@@ -458,6 +474,7 @@ final class PixelPeekNotificationController {
                 ? (ViewGroup) overlay.getParent() : null;
         if (parent != null) {
             parent.removeView(overlay);
+            ActiveClockRendererController.onPixelPeekOverlayChanged("PixelPeek#remove-overlay");
         }
     }
 
@@ -472,15 +489,80 @@ final class PixelPeekNotificationController {
             CharSequence title = text(readField(paint, "mTitleLayout"));
             CharSequence message = text(readField(paint, "mMessageLayout"));
             // OPlus' mIncomingNotiPaint.mDrawable is deliberately the launcher/application icon.
-            // Pixel ambient notifications use the notification's own monochrome smallIcon instead.
+            // Pixel ambient notifications use the notification's own monochrome smallIcon for
+            // non-avatar notifications, or the public conversation/large avatar when unredacted.
             Drawable icon = loadNotificationSmallIcon(nativeView, sbn);
+            Notification notification = sbn.getNotification();
+            Drawable badgeIcon = loadSafeConversationOrLargeIcon(nativeView, notification, message);
+            long postTimeMillis = resolveNotificationTimestamp(sbn, notification);
+            boolean alerting = isAlertingNotification(sbn, notification);
+            int accentColor = notification != null ? notification.color : 0;
             return new PixelPeekNotificationContent(sbn.getKey(), sbn.getPackageName(),
-                    appName, title, message, icon);
+                    appName, title, message, icon, badgeIcon, postTimeMillis, alerting,
+                    accentColor);
         } catch (Throwable t) {
             PixelAodLog.log("failed to copy vendor-safe Pixel peek content pkg="
                     + sbn.getPackageName(), t);
             return null;
         }
+    }
+
+    private static Drawable loadSafeConversationOrLargeIcon(View nativeView,
+            Notification notification, CharSequence vendorSafeMessage) {
+        if (nativeView == null || notification == null) {
+            return null;
+        }
+        try {
+            if (notification.extras == null || vendorSafeMessage == null) {
+                return null;
+            }
+            String safeMsg = vendorSafeMessage.toString().trim();
+            if (safeMsg.isEmpty()) {
+                return null;
+            }
+            CharSequence rawText = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
+            String rawTrimmed = rawText != null ? rawText.toString().trim() : "";
+            // Only load contact/large imagery when OPlus kept the body unredacted.
+            if (rawTrimmed.isEmpty() || !safeMsg.equals(rawTrimmed)) {
+                return null;
+            }
+            Icon largeIcon = notification.getLargeIcon();
+            if (largeIcon == null) {
+                return null;
+            }
+            Drawable loaded = largeIcon.loadDrawable(nativeView.getContext());
+            return cloneDrawable(loaded, nativeView);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static long resolveNotificationTimestamp(StatusBarNotification sbn,
+            Notification notification) {
+        if (notification != null && notification.when > 0L) {
+            boolean showWhen = notification.extras == null
+                    || notification.extras.getBoolean(Notification.EXTRA_SHOW_WHEN, true);
+            if (!showWhen) {
+                return 0L;
+            }
+            return notification.when;
+        }
+        return sbn != null ? sbn.getPostTime() : 0L;
+    }
+
+    private static boolean isAlertingNotification(StatusBarNotification sbn,
+            Notification notification) {
+        if (notification == null) {
+            return false;
+        }
+        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+            return false;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26
+                && notification.getGroupAlertBehavior() == Notification.GROUP_ALERT_SUMMARY) {
+            return false;
+        }
+        return true;
     }
 
     private static CharSequence text(Object value) {

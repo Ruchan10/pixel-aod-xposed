@@ -39,6 +39,15 @@ final class ActiveClockRendererController {
         PixelStandaloneAodHostController.refreshAll(source);
     }
 
+    static void onPixelPeekOverlayChanged(String source) {
+        PixelClockPluginHostController.onPixelPeekOverlayChanged(source);
+        PixelStandaloneAodHostController.onPixelPeekOverlayChanged(source);
+    }
+
+    static int desiredLockscreenNotificationTopInWindowPx() {
+        return PixelClockPluginHostController.desiredLockscreenNotificationTopInWindowPx();
+    }
+
     static boolean drawAodIntoNativePeekSurface(
             Canvas canvas, View nativeSurface, String source) {
         if (PixelClockPluginHostController.drawAodIntoNativePeekSurface(

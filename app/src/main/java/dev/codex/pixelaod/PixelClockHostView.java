@@ -1998,11 +1998,20 @@ final class PixelClockHostView extends FrameLayout {
                     getWidth(), ltrCenterX, rtl);
             boolean immersed = presentation.visualScene()
                     == PixelClockPresentationModel.Scene.IMMERSED;
-            float top = getHeight() * (immersed && !presentation.dozing()
+            boolean classicCompact = presentation.visualScene()
+                    == PixelClockPresentationModel.Scene.SMALL
+                    && useClassicLowerCompactAnchors();
+            float infoYRatio = immersed && !presentation.dozing()
                     ? PixelClockGeometryPolicy.LS_IMMERSED.infoYRatio
-                    : PixelClockGeometryPolicy.INFO_Y_RATIO)
-                    + dp(immersed && !presentation.dozing()
-                    ? 30f : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+                    : (classicCompact
+                            ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
+                            : PixelClockGeometryPolicy.INFO_Y_RATIO);
+            float infoYOffsetDp = immersed && !presentation.dozing()
+                    ? 30f
+                    : (classicCompact
+                            ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
+                            : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+            float top = getHeight() * infoYRatio + dp(infoYOffsetDp);
             if (presentation.dozing()
                     && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL) {
                 top += compactAodVerticalOffsetPx();
@@ -2153,6 +2162,7 @@ final class PixelClockHostView extends FrameLayout {
         boolean mediaVisible = partialAodActive
                 && content.kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA;
         boolean notificationsVisible = partialAodActive
+                && !PixelPeekNotificationController.hasVisiblePixelPeekOverlay()
                 && (content.kind() == PixelClockPresentationModel.AodContent.Kind.NOTIFICATIONS
                 || (content.kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA
                 && content.notificationIconCount() > 0));
@@ -2163,7 +2173,12 @@ final class PixelClockHostView extends FrameLayout {
                 getWidth(), notificationIconRow.getMeasuredWidth(), startInset, rtl) + burnInX;
         float mediaBaseX = PresentationLayoutDirectionPolicy.startAlignedX(
                 getWidth(), mediaGroup.getMeasuredWidth(), startInset, rtl) + burnInX;
-        float baseY = getHeight() * PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO + burnInY;
+        float partialTopRatio = (presentation.visualScene()
+                == PixelClockPresentationModel.Scene.SMALL
+                && useClassicLowerCompactAnchors())
+                ? PixelClockGeometryPolicy.CLASSIC_PARTIAL_CONTENT_TOP_RATIO
+                : PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO;
+        float baseY = getHeight() * partialTopRatio + burnInY;
         if (presentation.dozing()
                 && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL) {
             baseY += compactAodVerticalOffsetPx();
@@ -2275,6 +2290,7 @@ final class PixelClockHostView extends FrameLayout {
         boolean mediaActive = partialAodActive
                 && content.kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA;
         boolean notificationsActive = partialAodActive
+                && !PixelPeekNotificationController.hasVisiblePixelPeekOverlay()
                 && (content.kind() == PixelClockPresentationModel.AodContent.Kind.NOTIFICATIONS
                 || (mediaActive && content.notificationIconCount() > 0));
         if (mediaActive) {
@@ -2284,6 +2300,59 @@ final class PixelClockHostView extends FrameLayout {
             bottom = Math.max(bottom, visibleBottomInWindow(notificationIconRow, false));
         }
         return bottom;
+    }
+
+    void onPixelPeekOverlayChanged(String source) {
+        if (!presentation.dozing()) {
+            return;
+        }
+        applyContentTargets(false, 0L);
+        invalidate();
+    }
+
+    int desiredLockscreenNotificationTopInWindowPx() {
+        if (getWidth() <= 0 || getHeight() <= 0) {
+            return 0;
+        }
+        PixelClockGeometryPolicy.SurfaceTarget surface = PixelClockGeometryPolicy.LS_SMALL;
+        float unliftedClockTopPx = getHeight() * surface.topRatio + dp(surface.topDp);
+        float digitHeightPx = maxCompactDigitVisualHeightPx(compactSet) * surface.scale;
+        if (digitHeightPx <= 0f) {
+            digitHeightPx = dp(60f);
+        }
+        float unliftedClockBottomPx = unliftedClockTopPx + digitHeightPx;
+        boolean classicCompact = useClassicLowerCompactAnchors();
+        float unliftedInfoTopPx = getHeight() * (classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_RATIO
+                : PixelClockGeometryPolicy.INFO_Y_RATIO)
+                + dp(classicCompact
+                ? PixelClockGeometryPolicy.CLASSIC_INFO_Y_OFFSET_DP
+                : PixelClockGeometryPolicy.INFO_Y_OFFSET_DP);
+        int dateHeight = stableCompactDateRowHeightPx();
+        int weatherHeight = stableCompactWeatherRowHeightPx(false);
+        boolean weatherVisible = weatherView.getVisibility() == VISIBLE
+                || weatherIconView.getVisibility() == VISIBLE;
+        float unliftedWeatherTopPx = unliftedInfoTopPx + dateHeight
+                + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
+        float unliftedInfoBottomPx = Math.max(unliftedInfoTopPx + dateHeight,
+                weatherVisible ? unliftedWeatherTopPx + weatherHeight : 0f);
+        float groupBottomLocalPx = Math.max(unliftedClockBottomPx, unliftedInfoBottomPx);
+        ContextualAtAGlanceCard contextual =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (!presentation.dozing() && contextual.isVisible() && contextualTargetTopPx > 0f) {
+            int contextualH = contextualGroup.getMeasuredHeight() > 0
+                    ? contextualGroup.getMeasuredHeight() : dp(24);
+            groupBottomLocalPx = Math.max(groupBottomLocalPx,
+                    contextualTargetTopPx + contextualH);
+        }
+        float gapDp = LockscreenNotificationClearancePolicy.clampGapDp(
+                PixelAodSettings.getFloat(getContext(),
+                        PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP,
+                        PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
+        int[] windowLoc = new int[2];
+        getLocationInWindow(windowLoc);
+        float baseWindowTop = windowLoc[1] - getTranslationY();
+        return Math.round(baseWindowTop + groupBottomLocalPx + dp(gapDp));
     }
 
     private GlyphSet activeGlyphSetForPresentation() {
@@ -2524,7 +2593,11 @@ final class PixelClockHostView extends FrameLayout {
             String idName = resourceEntryName(child).toLowerCase(Locale.US);
             String className = child.getClass().getName().toLowerCase(Locale.US);
             if (idName.contains("expandablenotificationrow")
-                    || className.contains("expandablenotificationrow")) {
+                    || className.contains("expandablenotificationrow")
+                    || className.contains("mediacontainerview")
+                    || className.contains("mediaheaderview")
+                    || idName.contains("media_carousel")
+                    || idName.contains("qs_media_controls")) {
                 int[] loc = new int[2];
                 child.getLocationOnScreen(loc);
                 float top = loc[1];
@@ -2858,10 +2931,26 @@ final class PixelClockHostView extends FrameLayout {
         }
     }
 
+    private boolean useClassicLowerCompactAnchors() {
+        if (PixelAodSettings.getBoolean(getContext(),
+                PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true)) {
+            return false;
+        }
+        PixelClockPresentationModel.AodContent content = presentation.content();
+        boolean mediaActive = content != null
+                && content.kind() == PixelClockPresentationModel.AodContent.Kind.MEDIA;
+        return !mediaActive;
+    }
+
     private PixelClockGeometryPolicy.SurfaceTarget currentSurfaceTarget() {
+        boolean classicCompact = useClassicLowerCompactAnchors();
         if (presentation.dozing()) {
-            return presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE
-                    ? PixelClockGeometryPolicy.AOD_LARGE : PixelClockGeometryPolicy.AOD_SMALL;
+            if (presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE) {
+                return PixelClockGeometryPolicy.AOD_LARGE;
+            }
+            return classicCompact
+                    ? PixelClockGeometryPolicy.AOD_SMALL_CLASSIC
+                    : PixelClockGeometryPolicy.AOD_SMALL;
         }
         switch (presentation.visualScene()) {
             case LARGE:
@@ -2870,7 +2959,9 @@ final class PixelClockHostView extends FrameLayout {
                 return PixelClockGeometryPolicy.LS_IMMERSED;
             case SMALL:
             default:
-                return PixelClockGeometryPolicy.LS_SMALL;
+                return classicCompact
+                        ? PixelClockGeometryPolicy.LS_SMALL_CLASSIC
+                        : PixelClockGeometryPolicy.LS_SMALL;
         }
     }
 
@@ -2970,12 +3061,14 @@ final class PixelClockHostView extends FrameLayout {
                         PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
         boolean burnInDisabled = PixelAodSettings.getBoolean(getContext(),
                 PixelAodSettings.KEY_DISABLE_BURN_IN_OFFSET, false);
+        boolean raiseLockscreenNotifications = PixelAodSettings.getBoolean(getContext(),
+                PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true);
         String overflowStyle = PixelAodSettings.getString(getContext(),
                 PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE,
                 PixelAodSettings.NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT);
         String signature = largeVar + "|" + smallVar + "|" + aodLargeVar + "|"
                 + aodSmallVar + "|" + colorMode + "|" + notificationGapDp + "|"
-                + burnInDisabled + "|" + overflowStyle;
+                + burnInDisabled + "|" + raiseLockscreenNotifications + "|" + overflowStyle;
         refreshBatteryText();
         if (signature.equals(lastStyleSettingsSignature)) {
             return;
@@ -2999,6 +3092,7 @@ final class PixelClockHostView extends FrameLayout {
                 setNotificationIcons(lastNotificationIcons);
             }
             updateMonetColor();
+            scheduleApplyTargets(false);
         }
     }
 

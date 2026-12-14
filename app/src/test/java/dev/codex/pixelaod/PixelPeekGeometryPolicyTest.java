@@ -6,17 +6,16 @@ import static org.junit.Assert.assertEquals;
 
 public final class PixelPeekGeometryPolicyTest {
     @Test
-    public void currentCph2573CompactProfileStartsBelowNotificationIcons() {
-        // CPH2573 at 640 dpi: current compact notification row ends around y=920 px.
-        assertEquals(992f, PixelPeekGeometryPolicy.resolveCardTopPx(
-                4f, 3168, 920f), 0.001f);
+    public void compactAodWithSuppressedIconRowStartsDirectlyBelowClockCluster() {
+        // CPH2573 at 640 dpi (4x): compact clock + date/weather ends around y=732 px (183 dp).
+        assertEquals(804f, PixelPeekGeometryPolicy.resolveCardTopPx(
+                4f, 3168, 732f), 0.001f);
     }
 
     @Test
-    public void earlyVendorCallbackStillUsesSafeCompactFallback() {
-        // If the vendor callback arrives before the icon row is laid out, the fallback itself
-        // must already be below the canonical compact clock/icon cluster.
-        assertEquals(992f, PixelPeekGeometryPolicy.resolveCardTopPx(
+    public void earlyVendorCallbackUsesAndroid17CompactFallback() {
+        // MIN_CARD_TOP_DP = 200 dp => 800 px at 4x density.
+        assertEquals(800f, PixelPeekGeometryPolicy.resolveCardTopPx(
                 4f, 3168, 0f), 0.001f);
     }
 
@@ -28,7 +27,8 @@ public final class PixelPeekGeometryPolicyTest {
 
     @Test
     public void cardCannotConsumeBatterySafeArea() {
-        assertEquals(2312f, PixelPeekGeometryPolicy.resolveCardTopPx(
+        // 3168 - (104 + 96) * 4 = 2368 px.
+        assertEquals(2368f, PixelPeekGeometryPolicy.resolveCardTopPx(
                 4f, 3168, 3000f), 0.001f);
     }
 }

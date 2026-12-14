@@ -6,8 +6,8 @@ import java.util.Locale;
  * Guards stock AOD view suppression so shade/lockscreen window roots (such as
  * NotificationShadeWindowView under ColorOS 17 Panoramic/Seamless AOD), OPlus AOD lifecycle
  * container roots ({@code AodRootLayout}, {@code BaseRootLayout}, {@code AodClockLayout} whose
- * {@code setVisibility(0)} owns {@code AODDisplayUtil.requestScreenState(3)}), and shared
- * SystemUIPlugin media/lyric components are never hidden by the stock AOD hide pass.
+ * {@code setVisibility(0)} owns {@code AODDisplayUtil.requestScreenState(3)}), shared
+ * SystemUIPlugin media/lyric components, and external non-stock views are never hidden.
  */
 final class StockAodSuppressionScopePolicy {
     private static final String SHARED_TEMPLATE_COMPONENT_PREFIX =
@@ -48,5 +48,33 @@ final class StockAodSuppressionScopePolicy {
         String lower = marker.toLowerCase(Locale.US);
         return lower.contains(SHARED_TEMPLATE_COMPONENT_PREFIX)
                 || lower.contains("lyric");
+    }
+
+    /**
+     * Protects custom View classes injected by external overlays or modules outside Android,
+     * Google, OPlus/ColorOS/OnePlus, and this module's own namespace from generic substring
+     * stock-clock suppression.
+     */
+    static boolean isExternalNonStockViewClassName(String className) {
+        if (className == null || className.isEmpty()) {
+            return false;
+        }
+        String lower = className.toLowerCase(Locale.US);
+        if (lower.startsWith("dev.codex.pixelaod.")) {
+            return false;
+        }
+        return !(lower.startsWith("android.")
+                || lower.startsWith("androidx.")
+                || lower.startsWith("com.android.")
+                || lower.startsWith("com.google.android.")
+                || lower.startsWith("com.oplus.")
+                || lower.startsWith("com.coloros.")
+                || lower.startsWith("com.heytap.")
+                || lower.startsWith("com.oppo.")
+                || lower.startsWith("com.oneplus.")
+                || lower.startsWith("oplus.")
+                || lower.startsWith("coloros.")
+                || lower.startsWith("java.")
+                || lower.startsWith("dalvik."));
     }
 }

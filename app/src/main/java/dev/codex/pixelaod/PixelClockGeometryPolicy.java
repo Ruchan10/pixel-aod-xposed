@@ -29,6 +29,12 @@ public final class PixelClockGeometryPolicy {
     public static final float AOD_SMALL_VERTICAL_SHIFT_DP = 0f;
     /** Painted compact clock edge shares the contextual/media/notification content column. */
     public static final float AOD_SMALL_PAINTED_LEADING_DP = PARTIAL_CONTENT_X_DP;
+    /** Classic lower compact anchors used when lockscreen notification raising is turned off. */
+    public static final float CLASSIC_SMALL_TOP_RATIO = .130f;
+    public static final float CLASSIC_SMALL_TOP_DP = 26f;
+    public static final float CLASSIC_INFO_Y_RATIO = .144f;
+    public static final float CLASSIC_INFO_Y_OFFSET_DP = 35f;
+    public static final float CLASSIC_PARTIAL_CONTENT_TOP_RATIO = .255f;
     public static final float MEDIA_TO_NOTIFICATION_GAP_DP = 48f;
     public static final float NOTIFICATION_ICON_SIZE_DP = 18f;
     public static final float NOTIFICATION_ICON_GAP_DP = 12f;
@@ -101,6 +107,12 @@ public final class PixelClockGeometryPolicy {
     public static final SurfaceTarget AOD_SMALL = new SurfaceTarget(
             0f, .060f, 22f + AOD_SMALL_VERTICAL_SHIFT_DP, .395f, .285f, 10f, 200f, 96f, -.09f,
             0f, 0f, AOD_WDTH, true);
+    public static final SurfaceTarget LS_SMALL_CLASSIC = new SurfaceTarget(
+            0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP, .395f, .285f, 12f,
+            500f, 96f, -.09f, 0f, 0f, WDTH, false);
+    public static final SurfaceTarget AOD_SMALL_CLASSIC = new SurfaceTarget(
+            0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP + AOD_SMALL_VERTICAL_SHIFT_DP,
+            .395f, .285f, 10f, 200f, 96f, -.09f, 0f, 0f, AOD_WDTH, true);
     public static final SurfaceTarget LS_IMMERSED = new SurfaceTarget(
             0f, .072f, 30f, .32978722f, .25f, 8f, 500f, 96f, -.09f,
             .155f, .09f, WDTH, false);

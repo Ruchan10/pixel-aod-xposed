@@ -117,6 +117,17 @@ final class PixelStandaloneAodHostController {
         });
     }
 
+    static void onPixelPeekOverlayChanged(String source) {
+        runOnMain(() -> {
+            for (StandaloneRecord record : HOSTS.snapshot()) {
+                if (record == null || record.host.getParent() != record.root) {
+                    continue;
+                }
+                record.host.onPixelPeekOverlayChanged(source);
+            }
+        });
+    }
+
     static boolean drawAodIntoNativePeekSurface(
             Canvas canvas, View nativeSurface, String source) {
         if (canvas == null || nativeSurface == null) {

@@ -42,9 +42,27 @@ public class StockAodSuppressionScopePolicyTest {
         assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
                 "com.oplus.systemui.aod.aodclock.off.BaseRootLayout"));
         assertTrue(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
-                "com.oplus.aodimpl.AodRootLayout"));
+                "com.oplus.systemui.aod.aodclock.off.AodRootLayout".replace("systemui.aod.aodclock.off", "aodimpl")));
         assertFalse(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(
                 "com.oplus.systemui.aod.aodclock.off.clock.ClockLayout"));
         assertFalse(StockAodSuppressionScopePolicy.isProtectedAodLifecycleContainerClassName(null));
+    }
+
+    @Test
+    public void externalNonStockOverlayViewsAreProtectedFromStockSuppression() {
+        assertTrue(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "org.example.overlay.CustomShadeContainerView"));
+        assertTrue(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "io.custom.ui.AmbientPanelView"));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "com.oplus.systemui.aod.aodclock.off.clock.ClockLayout"));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout"));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "android.widget.FrameLayout"));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(
+                "dev.codex.pixelaod.PixelClockHostView"));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(null));
+        assertFalse(StockAodSuppressionScopePolicy.isExternalNonStockViewClassName(""));
     }
 }

@@ -1,0 +1,264 @@
+package dev.codex.pixelaod;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/**
+ * Raises the ColorOS/OPlus lockscreen notification stack top padding so notification cards sit
+ * directly below the Android 17 compact clock instead of leaving the stock OPlus clock band empty.
+ */
+final class LockscreenStackPositionController {
+    private static final String NOTIFICATION_PANEL_VIEW_CONTROLLER =
+            "com.android.systemui.shade.NotificationPanelViewController";
+    private static final String NOTIFICATION_PANEL_VIEW_CONTROLLER_EX_IMP =
+            "com.oplus.systemui.shade.NotificationPanelViewControllerExImp";
+    private static final float MIN_SAFE_TOP_DP = 56f;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static volatile WeakReference<Object> lastPanelController = new WeakReference<>(null);
+    private static volatile int lastReclaimedTopPaddingPx;
+    private static volatile int lastLoggedPaddingPx = -1;
+
+    private LockscreenStackPositionController() {
+    }
+
+    static void install(ClassLoader classLoader) {
+        if (classLoader == null) {
+            return;
+        }
+        try {
+            Class<?> panelControllerClass = ModernHookBridge.findClass(
+                    NOTIFICATION_PANEL_VIEW_CONTROLLER, classLoader);
+            ModernHookBridge.hookAfter(panelControllerClass, "updateClockAppearance",
+                    param -> onAfterUpdateClockAppearance(param.thisObject));
+            PixelAodLog.i("installed LockscreenStackPositionController on "
+                    + NOTIFICATION_PANEL_VIEW_CONTROLLER);
+        } catch (Throwable t) {
+            PixelAodLog.log("LockscreenStackPositionController panel hook skipped", t);
+        }
+
+        try {
+            Class<?> panelExClass = ModernHookBridge.findClass(
+                    NOTIFICATION_PANEL_VIEW_CONTROLLER_EX_IMP, classLoader);
+            ModernHookBridge.hookAfter(panelExClass,
+                    "getMaxVerticalSpaceForLockScreenNotification", param -> {
+                        Object raw = param.getResult();
+                        if (!(raw instanceof Number)) {
+                            return;
+                        }
+                        int reclaimed = lastReclaimedTopPaddingPx;
+                        if (reclaimed <= 0) {
+                            return;
+                        }
+                        float adjusted = resolveAdjustedMaxVerticalSpacePx(
+                                ((Number) raw).floatValue(), reclaimed);
+                        param.setResult(adjusted);
+                    });
+        } catch (Throwable t) {
+            PixelAodLog.log("LockscreenStackPositionController max-space hook skipped", t);
+        }
+    }
+
+    static void requestRefresh(String source) {
+        Runnable task = () -> {
+            Object controller = lastPanelController.get();
+            if (controller == null) {
+                return;
+            }
+            try {
+                Method method = findMethod(controller.getClass(),
+                        "positionClockAndNotifications", boolean.class);
+                if (method != null) {
+                    method.invoke(controller, true);
+                    return;
+                }
+                Method updateClock = findMethod(controller.getClass(), "updateClockAppearance");
+                Method updatePadding = findMethod(
+                        controller.getClass(), "requestScrollerTopPaddingUpdate");
+                if (updateClock != null) {
+                    updateClock.invoke(controller);
+                }
+                if (updatePadding != null) {
+                    updatePadding.invoke(controller);
+                }
+            } catch (Throwable t) {
+                PixelAodLog.log("LockscreenStackPositionController refresh failed source="
+                        + source, t);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else {
+            MAIN.post(task);
+        }
+    }
+
+    private static void onAfterUpdateClockAppearance(Object controller) {
+        if (controller == null) {
+            return;
+        }
+        Object viewObj = readFieldOrNull(controller, "mView");
+        if (!(viewObj instanceof View)) {
+            return;
+        }
+        View panelView = (View) viewObj;
+        if (!PrimaryDisplayPolicy.isPrimary(panelView)) {
+            return;
+        }
+        lastPanelController = new WeakReference<>(controller);
+        Context context = panelView.getContext();
+        if (context == null) {
+            return;
+        }
+
+        Object result = readFieldOrNull(controller, "mClockPositionResult");
+        if (result == null) {
+            return;
+        }
+        int stockPadding = readIntField(result, "stackScrollerPadding", -1);
+        if (stockPadding <= 0) {
+            lastReclaimedTopPaddingPx = 0;
+            return;
+        }
+
+        boolean clockEnabled = PixelAodSettings.getBoolean(
+                context, PixelAodSettings.KEY_MODULE_ENABLED, true)
+                && PixelAodSettings.getBoolean(
+                        context, PixelAodSettings.KEY_LOCKSCREEN_CLOCK, true);
+        boolean raiseEnabled = PixelAodSettings.getBoolean(
+                context, PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true);
+        boolean compactActive = isCompactClockActive(controller);
+        int desiredTopPx = ActiveClockRendererController.desiredLockscreenNotificationTopInWindowPx();
+        float density = panelView.getResources().getDisplayMetrics().density;
+        int minSafeTopPx = Math.round(MIN_SAFE_TOP_DP * (density > 0f ? density : 1f));
+
+        int resolvedPadding = resolveStackScrollerPaddingPx(
+                clockEnabled, raiseEnabled, compactActive,
+                stockPadding, desiredTopPx, minSafeTopPx);
+        if (resolvedPadding != stockPadding) {
+            writeIntField(result, "stackScrollerPadding", resolvedPadding);
+            lastReclaimedTopPaddingPx = Math.max(0, stockPadding - resolvedPadding);
+            if (Math.abs(resolvedPadding - lastLoggedPaddingPx) >= 4) {
+                lastLoggedPaddingPx = resolvedPadding;
+                PixelAodLog.log("raised lockscreen stackScrollerPadding stock=" + stockPadding
+                        + " resolved=" + resolvedPadding
+                        + " desired=" + desiredTopPx
+                        + " reclaimed=" + lastReclaimedTopPaddingPx);
+            }
+        } else {
+            lastReclaimedTopPaddingPx = 0;
+        }
+    }
+
+    static int resolveStackScrollerPaddingPx(boolean clockEnabled, boolean raiseEnabled,
+            boolean compactActive, int stockPaddingPx, int desiredTopPx, int minSafeTopPx) {
+        if (!clockEnabled || !raiseEnabled || !compactActive
+                || stockPaddingPx <= 0 || desiredTopPx <= 0) {
+            return stockPaddingPx;
+        }
+        int clampedDesired = Math.max(Math.max(0, minSafeTopPx), desiredTopPx);
+        return Math.min(stockPaddingPx, clampedDesired);
+    }
+
+    static float resolveAdjustedMaxVerticalSpacePx(float stockMaxSpacePx,
+            int reclaimedTopPaddingPx) {
+        if (stockMaxSpacePx <= 0f || reclaimedTopPaddingPx <= 0) {
+            return Math.max(0f, stockMaxSpacePx);
+        }
+        return stockMaxSpacePx + reclaimedTopPaddingPx;
+    }
+
+    private static boolean isCompactClockActive(Object controller) {
+        Boolean hasVisible = invokeBooleanMethod(controller, "hasVisibleNotifications");
+        if (Boolean.TRUE.equals(hasVisible)) {
+            return true;
+        }
+        Object splitObj = readFieldOrNull(controller, "mSplitShadeEnabled");
+        if (Boolean.TRUE.equals(splitObj)) {
+            Object mediaMgr = readFieldOrNull(controller, "mMediaDataManager");
+            if (Boolean.TRUE.equals(invokeBooleanMethod(mediaMgr, "hasActiveMedia"))) {
+                return true;
+            }
+        }
+        return PixelClockPluginHostController.isPrimaryLockscreenCompactScene();
+    }
+
+    private static Boolean invokeBooleanMethod(Object target, String name) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            Method method = findMethod(target.getClass(), name);
+            if (method == null) {
+                return null;
+            }
+            Object value = method.invoke(target);
+            return value instanceof Boolean ? (Boolean) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Method findMethod(Class<?> type, String name, Class<?>... parameterTypes) {
+        Class<?> current = type;
+        while (current != null && current != Object.class) {
+            try {
+                Method method = current.getDeclaredMethod(name, parameterTypes);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    private static Object readFieldOrNull(Object owner, String name) {
+        if (owner == null) {
+            return null;
+        }
+        Class<?> current = owner.getClass();
+        while (current != null && current != Object.class) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(owner);
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static int readIntField(Object owner, String name, int fallback) {
+        Object value = readFieldOrNull(owner, name);
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
+    }
+
+    private static void writeIntField(Object owner, String name, int value) {
+        if (owner == null) {
+            return;
+        }
+        Class<?> current = owner.getClass();
+        while (current != null && current != Object.class) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setInt(owner, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            } catch (Throwable ignored) {
+                return;
+            }
+        }
+    }
+}

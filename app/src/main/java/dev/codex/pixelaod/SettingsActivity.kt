@@ -281,6 +281,11 @@ private fun SettingsContent(
             prefs.schemaBoolean(PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY, true)
         )
     }
+    val raiseLockscreenNotifications = remember {
+        mutableStateOf(
+            prefs.schemaBoolean(PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true)
+        )
+    }
     val lockscreenNotificationGap = remember {
         mutableFloatStateOf(
             prefs.schemaFloat(
@@ -599,11 +604,18 @@ private fun SettingsContent(
                 val policyDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY, true
                 )
+                val raiseDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true
+                )
                 val gapDefault = PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP
                 lockscreenPolicy.value = policyDefault
+                raiseLockscreenNotifications.value = raiseDefault
                 lockscreenNotificationGap.floatValue = gapDefault
                 updateModuleBooleanSetting(
                     context, PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY, policyDefault
+                )
+                updateModuleBooleanSetting(
+                    context, PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, raiseDefault
                 )
                 updateModuleFloatSetting(
                     context, PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP, gapDefault
@@ -1196,6 +1208,20 @@ private fun SettingsContent(
                         updateModuleBooleanSetting(
                             context,
                             PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_POLICY,
+                            it
+                        )
+                    }
+                    PixelAodToggleRow(
+                        icon = Icons.Outlined.SwapVert,
+                        title = stringResource(R.string.title_raise_lockscreen_notifications),
+                        subtitle = stringResource(R.string.desc_raise_lockscreen_notifications),
+                        checked = raiseLockscreenNotifications.value,
+                        showDivider = true
+                    ) {
+                        raiseLockscreenNotifications.value = it
+                        updateModuleBooleanSetting(
+                            context,
+                            PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS,
                             it
                         )
                     }
