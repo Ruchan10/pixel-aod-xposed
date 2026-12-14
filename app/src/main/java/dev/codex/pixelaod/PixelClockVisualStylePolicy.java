@@ -2,7 +2,7 @@ package dev.codex.pixelaod;
 
 /** Pure clock color and information-shadow contract owned by the Pixel host. */
 final class PixelClockVisualStylePolicy {
-    static final int LOCKSCREEN_FALLBACK_CLOCK_COLOR = -1515784;
+    static final int LOCKSCREEN_FALLBACK_CLOCK_COLOR = 0xffcde5ff;
     static final int INFORMATION_SHADOW_COLOR = 1711276032;
     static final float INFORMATION_SHADOW_RADIUS_DP = 1.5f;
     static final float INFORMATION_SHADOW_DY_DP = 0.5f;
@@ -33,10 +33,13 @@ final class PixelClockVisualStylePolicy {
         return notificationIconColor;
     }
 
-    /** Contextual AOD rows use the exact same host accent as the active clock glyphs. */
+    /** Android 17 secondary AOD At a Glance rows render in crisp white while clock stays Tone 90. */
     static int contextualAccentColor(PixelClockPresentationModel.Scene scene, boolean dozing,
             int monetColor, int aodMonetColor) {
-        return clockColor(scene, dozing, monetColor, aodMonetColor);
+        if (dozing) {
+            return 0xffffffff;
+        }
+        return clockColor(scene, false, monetColor, aodMonetColor);
     }
 
     /** Pixel contextual content is full-strength; row alpha owns enter/leave animation. */

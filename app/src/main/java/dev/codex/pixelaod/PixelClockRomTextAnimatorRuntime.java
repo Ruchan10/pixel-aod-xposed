@@ -540,7 +540,7 @@ final class PixelClockRomTextAnimatorRuntime {
             this.layout = layout;
             this.hostView = hostView;
             this.drawPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-            this.drawPaint.setTextAlign(Paint.Align.CENTER);
+            this.drawPaint.setTextAlign(Paint.Align.LEFT);
             this.currentTypeface = selfRuntime.baseTypeface;
             if (layout != null && layout.getPaint() != null) {
                 this.currentColor = layout.getPaint().getColor();
@@ -580,9 +580,9 @@ final class PixelClockRomTextAnimatorRuntime {
             drawPaint.setTypeface(currentTypeface != null
                     ? currentTypeface : selfRuntime.baseTypeface);
             drawPaint.setColor(currentColor);
-            float centerX = layout.getLineLeft(0) + layout.getLineWidth(0) * 0.5f;
+            float startX = layout.getLineLeft(0);
             float baselineY = layout.getLineBaseline(0);
-            canvas.drawText(text, 0, text.length(), centerX, baselineY, drawPaint);
+            canvas.drawText(text, 0, text.length(), startX, baselineY, drawPaint);
         }
 
         void updateLayout(Layout layout) throws Exception {

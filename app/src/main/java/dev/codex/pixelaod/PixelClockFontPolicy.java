@@ -4,14 +4,16 @@ package dev.codex.pixelaod;
 final class PixelClockFontPolicy {
     static final String FONT_ASSET_PATH = "fonts/GoogleSansFlex-Variable.ttf";
     static final String TABULAR_NUMBERS = "tnum";
+    static final float AOD_WDTH = 85f;
+    static final float AOD_WDTH_FACTOR = 0.85f;
     static final String LARGE_VARIATION =
             "'wght' 450, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0";
     static final String SMALL_VARIATION =
             "'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0";
     static final String AOD_LARGE_VARIATION =
-            "'wght' 100, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0";
+            "'wght' 200, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0";
     static final String AOD_SMALL_VARIATION =
-            "'wght' 180, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0";
+            "'wght' 200, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0";
 
     enum GlyphMode {
         MORPHING_LARGE,
@@ -45,9 +47,14 @@ final class PixelClockFontPolicy {
                 ? LARGE_VARIATION : SMALL_VARIATION;
     }
 
+    static int aodWidthFor(float lockscreenWidth) {
+        int clampedLockscreenWidth = Math.max(75, Math.min(125, Math.round(lockscreenWidth)));
+        return Math.max(75, Math.min(125, Math.round(clampedLockscreenWidth * AOD_WDTH_FACTOR)));
+    }
+
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
             float width, float roundness) {
-        return variationFor(scene, dozing, 450f, 100f, width, roundness);
+        return variationFor(scene, dozing, 450f, 200f, width, roundness);
     }
 
     static String variationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
@@ -55,22 +62,22 @@ final class PixelClockFontPolicy {
         int clampedLockscreenWeight = Math.max(100, Math.min(500, Math.round(lockscreenWeight)));
         int clampedAodWeight = Math.max(100, Math.min(500, Math.round(aodWeight)));
         int clampedWidth = Math.max(75, Math.min(125, Math.round(width)));
+        int resolvedWidth = dozing ? aodWidthFor(clampedWidth) : clampedWidth;
         int clampedRoundness = Math.max(0, Math.min(100, Math.round(roundness)));
-        if (clampedLockscreenWeight == 450 && clampedAodWeight == 100
+        if (clampedLockscreenWeight == 450 && clampedAodWeight == 200
                 && clampedWidth == 100 && clampedRoundness == 100) {
             return variationFor(scene, dozing);
         }
         PixelClockPresentationModel.Scene normalized = scene == null
                 ? PixelClockPresentationModel.Scene.LARGE : scene;
         boolean large = normalized == PixelClockPresentationModel.Scene.LARGE;
-        int baseWeight = dozing ? clampedAodWeight : clampedLockscreenWeight;
-        int smallOpticalCompensation = dozing ? 80 : 50;
-        int wght = large
-                ? baseWeight
-                : Math.max(100, Math.min(500, baseWeight + smallOpticalCompensation));
+        int wght = dozing
+                ? clampedAodWeight
+                : (large ? clampedLockscreenWeight
+                        : Math.max(100, Math.min(500, clampedLockscreenWeight + 50)));
         int opsz = large ? 144 : 96;
         return "'wght' " + wght
-                + ", 'wdth' " + clampedWidth
+                + ", 'wdth' " + resolvedWidth
                 + ", 'ROND' " + clampedRoundness
                 + ", 'GRAD' 0, 'opsz' " + opsz + ", 'slnt' 0";
     }
@@ -86,12 +93,10 @@ final class PixelClockFontPolicy {
         PixelClockPresentationModel.Scene normalized = scene == null
                 ? PixelClockPresentationModel.Scene.LARGE : scene;
         boolean large = normalized == PixelClockPresentationModel.Scene.LARGE;
-        if (morphRuntimeAvailable) {
-            // One persistent TextAnimator glyph set must keep stable advance cells across a
-            // weight-only LS-to-AOD handoff. Scene-size changes still select the other metric set.
-            return large ? FallbackSet.LOCKSCREEN_LARGE : FallbackSet.LOCKSCREEN_SMALL;
-        }
         if (dozing) {
+            // Android 17 FlexClock condenses wdth (100 -> 85) on AOD, so glyph advances and the
+            // adjacent Small Smartspace anchor must resolve against the AOD metric set in both
+            // morphing and four-set modes.
             return large ? FallbackSet.AOD_LARGE : FallbackSet.AOD_SMALL;
         }
         return large ? FallbackSet.LOCKSCREEN_LARGE : FallbackSet.LOCKSCREEN_SMALL;

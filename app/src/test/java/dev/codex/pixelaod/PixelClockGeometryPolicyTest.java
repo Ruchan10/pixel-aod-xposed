@@ -10,39 +10,39 @@ public final class PixelClockGeometryPolicyTest {
     private static final float EPSILON = 0f;
 
     @Test
-    public void lockscreenLargeTargetMatchesDesignLiterals() {
+    public void lockscreenLargeTargetMatchesAndroid17DesignLiterals() {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.LS_LARGE);
 
-        assertEquals(.47f, target.baseWidthRatio, EPSILON);
-        assertEquals(.215f, target.topRatio, EPSILON);
-        assertEquals(-10f, target.topDp, EPSILON);
+        assertEquals(.44f, target.baseWidthRatio, EPSILON);
+        assertEquals(.280f, target.topRatio, EPSILON);
+        assertEquals(0f, target.topDp, EPSILON);
         assertEquals(1.0f, target.scale, EPSILON);
         assertEquals(450f, target.weight, EPSILON);
         assertEquals(144f, target.opsz, EPSILON);
         assertEquals(-.07f, target.trackingFactor, EPSILON);
         assertFalse(target.burnInEnabled);
-        assertSharedVariation(target);
+        assertSurfaceVariation(target, 100f);
     }
 
     @Test
-    public void aodLargeTargetMatchesDesignLiterals() {
+    public void aodLargeTargetMatchesAndroid17InwardConvergenceLiterals() {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.AOD_LARGE);
 
-        assertEquals(.47f, target.baseWidthRatio, EPSILON);
-        assertEquals(.215f, target.topRatio, EPSILON);
-        assertEquals(-24f, target.topDp, EPSILON);
-        assertEquals(.9f, target.scale, EPSILON);
-        assertEquals(100f, target.weight, EPSILON);
+        assertEquals(.44f, target.baseWidthRatio, EPSILON);
+        assertEquals(.280f, target.topRatio, EPSILON);
+        assertEquals(0f, target.topDp, EPSILON);
+        assertEquals(.88f, target.scale, EPSILON);
+        assertEquals(200f, target.weight, EPSILON);
         assertEquals(144f, target.opsz, EPSILON);
         assertEquals(-.06f, target.trackingFactor, EPSILON);
         assertTrue(target.burnInEnabled);
-        assertSharedVariation(target);
+        assertSurfaceVariation(target, 85f);
     }
 
     @Test
-    public void lockscreenSmallTargetMatchesDesignLiterals() {
+    public void lockscreenSmallTargetMatchesAndroid17DesignLiterals() {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.LS_SMALL);
 
@@ -55,11 +55,11 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(96f, target.opsz, EPSILON);
         assertEquals(-.09f, target.trackingFactor, EPSILON);
         assertFalse(target.burnInEnabled);
-        assertSharedVariation(target);
+        assertSurfaceVariation(target, 100f);
     }
 
     @Test
-    public void aodSmallTargetMatchesDesignLiterals() {
+    public void aodSmallTargetKeepsZeroVerticalJumpAndCondensesToWdth85() {
         PixelClockGeometryPolicy.SurfaceTarget target = target(
                 PixelClockGeometryPolicy.Surface.AOD_SMALL);
 
@@ -67,12 +67,12 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.285f, target.centerRatio, EPSILON);
         assertEquals(10f, target.centerDp, EPSILON);
         assertEquals(.130f, target.topRatio, EPSILON);
-        assertEquals(10f, target.topDp, EPSILON);
-        assertEquals(180f, target.weight, EPSILON);
+        assertEquals(26f, target.topDp, EPSILON);
+        assertEquals(200f, target.weight, EPSILON);
         assertEquals(96f, target.opsz, EPSILON);
         assertEquals(-.09f, target.trackingFactor, EPSILON);
         assertTrue(target.burnInEnabled);
-        assertSharedVariation(target);
+        assertSurfaceVariation(target, 85f);
     }
 
     @Test
@@ -91,42 +91,41 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.155f, target.textRatio, EPSILON);
         assertEquals(.09f, target.infoYRatio, EPSILON);
         assertFalse(target.burnInEnabled);
-        assertSharedVariation(target);
+        assertSurfaceVariation(target, 100f);
     }
 
     @Test
-    public void informationContentAndBurnInConstantsMatchDesignLiterals() {
+    public void informationContentAndBurnInConstantsMatchAndroid17Literals() {
         assertEquals(.75f, PixelClockGeometryPolicy.INFO_CENTER_RATIO, EPSILON);
         assertEquals(-24f, PixelClockGeometryPolicy.LOCKSCREEN_INFO_X_DP, EPSILON);
         assertEquals(-22f, PixelClockGeometryPolicy.AOD_INFO_X_DP, EPSILON);
-        assertEquals(.144f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
-        assertEquals(35f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
-        assertEquals(1f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
-        assertEquals(14f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
+        assertEquals(.136f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
+        assertEquals(32f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
+        assertEquals(4f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
+        assertEquals(16f, PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP, EPSILON);
         assertEquals(20f, PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP, EPSILON);
         assertEquals(2f, PixelClockGeometryPolicy.WEATHER_ICON_CONTENT_INSET_DP, EPSILON);
         assertEquals(4f, PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP, EPSILON);
         assertEquals(.255f, PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO, EPSILON);
         assertEquals(32f, PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP, EPSILON);
-        assertEquals(-16f, PixelClockGeometryPolicy.AOD_SMALL_VERTICAL_SHIFT_DP, EPSILON);
+        assertEquals(0f, PixelClockGeometryPolicy.AOD_SMALL_VERTICAL_SHIFT_DP, EPSILON);
         assertEquals(32f, PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP, EPSILON);
         assertEquals(28f, PixelClockGeometryPolicy.MEDIA_TO_NOTIFICATION_GAP_DP, EPSILON);
         assertEquals(18f, PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP, EPSILON);
-        assertEquals(15f, PixelClockGeometryPolicy.NOTIFICATION_ICON_GAP_DP, EPSILON);
-        assertEquals(7, PixelClockGeometryPolicy.MAX_NOTIFICATION_ICONS);
+        assertEquals(12f, PixelClockGeometryPolicy.NOTIFICATION_ICON_GAP_DP, EPSILON);
+        assertEquals(12f, PixelClockGeometryPolicy.NOTIFICATION_OVERFLOW_GAP_DP, EPSILON);
+        assertEquals(3, PixelClockGeometryPolicy.MAX_NOTIFICATION_ICONS);
         assertEquals(83, PixelClockGeometryPolicy.BURN_IN_X_PERIOD_MINUTES);
         assertEquals(521, PixelClockGeometryPolicy.BURN_IN_Y_PERIOD_MINUTES);
         assertEquals(.75f, PixelClockGeometryPolicy.BATTERY_BURN_IN_X_SCALE, EPSILON);
         assertEquals(.5f, PixelClockGeometryPolicy.BATTERY_BURN_IN_Y_SCALE, EPSILON);
-        assertEquals(44f, PixelClockGeometryPolicy.BATTERY_BOTTOM_MARGIN_DP, EPSILON);
+        assertEquals(32f, PixelClockGeometryPolicy.BATTERY_BOTTOM_MARGIN_DP, EPSILON);
     }
 
     @Test
-    public void compactAodMovesUpRelativeToTheLockscreenBaseline() {
-        assertEquals(-16f, PixelClockGeometryPolicy.AOD_SMALL.topDp
+    public void compactAodHoldsLockscreenVerticalBaselineWithoutUpwardJump() {
+        assertEquals(0f, PixelClockGeometryPolicy.AOD_SMALL.topDp
                 - PixelClockGeometryPolicy.LS_SMALL.topDp, EPSILON);
-        assertTrue(PixelClockGeometryPolicy.AOD_SMALL.topDp
-                < PixelClockGeometryPolicy.LS_SMALL.topDp);
     }
 
     @Test
@@ -170,8 +169,9 @@ public final class PixelClockGeometryPolicyTest {
         return PixelClockGeometryPolicy.target(surface);
     }
 
-    private static void assertSharedVariation(PixelClockGeometryPolicy.SurfaceTarget target) {
-        assertEquals(100f, target.wdth, EPSILON);
+    private static void assertSurfaceVariation(
+            PixelClockGeometryPolicy.SurfaceTarget target, float expectedWdth) {
+        assertEquals(expectedWdth, target.wdth, EPSILON);
         assertEquals(100f, target.rond, EPSILON);
         assertEquals(0f, target.grad, EPSILON);
         assertEquals(0f, target.slnt, EPSILON);

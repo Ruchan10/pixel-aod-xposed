@@ -1,8 +1,9 @@
 package dev.codex.pixelaod;
 
-/** Pure Pixel host policy for the requested five-icon plus-x notification presentation. */
+/** Pure Pixel host policy for Android 17's three-icon plus single overflow dot presentation. */
 final class PixelClockNotificationOverflowPolicy {
-    static final int MAX_VISIBLE_ICONS = 5;
+    static final int MAX_VISIBLE_ICONS = 3;
+    static final String OVERFLOW_DOT = "\u2022";
 
     private PixelClockNotificationOverflowPolicy() {
     }
@@ -39,7 +40,7 @@ final class PixelClockNotificationOverflowPolicy {
         }
 
         String overflowText() {
-            return hasOverflow() ? "+" + hiddenCount() : "";
+            return hasOverflow() ? OVERFLOW_DOT : "";
         }
     }
 }

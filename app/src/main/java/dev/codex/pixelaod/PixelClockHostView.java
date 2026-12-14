@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -64,9 +65,9 @@ final class PixelClockHostView extends FrameLayout {
     private static final float LARGE_COLON_SCALE = 0.44f;
     private static final float COMPACT_COLON_TRACKING_SCALE = 0.55f;
     private static final float LARGE_LINE_WIDTH_RATIO = 0.82f;
-    private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.90f;
-    private static final float LARGE_INFO_SIDE_GAP_DP = 10f;
-    private static final float BATTERY_Y_OFFSET_DP = 8f;
+    private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.80f;
+    private static final float LARGE_INFO_SIDE_GAP_DP = 8f;
+    private static final float BATTERY_Y_OFFSET_DP = 0f;
     private static final long NOTIFICATION_LIFT_ANIMATION_MS = 260L;
 
     private final PathInterpolator motionInterpolator =
@@ -87,6 +88,7 @@ final class PixelClockHostView extends FrameLayout {
     private final GlyphSet[] glyphSets;
     private final LinearLayout dateGroup;
     private final LinearLayout weatherGroup;
+    private final ImageView dndIconView;
     private final TextView dateView;
     private final TextView weekView;
     private final ImageView weatherIconView;
@@ -145,6 +147,7 @@ final class PixelClockHostView extends FrameLayout {
     private boolean timeReceiverRegistered;
     private int lastBatteryLevel = -1;
     private PixelBatteryStatusPolicy.State lastBatteryState;
+    private boolean lastDndActive;
     private int clockBaseWidth;
     private int designWidthPx;
     private String timeText = "0000";
@@ -201,6 +204,16 @@ final class PixelClockHostView extends FrameLayout {
         dateGroup.setOrientation(LinearLayout.HORIZONTAL);
         dateGroup.setGravity(android.view.Gravity.CENTER_VERTICAL);
         dateGroup.setClipChildren(false);
+        dndIconView = new ImageView(context);
+        dndIconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        dndIconView.setImageDrawable(PixelDndIconPolicy.createDrawable(INFORMATION_COLOR));
+        dndIconView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dndIconView.setVisibility(GONE);
+        LinearLayout.LayoutParams dndIconParams = new LinearLayout.LayoutParams(
+                dp(PixelDndIconPolicy.ICON_SIZE_DP),
+                dp(PixelDndIconPolicy.ICON_SIZE_DP));
+        dndIconParams.setMarginEnd(dp(PixelDndIconPolicy.ICON_END_GAP_DP));
+        dateGroup.addView(dndIconView, dndIconParams);
         weekView = informationText(17f, 500, true);
         dateView = informationText(17f, 500, true);
         dateGroup.addView(dateView);
@@ -256,7 +269,7 @@ final class PixelClockHostView extends FrameLayout {
         notificationOverflowView.setVisibility(GONE);
         LinearLayout.LayoutParams overflowParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        overflowParams.setMarginStart(dp(16));
+        overflowParams.setMarginStart(dp(PixelClockGeometryPolicy.NOTIFICATION_OVERFLOW_GAP_DP));
         notificationIconRow.addView(notificationOverflowView, overflowParams);
 
         mediaGroup = new LinearLayout(context);
@@ -323,6 +336,10 @@ final class PixelClockHostView extends FrameLayout {
             @Override
             public void onReceive(Context receiverContext, Intent intent) {
                 String action = intent == null ? null : intent.getAction();
+                if (PixelDndIconPolicy.ACTION_INTERRUPTION_FILTER_CHANGED.equals(action)) {
+                    refreshDndIcon(true);
+                    return;
+                }
                 if (PixelClockTimeTickPolicy.acceptsAction(action)) {
                     if (PixelClockTimeTickPolicy.invalidatesClockFormat(action)) {
                         lastClockState = null;
@@ -841,6 +858,7 @@ final class PixelClockHostView extends FrameLayout {
         PixelClockInformationPolicy.Data data = PixelClockInformationPolicy.from(renderModel);
         Drawable weatherIcon = PixelAodContentState.resolveWeatherIconDrawable(
                 getContext(), weather, Color.WHITE);
+        refreshDndIcon(false);
         setInformation(data.dateText, "", data.weatherText, weatherIcon);
         refreshContextualFromExistingAdapters(
                 (source == null ? "information-refresh" : source) + "#contextual",
@@ -1126,6 +1144,7 @@ final class PixelClockHostView extends FrameLayout {
             ImageView iconView = (ImageView) child;
             Drawable icon = icons != null && iconIndex < count ? icons.get(iconIndex) : null;
             iconView.setImageDrawable(icon);
+            iconView.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
             iconView.setVisibility(icon == null ? GONE : VISIBLE);
             iconIndex++;
         }
@@ -1377,6 +1396,7 @@ final class PixelClockHostView extends FrameLayout {
         registerBatteryReceiver();
         registerTimeReceiver();
         lastClockState = null;
+        refreshDndIcon(false);
         onTimeTick("attach");
         updateBattery(null);
         requestLayout();
@@ -1460,6 +1480,13 @@ final class PixelClockHostView extends FrameLayout {
         int weatherIconInset = dp(PixelClockGeometryPolicy.WEATHER_ICON_CONTENT_INSET_DP);
         weatherIconView.setPadding(weatherIconInset, weatherIconInset, weatherIconInset,
                 weatherIconInset);
+        ViewGroup.LayoutParams dndParams = dndIconView.getLayoutParams();
+        if (dndParams instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) dndParams;
+            params.width = dp(PixelDndIconPolicy.ICON_SIZE_DP);
+            params.height = dp(PixelDndIconPolicy.ICON_SIZE_DP);
+            params.setMarginEnd(dp(PixelDndIconPolicy.ICON_END_GAP_DP));
+        }
         ViewGroup.LayoutParams weatherParams = weatherIconView.getLayoutParams();
         if (weatherParams instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) weatherParams;
@@ -1501,7 +1528,7 @@ final class PixelClockHostView extends FrameLayout {
             }
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) childParams;
             if (child == notificationOverflowView) {
-                params.setMarginStart(dp(16));
+                params.setMarginStart(dp(PixelClockGeometryPolicy.NOTIFICATION_OVERFLOW_GAP_DP));
             } else {
                 params.width = dp(PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP);
                 params.height = dp(PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP);
@@ -1580,6 +1607,7 @@ final class PixelClockHostView extends FrameLayout {
         filter.addAction(Intent.ACTION_LOCALE_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(PixelDndIconPolicy.ACTION_INTERRUPTION_FILTER_CHANGED);
         try {
             getContext().registerReceiver(timeReceiver, filter);
             timeReceiverRegistered = true;
@@ -1629,8 +1657,16 @@ final class PixelClockHostView extends FrameLayout {
                     : BatteryManager.BATTERY_STATUS_UNKNOWN;
             int plugged = batteryIntent != null
                     ? batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) : 0;
+            int maxCurrentMicroAmps = batteryIntent != null
+                    ? batteryIntent.getIntExtra("max_charging_current", -1) : -1;
+            int maxVoltageMicroVolts = batteryIntent != null
+                    ? batteryIntent.getIntExtra("max_charging_voltage", -1) : -1;
+            boolean vendorFastCharge = batteryIntent != null
+                    && (batteryIntent.getIntExtra("fastcharge_status", 0) > 0
+                    || batteryIntent.getBooleanExtra("fastcharge_status", false));
             PixelBatteryStatusPolicy.State batteryState = PixelBatteryStatusPolicy.resolve(
-                    level, plugged, status);
+                    level, plugged, status, maxCurrentMicroAmps, maxVoltageMicroVolts,
+                    vendorFastCharge);
             if (level != lastBatteryLevel || batteryState != lastBatteryState) {
                 setBatteryState(level, batteryState);
             }
@@ -1959,8 +1995,8 @@ final class PixelClockHostView extends FrameLayout {
                 float clockRight = compactClockRight(metricSet, glyphTargets, clockBurnX);
                 float minimumInformationStart = dp(16);
                 float maximumInformationStart = getWidth() - dp(16) - maximumWidth;
-                dateX = PresentationLayoutDirectionPolicy.compactInformationStart(
-                        centeredInformationStart, maximumWidth, clockLeft, clockRight,
+                dateX = PresentationLayoutDirectionPolicy.adjacentCompactInformationStart(
+                        maximumWidth, clockLeft, clockRight,
                         dp(PixelClockGeometryPolicy.COMPACT_CLOCK_INFO_MIN_GAP_DP),
                         minimumInformationStart, maximumInformationStart, rtl);
             }
@@ -2658,8 +2694,7 @@ final class PixelClockHostView extends FrameLayout {
 
     private GlyphTarget[] alignCompactAodClockTargets(GlyphSet glyphSet,
             GlyphTarget[] targets, float burnX) {
-        if (!presentation.dozing()
-                || presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL
+        if (presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL
                 || targets == null || targets.length == 0) {
             return targets;
         }
@@ -2841,7 +2876,7 @@ final class PixelClockHostView extends FrameLayout {
         // row may still be visually fading out even though its target tag is already NONE; do not
         // repaint those old pixels with the lockscreen accent before they disappear.
         notificationOverflowView.setTextColor(PixelClockVisualStylePolicy.notificationOverflowColor(
-                PixelAodTypography.resolveMaterialInfoColor(getContext())));
+                Color.WHITE));
         mediaTitleView.setTextColor(Color.WHITE);
         mediaArtistView.setTextColor(Color.WHITE);
         mediaAppIconView.setImageTintList(ColorStateList.valueOf(Color.WHITE));
@@ -2967,10 +3002,23 @@ final class PixelClockHostView extends FrameLayout {
             return;
         }
         int fallback = PixelClockVisualStylePolicy.LOCKSCREEN_FALLBACK_CLOCK_COLOR;
-        int lockscreen = resolveSystemColor("system_accent1_100", fallback);
-        int accentLight = resolveSystemColor("system_accent1_10", Color.WHITE);
-        int accentDark = resolveSystemColor("system_accent1_50", lockscreen);
-        setMonetColors(lockscreen, blendArgb(accentLight, accentDark, 0.5f));
+        int tone90 = resolveSystemColor("system_accent1_100", fallback);
+        setMonetColors(tone90, tone90);
+    }
+
+    private void refreshDndIcon(boolean scheduleTargets) {
+        boolean active = PixelDndIconPolicy.queryDndActive(getContext());
+        int desiredVisibility = active ? VISIBLE : GONE;
+        if (active == lastDndActive && dndIconView.getVisibility() == desiredVisibility) {
+            return;
+        }
+        lastDndActive = active;
+        dndIconView.setVisibility(desiredVisibility);
+        dateGroup.requestLayout();
+        if (scheduleTargets) {
+            updateAccessibilitySemantics();
+            scheduleApplyTargets(false);
+        }
     }
 
     private int resolveSystemColor(String name, int fallback) {
@@ -2980,17 +3028,6 @@ final class PixelClockHostView extends FrameLayout {
         } catch (Throwable ignored) {
             return fallback;
         }
-    }
-
-    private static int blendArgb(int from, int to, float ratio) {
-        float inverse = 1f - ratio;
-        int a = Math.round(((from >>> 24) * inverse) + ((to >>> 24) * ratio));
-        int r = Math.round((((from >> 16) & 0xff) * inverse)
-                + (((to >> 16) & 0xff) * ratio));
-        int g = Math.round((((from >> 8) & 0xff) * inverse)
-                + (((to >> 8) & 0xff) * ratio));
-        int b = Math.round(((from & 0xff) * inverse) + ((to & 0xff) * ratio));
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private void updateBurnInForPresentation() {

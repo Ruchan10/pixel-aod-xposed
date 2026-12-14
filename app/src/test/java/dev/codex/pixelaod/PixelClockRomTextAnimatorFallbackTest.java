@@ -6,15 +6,19 @@ import static org.junit.Assert.assertEquals;
 
 public final class PixelClockRomTextAnimatorFallbackTest {
     @Test
-    public void parsesWeightAndOpticalSizeAxesFromVariationString() {
+    public void parsesWeightWidthAndOpticalSizeAxesFromVariationString() {
         assertEquals(450f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.LARGE_VARIATION, "wght", 0f), 0.001f);
         assertEquals(144f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.LARGE_VARIATION, "opsz", 0f), 0.001f);
-        assertEquals(100f, PixelClockRomTextAnimatorRuntime.parseAxis(
+        assertEquals(200f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.AOD_LARGE_VARIATION, "wght", 0f), 0.001f);
-        assertEquals(180f, PixelClockRomTextAnimatorRuntime.parseAxis(
+        assertEquals(85f, PixelClockRomTextAnimatorRuntime.parseAxis(
+                PixelClockFontPolicy.AOD_LARGE_VARIATION, "wdth", 0f), 0.001f);
+        assertEquals(200f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.AOD_SMALL_VARIATION, "wght", 0f), 0.001f);
+        assertEquals(85f, PixelClockRomTextAnimatorRuntime.parseAxis(
+                PixelClockFontPolicy.AOD_SMALL_VARIATION, "wdth", 0f), 0.001f);
         assertEquals(96f, PixelClockRomTextAnimatorRuntime.parseAxis(
                 PixelClockFontPolicy.AOD_SMALL_VARIATION, "opsz", 0f), 0.001f);
         assertEquals(400f, PixelClockRomTextAnimatorRuntime.parseAxis(
@@ -42,11 +46,11 @@ public final class PixelClockRomTextAnimatorFallbackTest {
     }
 
     @Test
-    public void supportsCustomClockWidthAndRoundnessAxes() {
+    public void supportsCustomClockWidthWithAodCondensationAndRoundnessAxes() {
         assertEquals("'wght' 450, 'wdth' 85, 'ROND' 40, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(
                         PixelClockPresentationModel.Scene.LARGE, false, 85f, 40f));
-        assertEquals("'wght' 180, 'wdth' 120, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+        assertEquals("'wght' 200, 'wdth' 102, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(
                         PixelClockPresentationModel.Scene.SMALL, true, 120f, 0f));
         assertEquals("'wght' 300, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 120, 'slnt' 0",

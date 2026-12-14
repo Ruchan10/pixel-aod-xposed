@@ -8,39 +8,39 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockFontPolicyTest {
     @Test
-    public void usesExactReferenceVariationsForAllVisualSurfaces() {
+    public void usesAndroid17FlexClockVariationsForAllVisualSurfaces() {
         assertEquals("'wght' 450, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         false));
         assertEquals("'wght' 500, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         false));
-        assertEquals("'wght' 100, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+        assertEquals("'wght' 200, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         true));
-        assertEquals("'wght' 180, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+        assertEquals("'wght' 200, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         true));
     }
 
     @Test
-    public void customWeightsWidthAndRoundnessApplyWithOpticalSmallCompensationAndClamping() {
+    public void customWeightsWidthAndRoundnessApplyWithAodWidthCondensationAndClamping() {
         assertEquals(PixelClockFontPolicy.LARGE_VARIATION,
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
-                        false, 450f, 100f, 100f, 100f));
+                        false, 450f, 200f, 100f, 100f));
         assertEquals("'wght' 220, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
-                        true, 420f, 220f, 85f, 100f));
-        assertEquals("'wght' 300, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                        true, 420f, 220f, 100f, 100f));
+        assertEquals("'wght' 220, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
-                        true, 420f, 220f, 85f, 100f));
+                        true, 420f, 220f, 100f, 100f));
         assertEquals("'wght' 380, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.LARGE,
                         false, 380f, 200f, 90f, 50f));
         assertEquals("'wght' 430, 'wdth' 90, 'ROND' 50, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         false, 380f, 200f, 90f, 50f));
-        assertEquals("'wght' 500, 'wdth' 125, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+        assertEquals("'wght' 480, 'wdth' 106, 'ROND' 0, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
                 PixelClockFontPolicy.variationFor(PixelClockPresentationModel.Scene.SMALL,
                         true, 900f, 480f, 200f, -10f));
     }
@@ -84,29 +84,25 @@ public final class PixelClockFontPolicyTest {
     }
 
     @Test
-    public void morphRuntimeKeepsStableMetricCellsAcrossDozeWeightChanges() {
-        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+    public void morphAndFallbackRuntimesSelectAodMetricCellsForCondensedWdth85() {
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_LARGE,
                 PixelClockFontPolicy.metricSetFor(
                         PixelClockPresentationModel.Scene.LARGE, true, true));
-        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
+        assertEquals(PixelClockFontPolicy.FallbackSet.AOD_SMALL,
                 PixelClockFontPolicy.metricSetFor(
                         PixelClockPresentationModel.Scene.SMALL, true, true));
+        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_LARGE,
+                PixelClockFontPolicy.metricSetFor(
+                        PixelClockPresentationModel.Scene.LARGE, false, true));
         assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
                 PixelClockFontPolicy.metricSetFor(
-                        PixelClockPresentationModel.Scene.IMMERSED, true, true));
-    }
-
-    @Test
-    public void fallbackRendererStillUsesSurfaceSpecificMetricSets() {
+                        PixelClockPresentationModel.Scene.SMALL, false, true));
         assertEquals(PixelClockFontPolicy.FallbackSet.AOD_LARGE,
                 PixelClockFontPolicy.metricSetFor(
                         PixelClockPresentationModel.Scene.LARGE, true, false));
         assertEquals(PixelClockFontPolicy.FallbackSet.AOD_SMALL,
                 PixelClockFontPolicy.metricSetFor(
                         PixelClockPresentationModel.Scene.SMALL, true, false));
-        assertEquals(PixelClockFontPolicy.FallbackSet.LOCKSCREEN_SMALL,
-                PixelClockFontPolicy.metricSetFor(
-                        PixelClockPresentationModel.Scene.SMALL, false, false));
     }
 
     @Test

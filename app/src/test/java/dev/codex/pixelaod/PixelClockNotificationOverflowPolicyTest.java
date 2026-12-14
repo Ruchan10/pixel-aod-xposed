@@ -8,8 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockNotificationOverflowPolicyTest {
     @Test
-    public void zeroToFiveIconsHaveNoOverflow() {
-        for (int count = 0; count <= 5; count++) {
+    public void zeroToThreeIconsHaveNoOverflow() {
+        for (int count = 0; count <= 3; count++) {
             PixelClockNotificationOverflowPolicy.Plan plan =
                     PixelClockNotificationOverflowPolicy.forCount(count);
             assertEquals(count, plan.visibleCount());
@@ -20,23 +20,24 @@ public final class PixelClockNotificationOverflowPolicyTest {
     }
 
     @Test
-    public void sixIconsShowFiveAndPlusOne() {
+    public void fourIconsShowThreeAndSingleOverflowDot() {
         PixelClockNotificationOverflowPolicy.Plan plan =
-                PixelClockNotificationOverflowPolicy.forCount(6);
+                PixelClockNotificationOverflowPolicy.forCount(4);
 
-        assertEquals(5, plan.visibleCount());
+        assertEquals(3, plan.visibleCount());
         assertEquals(1, plan.hiddenCount());
         assertTrue(plan.hasOverflow());
-        assertEquals("+1", plan.overflowText());
+        assertEquals("\u2022", plan.overflowText());
     }
 
     @Test
-    public void largerCountsUseExactHiddenCountInOverflowLabel() {
+    public void largerCountsCapVisibleIconsAtThreeAndKeepSingleBulletDot() {
         PixelClockNotificationOverflowPolicy.Plan plan =
                 PixelClockNotificationOverflowPolicy.forCount(12);
 
-        assertEquals(5, plan.visibleCount());
-        assertEquals(7, plan.hiddenCount());
-        assertEquals("+7", plan.overflowText());
+        assertEquals(3, plan.visibleCount());
+        assertEquals(9, plan.hiddenCount());
+        assertTrue(plan.hasOverflow());
+        assertEquals("\u2022", plan.overflowText());
     }
 }

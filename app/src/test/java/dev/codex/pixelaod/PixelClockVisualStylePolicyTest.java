@@ -8,8 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockVisualStylePolicyTest {
     @Test
-    public void lockscreenFallsBackToReferenceClockColorAndImmersedIsWhite() {
-        assertEquals(-1515784, PixelClockVisualStylePolicy.clockColor(
+    public void lockscreenFallsBackToAndroid17Tone90ClockColorAndImmersedIsWhite() {
+        assertEquals(0xffcde5ff, PixelClockVisualStylePolicy.clockColor(
                 PixelClockPresentationModel.Scene.LARGE, false,
                 Integer.MIN_VALUE, Integer.MIN_VALUE));
         assertEquals(0x00123456, PixelClockVisualStylePolicy.clockColor(
@@ -21,29 +21,32 @@ public final class PixelClockVisualStylePolicyTest {
     }
 
     @Test
-    public void aodPrefersAodMonetThenLockscreenMonetThenFallback() {
+    public void aodPrefersAodMonetThenLockscreenMonetThenTone90Fallback() {
         assertEquals(0x0000abcd, PixelClockVisualStylePolicy.clockColor(
                 PixelClockPresentationModel.Scene.LARGE, true,
                 0x00123456, 0x0000abcd));
         assertEquals(0x00123456, PixelClockVisualStylePolicy.clockColor(
                 PixelClockPresentationModel.Scene.LARGE, true,
                 0x00123456, Integer.MIN_VALUE));
-        assertEquals(-1515784, PixelClockVisualStylePolicy.clockColor(
+        assertEquals(0xffcde5ff, PixelClockVisualStylePolicy.clockColor(
                 PixelClockPresentationModel.Scene.LARGE, true,
                 Integer.MIN_VALUE, Integer.MIN_VALUE));
     }
 
     @Test
     public void notificationOverflowUsesTheSameResolvedAccentAsNotificationGlyphs() {
+        assertEquals(0xffffffff, PixelClockVisualStylePolicy.notificationOverflowColor(0xffffffff));
         assertEquals(0xffa1b2c3, PixelClockVisualStylePolicy.notificationOverflowColor(0xffa1b2c3));
-        assertEquals(0xff123456, PixelClockVisualStylePolicy.notificationOverflowColor(0xff123456));
     }
 
     @Test
-    public void contextualAodRowUsesTheExactClockAccentAtFullStrength() {
-        assertEquals(0xffa1b2c3, PixelClockVisualStylePolicy.contextualAccentColor(
+    public void contextualAodRowRendersInCrispWhiteWhileNonDozingFollowsClockColor() {
+        assertEquals(0xffffffff, PixelClockVisualStylePolicy.contextualAccentColor(
                 PixelClockPresentationModel.Scene.SMALL, true,
-                0xff123456, 0xffa1b2c3));
+                0xff123456, 0xffcde5ff));
+        assertEquals(0xff123456, PixelClockVisualStylePolicy.contextualAccentColor(
+                PixelClockPresentationModel.Scene.SMALL, false,
+                0xff123456, 0xffcde5ff));
         assertEquals(1f, PixelClockVisualStylePolicy.contextualContentAlpha(true), 0f);
         assertEquals(0f, PixelClockVisualStylePolicy.contextualContentAlpha(false), 0f);
     }
