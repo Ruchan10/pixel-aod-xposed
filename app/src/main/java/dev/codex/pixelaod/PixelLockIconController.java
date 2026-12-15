@@ -237,6 +237,7 @@ final class PixelLockIconController {
             return;
         }
         cancelLottieIfPossible(iconView);
+        iconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         iconView.setImageTintList(null);
         iconView.clearColorFilter();
         if (iconView.getDrawable() != drawable) {
