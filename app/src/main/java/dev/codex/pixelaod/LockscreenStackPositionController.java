@@ -196,6 +196,10 @@ final class LockscreenStackPositionController {
         if (Boolean.TRUE.equals(hasVisible)) {
             return true;
         }
+        Object keyguardMedia = readFieldOrNull(controller, "mKeyguardMediaController");
+        if (Boolean.TRUE.equals(invokeBooleanMethod(keyguardMedia, "isVisible"))) {
+            return true;
+        }
         Object splitObj = readFieldOrNull(controller, "mSplitShadeEnabled");
         if (Boolean.TRUE.equals(splitObj)) {
             Object mediaMgr = readFieldOrNull(controller, "mMediaDataManager");

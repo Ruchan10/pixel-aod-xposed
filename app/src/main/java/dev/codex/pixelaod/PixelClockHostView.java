@@ -74,7 +74,7 @@ final class PixelClockHostView extends FrameLayout {
     private static final float LARGE_COLON_SCALE = 0.44f;
     private static final float COMPACT_COLON_TRACKING_SCALE = 0.55f;
     private static final float LARGE_LINE_WIDTH_RATIO = 0.82f;
-    private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.80f;
+    private static final float LARGE_INFO_WIDTH_MULTIPLIER = 1.84f;
     private static final float CLASSIC_LARGE_INFO_WIDTH_MULTIPLIER = 1.90f;
     private static final float LARGE_INFO_SIDE_GAP_DP = 8f;
     private static final float CLASSIC_LARGE_INFO_SIDE_GAP_DP = 10f;
@@ -2205,11 +2205,14 @@ final class PixelClockHostView extends FrameLayout {
                 getWidth(), notificationIconRow.getMeasuredWidth(), startInset, rtl) + burnInX;
         float mediaBaseX = PresentationLayoutDirectionPolicy.startAlignedX(
                 getWidth(), mediaGroup.getMeasuredWidth(), startInset, rtl) + burnInX;
-        float partialTopRatio = (presentation.visualScene()
+        boolean lowerCompact = presentation.visualScene()
                 == PixelClockPresentationModel.Scene.SMALL
-                && useClassicLowerCompactAnchors())
+                && useClassicLowerCompactAnchors();
+        float partialTopRatio = lowerCompact
                 ? PixelClockGeometryPolicy.CLASSIC_PARTIAL_CONTENT_TOP_RATIO
-                : PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO;
+                : (mediaVisible
+                        ? PixelClockGeometryPolicy.PARTIAL_MEDIA_TOP_RATIO
+                        : PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO);
         float baseY = getHeight() * partialTopRatio + burnInY;
         if (presentation.dozing()
                 && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL) {
@@ -2386,10 +2389,13 @@ final class PixelClockHostView extends FrameLayout {
                 PixelAodSettings.getFloat(getContext(),
                         PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP,
                         PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
+        float baseGapDp = (!classicStyle && !classicCompact)
+                ? PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP
+                : 0f;
         int[] windowLoc = new int[2];
         getLocationInWindow(windowLoc);
         float baseWindowTop = windowLoc[1] - getTranslationY();
-        return Math.round(baseWindowTop + groupBottomLocalPx + dp(gapDp));
+        return Math.round(baseWindowTop + groupBottomLocalPx + dp(baseGapDp + gapDp));
     }
 
     private GlyphSet activeGlyphSetForPresentation() {

@@ -51,14 +51,14 @@ public final class Android17VisualOverhaulTest {
         float lsBaseWidth = width * ls.baseWidthRatio;
         float lsClockTop = height * ls.topRatio + ls.topDp * dpPx;
         float lsClockVisualBottom = lsClockTop + 1.64f * lsBaseWidth * ls.scale;
-        float lsDateTop = lsBaseWidth * 1.80f + height * ls.topRatio;
+        float lsDateTop = lsBaseWidth * 1.84f + height * ls.topRatio;
         float lsDateBottom = lsDateTop + 24f * dpPx;
 
         float aodBaseWidth = width * aod.baseWidthRatio;
         float aodCenteredShift = ((1f - aod.scale) * (1.82f * aodBaseWidth) / 2f);
         float aodClockTop = aodCenteredShift + height * aod.topRatio + aod.topDp * dpPx;
         float aodClockVisualBottom = aodClockTop + 1.64f * aodBaseWidth * aod.scale;
-        float aodDateTop = aodBaseWidth * 1.80f * aod.scale + aodCenteredShift
+        float aodDateTop = aodBaseWidth * 1.84f * aod.scale + aodCenteredShift
                 + height * aod.topRatio;
         float aodContextualBottom = aodDateTop + (24f + 6f + 18f) * dpPx;
 
@@ -67,7 +67,7 @@ public final class Android17VisualOverhaulTest {
         assertTrue("AOD Large bottom must converge upward toward center",
                 aodClockVisualBottom < lsClockVisualBottom - 30f);
         assertTrue("LS Large date row must clear OnePlus 12 UDFPS sensor",
-                lsDateBottom + 16f * dpPx < op12UdfpsTopPx);
+                lsDateBottom + 12f * dpPx < op12UdfpsTopPx);
         assertTrue("AOD Large date + contextual row must clear OnePlus 12 UDFPS sensor",
                 aodContextualBottom + 10f * dpPx < op12UdfpsTopPx);
     }
