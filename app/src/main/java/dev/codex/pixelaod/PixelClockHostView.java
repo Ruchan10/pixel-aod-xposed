@@ -1,6 +1,8 @@
 package dev.codex.pixelaod;
 
 import android.animation.ObjectAnimator;
+import android.app.WallpaperColors;
+import android.app.WallpaperManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +20,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.SystemClock;
@@ -113,6 +116,7 @@ final class PixelClockHostView extends FrameLayout {
     private final TextView contextualView;
     private final LinearLayout notificationIconRow;
     private final TextView notificationOverflowView;
+    private boolean notificationOverflowDotMode;
     private final LinearLayout mediaGroup;
     private final TextView mediaTitleView;
     private final LinearLayout mediaSubtitleRow;
@@ -1183,8 +1187,11 @@ final class PixelClockHostView extends FrameLayout {
             iconView.setVisibility(icon == null ? GONE : VISIBLE);
             iconIndex++;
         }
-        notificationOverflowView.setText(plan.overflowText());
+        notificationOverflowDotMode = plan.hasOverflow()
+                && plan.style() == PixelClockNotificationOverflowPolicy.Style.DOT;
+        notificationOverflowView.setText(notificationOverflowDotMode ? "" : plan.overflowText());
         notificationOverflowView.setVisibility(plan.hasOverflow() ? VISIBLE : GONE);
+        applyNotificationOverflowAppearance();
         applyNotificationIconMetrics();
         notificationIconRow.requestLayout();
         updateAccessibilitySemantics();
@@ -1563,6 +1570,15 @@ final class PixelClockHostView extends FrameLayout {
             }
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) childParams;
             if (child == notificationOverflowView) {
+                if (notificationOverflowDotMode) {
+                    int dotSize = Math.max(1,
+                            dp(PixelClockGeometryPolicy.NOTIFICATION_OVERFLOW_DOT_SIZE_DP));
+                    params.width = dotSize;
+                    params.height = dotSize;
+                } else {
+                    params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                }
                 params.setMarginStart(dp(PixelClockGeometryPolicy.NOTIFICATION_OVERFLOW_GAP_DP));
             } else {
                 params.width = dp(PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP);
@@ -3126,10 +3142,7 @@ final class PixelClockHostView extends FrameLayout {
         // ContextualAtAGlancePresentation owns AOD-only leave styling. In a non-dozing frame the
         // row may still be visually fading out even though its target tag is already NONE; do not
         // repaint those old pixels with the lockscreen accent before they disappear.
-        int overflowColor = classicStyle
-                ? PixelAodTypography.resolveMaterialInfoColor(getContext()) : Color.WHITE;
-        notificationOverflowView.setTextColor(
-                PixelClockVisualStylePolicy.notificationOverflowColor(overflowColor));
+        applyNotificationOverflowAppearance();
         mediaTitleView.setTextColor(Color.WHITE);
         mediaArtistView.setTextColor(Color.WHITE);
         mediaAppIconView.setImageTintList(ColorStateList.valueOf(Color.WHITE));
@@ -3275,7 +3288,67 @@ final class PixelClockHostView extends FrameLayout {
         }
         int fallback = PixelClockVisualStylePolicy.LOCKSCREEN_FALLBACK_CLOCK_COLOR;
         int tone90 = resolveSystemColor("system_accent1_100", fallback);
+        int wallpaperSeed = resolveWallpaperSeedColor();
+        tone90 = PixelClockMonetColorPolicy.resolveClockMonetTone90(
+                tone90, wallpaperSeed, fallback);
         setMonetColors(tone90, tone90);
+    }
+
+    private void applyNotificationOverflowAppearance() {
+        boolean classicStyle = isClassicClockStyle();
+        int overflowColor = PixelClockVisualStylePolicy.notificationOverflowColor(
+                classicStyle
+                        ? PixelAodTypography.resolveMaterialInfoColor(getContext())
+                        : Color.WHITE);
+        notificationOverflowView.setTextColor(overflowColor);
+        if (notificationOverflowDotMode) {
+            int dotColor = (overflowColor & 0x00FFFFFF) | 0xB3000000;
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(dotColor);
+            notificationOverflowView.setBackground(dot);
+        } else {
+            notificationOverflowView.setBackground(null);
+        }
+    }
+
+    private int resolveWallpaperSeedColor() {
+        try {
+            WallpaperManager wm = WallpaperManager.getInstance(getContext());
+            if (wm == null) {
+                return 0;
+            }
+            int seed = firstChromaticWallpaperColor(
+                    wm.getWallpaperColors(WallpaperManager.FLAG_LOCK));
+            if (seed != 0) {
+                return seed;
+            }
+            return firstChromaticWallpaperColor(
+                    wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM));
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
+    private static int firstChromaticWallpaperColor(WallpaperColors colors) {
+        if (colors == null) {
+            return 0;
+        }
+        Color[] candidates = new Color[] {
+                colors.getPrimaryColor(),
+                colors.getSecondaryColor(),
+                colors.getTertiaryColor()
+        };
+        for (Color candidate : candidates) {
+            if (candidate == null) {
+                continue;
+            }
+            int argb = candidate.toArgb();
+            if (!PixelClockMonetColorPolicy.isAchromatic(argb)) {
+                return argb;
+            }
+        }
+        return 0;
     }
 
     private void refreshDndIcon(boolean scheduleTargets) {

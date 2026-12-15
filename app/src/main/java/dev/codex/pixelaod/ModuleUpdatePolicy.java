@@ -1,0 +1,327 @@
+package dev.codex.pixelaod;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+// Pure GitHub release version comparison, JSON payload parsing, and update checker.
+final class ModuleUpdatePolicy {
+    static final String REPO_DISPLAY_URL = "github.com/nonlog/pixel-aod-xposed";
+    static final String REPO_URL = "https:" + "//github.com/nonlog/pixel-aod-xposed";
+    static final String RELEASES_PAGE_URL =
+            "https:" + "//github.com/nonlog/pixel-aod-xposed/releases";
+    static final String LATEST_RELEASE_API_URL =
+            "https:" + "//api.github.com/repos/nonlog/pixel-aod-xposed/releases/latest";
+    static final String RELEASES_LIST_API_URL =
+            "https:" + "//api.github.com/repos/nonlog/pixel-aod-xposed/releases?per_page=1";
+    private static final int CONNECT_TIMEOUT_MS = 8000;
+    private static final int READ_TIMEOUT_MS = 8000;
+    private static final int MAX_BODY_CHARS = 1200;
+
+    private ModuleUpdatePolicy() {
+    }
+
+    enum Status {
+        UPDATE_AVAILABLE,
+        UP_TO_DATE,
+        ERROR
+    }
+
+    static final class ReleaseInfo {
+        final String tagName;
+        final String versionName;
+        final String title;
+        final String body;
+        final String htmlUrl;
+        final String apkDownloadUrl;
+        final String publishedDate;
+
+        ReleaseInfo(String tagName, String versionName, String title, String body,
+                String htmlUrl, String apkDownloadUrl, String publishedDate) {
+            this.tagName = tagName;
+            this.versionName = versionName;
+            this.title = title;
+            this.body = body;
+            this.htmlUrl = htmlUrl;
+            this.apkDownloadUrl = apkDownloadUrl;
+            this.publishedDate = publishedDate;
+        }
+
+        String preferredOpenUrl() {
+            if (apkDownloadUrl != null && !apkDownloadUrl.isEmpty()) {
+                return apkDownloadUrl;
+            }
+            if (htmlUrl != null && !htmlUrl.isEmpty()) {
+                return htmlUrl;
+            }
+            return RELEASES_PAGE_URL;
+        }
+    }
+
+    static final class CheckResult {
+        final Status status;
+        final ReleaseInfo release;
+        final String errorMessage;
+
+        private CheckResult(Status status, ReleaseInfo release, String errorMessage) {
+            this.status = status;
+            this.release = release;
+            this.errorMessage = errorMessage;
+        }
+
+        static CheckResult updateAvailable(ReleaseInfo release) {
+            return new CheckResult(Status.UPDATE_AVAILABLE, release, "");
+        }
+
+        static CheckResult upToDate(ReleaseInfo release) {
+            return new CheckResult(Status.UP_TO_DATE, release, "");
+        }
+
+        static CheckResult error(String message) {
+            return new CheckResult(Status.ERROR, null, message == null ? "" : message);
+        }
+    }
+
+    static String normalizeVersion(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        while (trimmed.startsWith("v") || trimmed.startsWith("V")) {
+            trimmed = trimmed.substring(1).trim();
+        }
+        return trimmed;
+    }
+
+    static int compareVersions(String left, String right) {
+        String normLeft = normalizeVersion(left);
+        String normRight = normalizeVersion(right);
+        if (normLeft.equals(normRight)) {
+            return 0;
+        }
+        String leftBase = stripQualifier(normLeft);
+        String rightBase = stripQualifier(normRight);
+        String[] leftParts = leftBase.isEmpty() ? new String[0] : leftBase.split("[.]");
+        String[] rightParts = rightBase.isEmpty() ? new String[0] : rightBase.split("[.]");
+        int maxLen = Math.max(leftParts.length, rightParts.length);
+        for (int i = 0; i < maxLen; i++) {
+            int lVal = i < leftParts.length ? parseLeadingInt(leftParts[i]) : 0;
+            int rVal = i < rightParts.length ? parseLeadingInt(rightParts[i]) : 0;
+            if (lVal != rVal) {
+                return Integer.compare(lVal, rVal);
+            }
+        }
+        boolean leftHasQualifier = !normLeft.equals(leftBase);
+        boolean rightHasQualifier = !normRight.equals(rightBase);
+        if (leftHasQualifier != rightHasQualifier) {
+            return leftHasQualifier ? -1 : 1;
+        }
+        return normLeft.compareToIgnoreCase(normRight);
+    }
+
+    static boolean isUpdateAvailable(String currentVersion, String latestVersion) {
+        String normalizedLatest = normalizeVersion(latestVersion);
+        if (normalizedLatest.isEmpty()) {
+            return false;
+        }
+        return compareVersions(normalizedLatest, currentVersion) > 0;
+    }
+
+    static ReleaseInfo parseReleaseJson(String json) {
+        if (json == null) {
+            return null;
+        }
+        String trimmed = json.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        String keyDraft = "draft";
+        String keyTagName = "tag_name";
+        String keyName = "name";
+        String keyBody = "body";
+        String keyHtmlUrl = "html_url";
+        String keyPublishedAt = "published_at";
+        String keyAssets = "assets";
+        String empty = "";
+        try {
+            JSONObject obj;
+            if (trimmed.startsWith("[")) {
+                JSONArray arr = new JSONArray(trimmed);
+                obj = null;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject candidate = arr.optJSONObject(i);
+                    if (candidate != null && !candidate.optBoolean(keyDraft, false)) {
+                        obj = candidate;
+                        break;
+                    }
+                }
+                if (obj == null) {
+                    return null;
+                }
+            } else {
+                obj = new JSONObject(trimmed);
+                if (obj.optBoolean(keyDraft, false)) {
+                    return null;
+                }
+            }
+            String tagName = obj.optString(keyTagName, empty).trim();
+            String versionName = normalizeVersion(tagName);
+            if (versionName.isEmpty()) {
+                return null;
+            }
+            String title = obj.optString(keyName, empty).trim();
+            if (title.isEmpty()) {
+                title = tagName;
+            }
+            String crlf = "\r\n";
+            String lf = "\n";
+            String body = obj.optString(keyBody, empty).replace(crlf, lf).trim();
+            if (body.length() > MAX_BODY_CHARS) {
+                body = body.substring(0, MAX_BODY_CHARS).trim() + lf + "...";
+            }
+            String htmlUrl = obj.optString(keyHtmlUrl, empty).trim();
+            if (htmlUrl.isEmpty()) {
+                htmlUrl = RELEASES_PAGE_URL;
+            }
+            String publishedRaw = obj.optString(keyPublishedAt, empty).trim();
+            String publishedDate = publishedRaw.length() >= 10
+                    ? publishedRaw.substring(0, 10) : publishedRaw;
+            String apkUrl = extractApkDownloadUrl(obj.optJSONArray(keyAssets));
+            return new ReleaseInfo(
+                    tagName, versionName, title, body, htmlUrl, apkUrl, publishedDate);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    static CheckResult evaluateRelease(String currentVersion, ReleaseInfo release) {
+        if (release == null || release.versionName.isEmpty()) {
+            return CheckResult.error("Invalid release metadata");
+        }
+        if (isUpdateAvailable(currentVersion, release.versionName)) {
+            return CheckResult.updateAvailable(release);
+        }
+        return CheckResult.upToDate(release);
+    }
+
+    static CheckResult checkForUpdates(String currentVersion) {
+        try {
+            HttpResponse response = fetchJson(LATEST_RELEASE_API_URL);
+            if (response.code == 404) {
+                response = fetchJson(RELEASES_LIST_API_URL);
+            }
+            if (response.code < 200 || response.code >= 300) {
+                return CheckResult.error("HTTP " + response.code);
+            }
+            ReleaseInfo release = parseReleaseJson(response.body);
+            if (release == null) {
+                return CheckResult.error("No published release found");
+            }
+            return evaluateRelease(currentVersion, release);
+        } catch (Throwable error) {
+            String msg = error.getMessage();
+            return CheckResult.error(msg != null && !msg.trim().isEmpty()
+                    ? msg.trim() : error.getClass().getSimpleName());
+        }
+    }
+
+    private static String extractApkDownloadUrl(JSONArray assets) {
+        if (assets == null) {
+            return "";
+        }
+        String keyName = "name";
+        String keyUrl = "browser_download_url";
+        String empty = "";
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) {
+                continue;
+            }
+            String name = asset.optString(keyName, empty).trim().toLowerCase(Locale.ROOT);
+            String url = asset.optString(keyUrl, empty).trim();
+            if (name.endsWith(".apk") && !url.isEmpty()) {
+                return url;
+            }
+        }
+        return "";
+    }
+
+    private static String stripQualifier(String version) {
+        int dash = version.indexOf('-');
+        int plus = version.indexOf('+');
+        int cut = -1;
+        if (dash >= 0 && plus >= 0) {
+            cut = Math.min(dash, plus);
+        } else if (dash >= 0) {
+            cut = dash;
+        } else if (plus >= 0) {
+            cut = plus;
+        }
+        return cut >= 0 ? version.substring(0, cut) : version;
+    }
+
+    private static int parseLeadingInt(String part) {
+        if (part == null || part.isEmpty()) {
+            return 0;
+        }
+        int end = 0;
+        while (end < part.length() && Character.isDigit(part.charAt(end))) {
+            end++;
+        }
+        if (end == 0) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(part.substring(0, end));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static final class HttpResponse {
+        final int code;
+        final String body;
+
+        HttpResponse(int code, String body) {
+            this.code = code;
+            this.body = body;
+        }
+    }
+
+    private static HttpResponse fetchJson(String endpoint) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        conn.setReadTimeout(READ_TIMEOUT_MS);
+        conn.setInstanceFollowRedirects(true);
+        String headerAccept = "Accept";
+        String headerAgent = "User-Agent";
+        conn.setRequestProperty(headerAccept, "application/vnd.github+json");
+        conn.setRequestProperty(headerAgent, "PixelAOD-Android");
+        try {
+            int code = conn.getResponseCode();
+            InputStream stream = code >= 200 && code < 300
+                    ? conn.getInputStream() : conn.getErrorStream();
+            StringBuilder sb = new StringBuilder();
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line).append((char) 10);
+                    }
+                }
+            }
+            return new HttpResponse(code, sb.toString());
+        } finally {
+            conn.disconnect();
+        }
+    }
+}

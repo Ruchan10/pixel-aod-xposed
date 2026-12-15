@@ -64,7 +64,7 @@ final class PixelClockVisualStylePolicy {
     static boolean shouldApplyInformationShadow(PixelClockPresentationModel.Scene visualScene,
             boolean dozing, boolean partialAod, boolean mediaContent, boolean classic) {
         if (!classic) {
-            return false;
+            return !dozing && visualScene != PixelClockPresentationModel.Scene.IMMERSED;
         }
         return visualScene != PixelClockPresentationModel.Scene.IMMERSED
                 && !(dozing && partialAod && mediaContent);

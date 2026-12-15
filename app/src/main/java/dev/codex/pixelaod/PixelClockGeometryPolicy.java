@@ -21,9 +21,9 @@ public final class PixelClockGeometryPolicy {
     public static final float WEATHER_ICON_SLOT_DP = 20f;
     public static final float WEATHER_ICON_CONTENT_INSET_DP = 2f;
     public static final float WEATHER_ICON_GAP_DP = 4f;
-    public static final float PARTIAL_CONTENT_TOP_RATIO = .220f;
+    public static final float PARTIAL_CONTENT_TOP_RATIO = .242f;
     public static final float PARTIAL_CONTENT_X_DP = 32f;
-    public static final float SMALL_CONTENT_TOP_GAP_DP = 38f;
+    public static final float SMALL_CONTENT_TOP_GAP_DP = 56f;
     public static final float LARGE_DIGIT_MIN_PAIR_GAP_DP = 5.5f;
     public static final float LARGE_DIGIT_VERTICAL_BUFFER_DP = 8f;
     /** Android 17 Small Clock keeps zero vertical shift between Lockscreen and AOD. */
@@ -42,9 +42,10 @@ public final class PixelClockGeometryPolicy {
     public static final float LOWER_INFO_Y_OFFSET_DP = 56f;
     public static final float CLASSIC_PARTIAL_CONTENT_TOP_RATIO = .255f;
     public static final float MEDIA_TO_NOTIFICATION_GAP_DP = 48f;
-    public static final float NOTIFICATION_ICON_SIZE_DP = 18f;
-    public static final float NOTIFICATION_ICON_GAP_DP = 12f;
-    public static final float NOTIFICATION_OVERFLOW_GAP_DP = 12f;
+    public static final float NOTIFICATION_ICON_SIZE_DP = 16.5f;
+    public static final float NOTIFICATION_ICON_GAP_DP = 10f;
+    public static final float NOTIFICATION_OVERFLOW_GAP_DP = 10f;
+    public static final float NOTIFICATION_OVERFLOW_DOT_SIZE_DP = 4f;
     public static final int MAX_NOTIFICATION_ICONS = 5;
     public static final int BURN_IN_X_PERIOD_MINUTES = 83;
     public static final int BURN_IN_Y_PERIOD_MINUTES = 521;

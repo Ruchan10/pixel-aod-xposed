@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -42,15 +43,19 @@ import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -470,8 +475,10 @@ private fun SettingsContent(
     var showClockStyleDialog by remember { mutableStateOf(false) }
     var showPeekStyleDialog by remember { mutableStateOf(false) }
     var showClockColorModeDialog by remember { mutableStateOf(false) }
-    var pendingResetPage by remember { mutableStateOf<SettingsPage?>(null) }
     var showResetAllDialog by remember { mutableStateOf(false) }
+    var checkingUpdates by remember { mutableStateOf(false) }
+    var updateCheckResult by remember { mutableStateOf<ModuleUpdatePolicy.CheckResult?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     var currentPageName by rememberSaveable { mutableStateOf(SettingsPage.HOME.name) }
     val currentPage = remember(currentPageName) { SettingsPage.valueOf(currentPageName) }
@@ -490,6 +497,17 @@ private fun SettingsContent(
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
+    }
+    val versionCode = remember(context) {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        }.getOrNull() ?: 0L
     }
     val availablePacks = remember(context) { getAvailableIconPacks(context) }
     val currentWeatherIconLabel = availablePacks
@@ -522,7 +540,29 @@ private fun SettingsContent(
 
     val surfaces = PixelAodDesignSystem.surfaces
     val resetShortLabel = stringResource(R.string.action_reset_short)
-    val resetPageActionLabel = stringResource(R.string.action_reset_page_defaults)
+    val triggerUpdateCheck: () -> Unit = {
+        if (!checkingUpdates) {
+            checkingUpdates = true
+            val mainHandler = Handler(Looper.getMainLooper())
+            val installedVersion = versionName
+            Thread {
+                val result = ModuleUpdatePolicy.checkForUpdates(installedVersion)
+                mainHandler.post {
+                    checkingUpdates = false
+                    updateCheckResult = result
+                    when (result.status) {
+                        ModuleUpdatePolicy.Status.UPDATE_AVAILABLE,
+                        ModuleUpdatePolicy.Status.UP_TO_DATE -> showUpdateDialog = true
+                        ModuleUpdatePolicy.Status.ERROR -> Toast.makeText(
+                            context,
+                            context.getString(R.string.status_update_failed, result.errorMessage),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }.start()
+        }
+    }
 
     val resetPageToDefaults: (SettingsPage) -> Unit = { page ->
         when (page) {
@@ -867,10 +907,7 @@ private fun SettingsContent(
         }
 
         SettingsPage.AOD -> PixelAodPage(
-            title = stringResource(R.string.title_page_aod),
-            actionIcon = Icons.Outlined.RestartAlt,
-            actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.AOD }
+            title = stringResource(R.string.title_page_aod)
         ) {
             PixelAodSection(stringResource(R.string.section_aod_pages)) {
                 PixelAodGroup {
@@ -967,9 +1004,6 @@ private fun SettingsContent(
 
         SettingsPage.CLOCK -> PixelAodPage(
             title = stringResource(R.string.section_clock),
-            actionIcon = Icons.Outlined.RestartAlt,
-            actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.CLOCK },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back)
         ) {
@@ -1096,9 +1130,6 @@ private fun SettingsContent(
 
         SettingsPage.FINGERPRINT -> PixelAodPage(
             title = stringResource(R.string.section_fingerprint),
-            actionIcon = Icons.Outlined.RestartAlt,
-            actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.FINGERPRINT },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back)
         ) {
@@ -1156,9 +1187,6 @@ private fun SettingsContent(
 
         SettingsPage.AT_A_GLANCE -> PixelAodPage(
             title = stringResource(R.string.section_at_a_glance),
-            actionIcon = Icons.Outlined.RestartAlt,
-            actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.AT_A_GLANCE },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back)
         ) {
@@ -1322,9 +1350,6 @@ private fun SettingsContent(
 
         SettingsPage.LOCKSCREEN -> PixelAodPage(
             title = stringResource(R.string.section_lockscreen),
-            actionIcon = Icons.Outlined.RestartAlt,
-            actionDescription = resetPageActionLabel,
-            onAction = { pendingResetPage = SettingsPage.LOCKSCREEN },
             onBack = navigateAod,
             backDescription = stringResource(R.string.navigate_back)
         ) {
@@ -1402,7 +1427,7 @@ private fun SettingsContent(
                         showDivider = true
                     ) { showLanguageDialog = true }
                     PixelAodNavigationRow(
-                        icon = Icons.Outlined.RestartAlt,
+                        icon = Icons.Outlined.SettingsBackupRestore,
                         title = stringResource(R.string.title_reset_all_settings),
                         subtitle = stringResource(R.string.desc_reset_all_settings),
                         showDivider = true
@@ -1427,6 +1452,53 @@ private fun SettingsContent(
                         debugLogging.value = it
                         updateModuleBooleanSetting(context, PixelAodSettings.KEY_DEBUG_LOGGING, it)
                     }
+                }
+            }
+            PixelAodSection(stringResource(R.string.section_about)) {
+                val versionLabel = if (versionName.isNotEmpty()) {
+                    "v" + versionName + " (" + versionCode + ")"
+                } else {
+                    versionCode.toString()
+                }
+                val updateSubtitle = when {
+                    checkingUpdates -> stringResource(R.string.status_checking_updates)
+                    updateCheckResult?.status == ModuleUpdatePolicy.Status.UPDATE_AVAILABLE ->
+                        stringResource(
+                            R.string.status_update_available,
+                            updateCheckResult?.release?.versionName.orEmpty()
+                        )
+                    updateCheckResult?.status == ModuleUpdatePolicy.Status.UP_TO_DATE ->
+                        stringResource(
+                            R.string.status_up_to_date,
+                            updateCheckResult?.release?.versionName ?: versionName
+                        )
+                    updateCheckResult?.status == ModuleUpdatePolicy.Status.ERROR ->
+                        stringResource(
+                            R.string.status_update_failed,
+                            updateCheckResult?.errorMessage.orEmpty()
+                        )
+                    else -> stringResource(R.string.desc_check_updates)
+                }
+                PixelAodGroup {
+                    PixelAodNavigationRow(
+                        icon = Icons.Outlined.Info,
+                        title = stringResource(R.string.title_about_version),
+                        subtitle = versionLabel,
+                        showDivider = true
+                    ) { openExternalUrl(context, ModuleUpdatePolicy.RELEASES_PAGE_URL) }
+                    PixelAodNavigationRow(
+                        icon = Icons.Outlined.Code,
+                        title = stringResource(R.string.title_about_repository),
+                        subtitle = stringResource(R.string.desc_about_repository),
+                        showDivider = true
+                    ) { openExternalUrl(context, ModuleUpdatePolicy.REPO_URL) }
+                    PixelAodNavigationRow(
+                        icon = Icons.Outlined.SystemUpdate,
+                        title = stringResource(R.string.title_check_updates),
+                        subtitle = updateSubtitle,
+                        showDivider = false,
+                        enabled = !checkingUpdates
+                    ) { triggerUpdateCheck() }
                 }
             }
         }
@@ -1514,22 +1586,54 @@ private fun SettingsContent(
         )
     }
 
-    if (pendingResetPage != null) {
-        val targetPage = pendingResetPage!!
+    val resolvedUpdate = updateCheckResult
+    val release = resolvedUpdate?.release
+    if (showUpdateDialog && resolvedUpdate != null && release != null) {
+        val isAvailable = resolvedUpdate.status == ModuleUpdatePolicy.Status.UPDATE_AVAILABLE
+        val installedDisplay = ModuleUpdatePolicy.normalizeVersion(versionName)
+        val summary = stringResource(
+            R.string.dialog_update_version_summary,
+            installedDisplay,
+            release.versionName
+        )
+        val publishedLine = if (release.publishedDate.isNotEmpty()) {
+            stringResource(R.string.dialog_update_published_date, release.publishedDate)
+        } else {
+            ""
+        }
+        val notes = if (release.body.isNotEmpty()) {
+            release.body
+        } else {
+            stringResource(R.string.dialog_update_no_notes)
+        }
+        val dialogMessage = buildString {
+            append(summary)
+            if (publishedLine.isNotEmpty()) {
+                appendLine()
+                append(publishedLine)
+            }
+            appendLine()
+            appendLine()
+            append(notes)
+        }
         PixelAodConfirmDialog(
-            title = stringResource(R.string.dialog_reset_page_title),
-            message = stringResource(R.string.dialog_reset_page_message),
-            confirmLabel = stringResource(R.string.action_reset_confirm),
+            title = if (isAvailable) {
+                stringResource(R.string.dialog_update_available_title, release.versionName)
+            } else {
+                stringResource(R.string.dialog_update_up_to_date_title)
+            },
+            message = dialogMessage,
+            confirmLabel = if (isAvailable) {
+                stringResource(R.string.action_download_update)
+            } else {
+                stringResource(R.string.action_open_release)
+            },
             cancelLabel = stringResource(android.R.string.cancel),
-            onDismiss = { pendingResetPage = null },
+            onDismiss = { showUpdateDialog = false },
             onConfirm = {
-                pendingResetPage = null
-                resetPageToDefaults(targetPage)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.toast_defaults_restored),
-                    Toast.LENGTH_SHORT
-                ).show()
+                showUpdateDialog = false
+                val targetUrl = if (isAvailable) release.preferredOpenUrl() else release.htmlUrl
+                openExternalUrl(context, targetUrl)
             }
         )
     }
@@ -1945,4 +2049,17 @@ private fun IconPackDialog(
         onSelected = onSelected,
         scrollable = options.size > 6
     )
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(
+            context,
+            context.getString(R.string.toast_open_link_failed),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 }

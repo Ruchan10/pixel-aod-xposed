@@ -107,4 +107,29 @@ public final class PhaseTwoPlanBAndBugfixesTest {
         assertTrue(settingsActivity.contains("SizeTransform(clip = false)"));
         assertFalse(settingsActivity.contains("FloatingActionButton"));
     }
+
+    @Test
+    public void subpagesOmitTopRightResetAndSystemPageWiresAboutAndUpdates() throws Exception {
+        String settingsActivity = readRepoFile(
+                "app/src/main/java/dev/codex/pixelaod/SettingsActivity.kt");
+        assertFalse(settingsActivity.contains("pendingResetPage"));
+        assertFalse(settingsActivity.contains("resetPageActionLabel"));
+        String restartNeedle = "actionIcon = Icons.Outlined.RestartAlt";
+        int restartActionCount = settingsActivity.split(restartNeedle, -1).length - 1;
+        assertEquals(1, restartActionCount);
+        assertTrue(settingsActivity.contains("Icons.Outlined.SettingsBackupRestore"));
+        assertTrue(settingsActivity.contains("R.string.section_about"));
+        assertTrue(settingsActivity.contains("ModuleUpdatePolicy.REPO_URL"));
+        assertTrue(settingsActivity.contains("ModuleUpdatePolicy.checkForUpdates"));
+
+        String manifest = readRepoFile("app/src/main/AndroidManifest.xml");
+        assertTrue(manifest.contains("android.permission.INTERNET"));
+
+        String host = readRepoFile(
+                "app/src/main/java/dev/codex/pixelaod/PixelClockHostView.java");
+        assertTrue(host.contains("PixelClockMonetColorPolicy.resolveClockMonetTone90"));
+        assertTrue(host.contains("WallpaperManager.FLAG_LOCK"));
+        assertTrue(host.contains("NOTIFICATION_OVERFLOW_DOT_SIZE_DP"));
+        assertTrue(host.contains("GradientDrawable.OVAL"));
+    }
 }

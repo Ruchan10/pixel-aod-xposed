@@ -128,4 +128,22 @@
     <string name="dialog_reset_all_message">Restore every module setting to its default value?</string>
     <string name="action_reset_confirm">Reset</string>
     <string name="toast_defaults_restored">Restored default settings</string>
+    <string name="section_about">About</string>
+    <string name="title_about_version">Version</string>
+    <string name="title_about_repository">GitHub Repository</string>
+    <string name="desc_about_repository">github.com/nonlog/pixel-aod-xposed</string>
+    <string name="title_check_updates">Check for Updates</string>
+    <string name="desc_check_updates">Check GitHub Releases for the latest build</string>
+    <string name="status_checking_updates">Checking for updates…</string>
+    <string name="status_update_available">Update available: v%1$s</string>
+    <string name="status_up_to_date">Up to date (v%1$s)</string>
+    <string name="status_update_failed">Update check failed: %1$s</string>
+    <string name="dialog_update_available_title">Update Available: v%1$s</string>
+    <string name="dialog_update_up_to_date_title">You are up to date</string>
+    <string name="dialog_update_version_summary">Installed: v%1$s\nLatest: v%2$s</string>
+    <string name="dialog_update_published_date">Published: %1$s</string>
+    <string name="dialog_update_no_notes">No release notes provided.</string>
+    <string name="action_download_update">Download Update</string>
+    <string name="action_open_release">Open Release</string>
+    <string name="toast_open_link_failed">Unable to open link</string>
 </resources>

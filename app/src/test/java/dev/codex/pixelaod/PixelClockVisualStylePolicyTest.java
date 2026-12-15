@@ -52,16 +52,16 @@ public final class PixelClockVisualStylePolicyTest {
     }
 
     @Test
-    public void informationShadowIsDisabledAcrossAllLockscreenAndAodScenes() {
+    public void informationShadowAppliesOnNonImmersedLockscreenAndDisabledOnAod() {
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.IMMERSED, false, false, false));
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.SMALL, true, true, true));
-        assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+        assertTrue(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.LARGE, false, false, false));
         assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.SMALL, true, true, false));
-        assertFalse(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
+        assertTrue(PixelClockVisualStylePolicy.shouldApplyInformationShadow(
                 PixelClockPresentationModel.Scene.SMALL, false, false, false));
     }
 
