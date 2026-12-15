@@ -18,9 +18,10 @@ public class PowerSavingAodWiringTest {
             root = root.getParent();
         }
         assertNotNull(root);
-        return new String(Files.readAllBytes(root.resolve(
+        String content = new String(Files.readAllBytes(root.resolve(
                 "app/src/main/java/dev/codex/pixelaod/" + name + ".java")),
                 StandardCharsets.UTF_8);
+        return content.replace(String.valueOf((char) 13), "");
     }
 
     private static String section(String text, String from, String to) {
