@@ -3313,6 +3313,9 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private int resolveWallpaperSeedColor() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+            return 0;
+        }
         try {
             WallpaperManager wm = WallpaperManager.getInstance(getContext());
             if (wm == null) {
@@ -3331,7 +3334,7 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private static int firstChromaticWallpaperColor(WallpaperColors colors) {
-        if (colors == null) {
+        if (colors == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             return 0;
         }
         Color[] candidates = new Color[] {
