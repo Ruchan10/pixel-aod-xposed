@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.1.76] - 2026-12-15
+### Improvements
+- Aligned lockscreen and AOD clock typography, proportions, spacing, Do Not Disturb At a Glance chip, notification icon row, overflow dot, and battery status tiers with Android 17 Pixel styling.
+- Added live Clock Style (`Android 17` / `Classic`) and Notification Peek Style (`Material 3` / `Classic`) switching in Settings without restarting SystemUI.
+- Replaced the top ColorOS lock and face-unlock indicator with authentic Pixel/AOSP lock and face-unlock vector icons and animations (scanning pulse, 3D flip on unlock, and horizontal shake on failure), spaced symmetrically between the camera cutout and compact clock.
+- Added an About section in Settings with a built-in GitHub Releases update checker, and updated Settings navigation with Material 3 Expressive transitions, a spring-gliding bottom bar indicator, and a top-right Restart SystemUI shortcut.
+
+### Bug Fixes
+- Improved Dynamic Wallpaper (Monet) Tone 90 clock color accuracy on Android 15+ with automatic refresh on wallpaper and dark/light theme changes, and restored lockscreen-only readability shadows for date and weather.
+- Centered compact clock date and weather cleanly, raised lockscreen notification and media cards below the compact clock, and aligned AOD media and tomorrow's forecast layouts.
+- Locked Material 3 Notification Peek card colors per session, disabled Force Dark interference, and fixed icon tinting and forecast localization.
+- Removed accidental reset buttons from individual Settings subpages and fixed tap haptics on the lockscreen clock.
+
 ## [0.1.75] - 2026-12-14
 ### Bug Fixes
 - Fixed AOD clock not appearing on OxygenOS 16 / ColorOS devices that use Classic AOD (`ClassicAodController`, such as OnePlus Nord CE 5) ([#8](https://github.com/nonlog/pixel-aod-xposed/issues/8)).
