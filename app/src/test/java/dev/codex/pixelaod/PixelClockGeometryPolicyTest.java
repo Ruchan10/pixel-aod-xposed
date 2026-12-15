@@ -50,7 +50,7 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.285f, target.centerRatio, EPSILON);
         assertEquals(12f, target.centerDp, EPSILON);
         assertEquals(.060f, target.topRatio, EPSILON);
-        assertEquals(6f, target.topDp, EPSILON);
+        assertEquals(17f, target.topDp, EPSILON);
         assertEquals(500f, target.weight, EPSILON);
         assertEquals(96f, target.opsz, EPSILON);
         assertEquals(-.09f, target.trackingFactor, EPSILON);
@@ -67,7 +67,7 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.285f, target.centerRatio, EPSILON);
         assertEquals(10f, target.centerDp, EPSILON);
         assertEquals(.060f, target.topRatio, EPSILON);
-        assertEquals(6f, target.topDp, EPSILON);
+        assertEquals(17f, target.topDp, EPSILON);
         assertEquals(200f, target.weight, EPSILON);
         assertEquals(96f, target.opsz, EPSILON);
         assertEquals(-.09f, target.trackingFactor, EPSILON);
@@ -100,7 +100,7 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(-24f, PixelClockGeometryPolicy.LOCKSCREEN_INFO_X_DP, EPSILON);
         assertEquals(-22f, PixelClockGeometryPolicy.AOD_INFO_X_DP, EPSILON);
         assertEquals(.060f, PixelClockGeometryPolicy.INFO_Y_RATIO, EPSILON);
-        assertEquals(30f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
+        assertEquals(41f, PixelClockGeometryPolicy.INFO_Y_OFFSET_DP, EPSILON);
         assertEquals(.130f, PixelClockGeometryPolicy.LOWER_INFO_Y_RATIO, EPSILON);
         assertEquals(50f, PixelClockGeometryPolicy.LOWER_INFO_Y_OFFSET_DP, EPSILON);
         assertEquals(4f, PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP, EPSILON);
@@ -112,7 +112,7 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(.222f, PixelClockGeometryPolicy.PARTIAL_MEDIA_TOP_RATIO, EPSILON);
         assertEquals(26f, PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP, EPSILON);
         assertEquals(56f, PixelClockGeometryPolicy.SMALL_CONTENT_TOP_GAP_DP, EPSILON);
-        assertEquals(38f, PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP, EPSILON);
+        assertEquals(27f, PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP, EPSILON);
         assertEquals(0f, PixelClockGeometryPolicy.AOD_SMALL_VERTICAL_SHIFT_DP, EPSILON);
         assertEquals(26f, PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP, EPSILON);
         assertEquals(48f, PixelClockGeometryPolicy.MEDIA_TO_NOTIFICATION_GAP_DP, EPSILON);

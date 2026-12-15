@@ -14,8 +14,8 @@ public final class PixelClockGeometryPolicy {
     public static final float LOCKSCREEN_INFO_X_DP = -24f;
     public static final float AOD_INFO_X_DP = -22f;
     public static final float INFO_Y_RATIO = .060f;
-    // Vertically centers the 2-line Date/Weather stack on the 0.435x Small Clock (marble parity).
-    public static final float INFO_Y_OFFSET_DP = 30f;
+    // Vertically centers the 2-line Date/Weather stack on the 0.435x Small Clock (equal cutout-lock-clock gap).
+    public static final float INFO_Y_OFFSET_DP = 41f;
     public static final float DATE_WEATHER_GAP_DP = 4f;
     public static final float COMPACT_CLOCK_INFO_MIN_GAP_DP = 10f;
     public static final float WEATHER_ICON_SLOT_DP = 20f;
@@ -26,7 +26,7 @@ public final class PixelClockGeometryPolicy {
     public static final float PARTIAL_CONTENT_X_DP = 26f;
     public static final float SMALL_CONTENT_TOP_GAP_DP = 56f;
     // Baseline gap below raised Android 17 compact clock so default 16 dp lands cards at ~22.2%.
-    public static final float LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP = 38f;
+    public static final float LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP = 27f;
     public static final float LARGE_DIGIT_MIN_PAIR_GAP_DP = 5.5f;
     public static final float LARGE_DIGIT_VERTICAL_BUFFER_DP = 8f;
     /** Android 17 Small Clock keeps zero vertical shift between Lockscreen and AOD. */
@@ -118,10 +118,10 @@ public final class PixelClockGeometryPolicy {
             .47f, .215f, -24f, .9f, 0f, 0f, 100f, 144f, -.06f,
             0f, 0f, WDTH, true);
     public static final SurfaceTarget LS_SMALL = new SurfaceTarget(
-            0f, .060f, 6f, .435f, .285f, 12f, 500f, 96f, -.09f,
+            0f, .060f, 17f, .435f, .285f, 12f, 500f, 96f, -.09f,
             0f, 0f, WDTH, false);
     public static final SurfaceTarget AOD_SMALL = new SurfaceTarget(
-            0f, .060f, 6f + AOD_SMALL_VERTICAL_SHIFT_DP, .435f, .285f, 10f, 200f, 96f, -.09f,
+            0f, .060f, 17f + AOD_SMALL_VERTICAL_SHIFT_DP, .435f, .285f, 10f, 200f, 96f, -.09f,
             0f, 0f, AOD_WDTH, true);
     public static final SurfaceTarget LS_SMALL_LOWER = new SurfaceTarget(
             0f, CLASSIC_SMALL_TOP_RATIO, CLASSIC_SMALL_TOP_DP, .435f, .285f, 12f,

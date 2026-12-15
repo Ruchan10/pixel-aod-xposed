@@ -19,6 +19,16 @@ public final class PixelClockMonetColorPolicyTest {
     }
 
     @Test
+    public void prefersFullChromaLightTone90OverDesaturatedDarkTone90() {
+        assertEquals(0xFFA8EFF2, PixelClockMonetColorPolicy.selectSystemTone90(
+                0xFFA8EFF2, 0xFFB7ECEE));
+        assertEquals(0xFFA8EFEC, PixelClockMonetColorPolicy.selectSystemTone90(
+                0, 0xFFA8EFEC));
+        assertEquals(0xFFA8EFEC, PixelClockMonetColorPolicy.selectSystemTone90(
+                0xFFFEFDFE, 0xFFA8EFEC));
+    }
+
+    @Test
     public void preservesChromaticSystemAccentTone90() {
         int resolved = PixelClockMonetColorPolicy.resolveClockMonetTone90(
                 0xFFA8EFEC, 0xFFD9534F, 0xFFCDE5FF);

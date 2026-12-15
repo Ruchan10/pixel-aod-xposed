@@ -162,8 +162,11 @@ final class PixelClockHostView extends FrameLayout {
     private float burnInY;
     private boolean manualBurnIn;
     private boolean systemManagedBurnInAllowed = true;
+    private static final String COLOR_SYSTEM_ACCENT1_100_LIGHT = "system_accent1_100_light";
+    private static final String COLOR_SYSTEM_ACCENT1_100 = "system_accent1_100";
     private boolean batteryReceiverRegistered;
     private boolean timeReceiverRegistered;
+    private WallpaperManager.OnColorsChangedListener wallpaperColorsListener;
     private int lastBatteryLevel = -1;
     private PixelBatteryStatusPolicy.State lastBatteryState;
     private boolean lastDndActive;
@@ -1414,6 +1417,7 @@ final class PixelClockHostView extends FrameLayout {
         cancelTransitions();
         unregisterBatteryReceiver();
         unregisterTimeReceiver();
+        unregisterWallpaperColorsListener();
     }
 
     PixelClockPresentationModel presentation() {
@@ -1437,7 +1441,9 @@ final class PixelClockHostView extends FrameLayout {
         super.onAttachedToWindow();
         registerBatteryReceiver();
         registerTimeReceiver();
+        registerWallpaperColorsListener();
         lastClockState = null;
+        updateMonetColor();
         refreshDndIcon(false);
         onTimeTick("attach");
         updateBattery(null);
@@ -1485,6 +1491,7 @@ final class PixelClockHostView extends FrameLayout {
         // density override. Force one new measure pass so DPI/display changes recompute every
         // dependent metric as a single geometry transaction.
         clockBaseWidth = 0;
+        updateMonetColor();
         refreshBatteryText();
         requestLayout();
         scheduleApplyTargets(false);
@@ -3293,11 +3300,49 @@ final class PixelClockHostView extends FrameLayout {
             return;
         }
         int fallback = PixelClockVisualStylePolicy.LOCKSCREEN_FALLBACK_CLOCK_COLOR;
-        int tone90 = resolveSystemColor("system_accent1_100", fallback);
+        int lightTone90 = resolveSystemColor(COLOR_SYSTEM_ACCENT1_100_LIGHT, 0);
+        int defaultTone90 = resolveSystemColor(COLOR_SYSTEM_ACCENT1_100, 0);
+        int systemTone90 = PixelClockMonetColorPolicy.selectSystemTone90(
+                lightTone90, defaultTone90);
         int wallpaperSeed = resolveWallpaperSeedColor();
-        tone90 = PixelClockMonetColorPolicy.resolveClockMonetTone90(
-                tone90, wallpaperSeed, fallback);
+        int tone90 = PixelClockMonetColorPolicy.resolveClockMonetTone90(
+                systemTone90, wallpaperSeed, fallback);
         setMonetColors(tone90, tone90);
+    }
+
+    private void registerWallpaperColorsListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || wallpaperColorsListener != null) {
+            return;
+        }
+        try {
+            WallpaperManager wm = WallpaperManager.getInstance(getContext());
+            if (wm == null) {
+                return;
+            }
+            WallpaperManager.OnColorsChangedListener listener = (colors, which) -> {
+                if ((which & (WallpaperManager.FLAG_LOCK | WallpaperManager.FLAG_SYSTEM)) != 0) {
+                    post(this::updateMonetColor);
+                }
+            };
+            wm.addOnColorsChangedListener(listener, null);
+            wallpaperColorsListener = listener;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void unregisterWallpaperColorsListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1 || wallpaperColorsListener == null) {
+            return;
+        }
+        try {
+            WallpaperManager wm = WallpaperManager.getInstance(getContext());
+            if (wm != null) {
+                wm.removeOnColorsChangedListener(wallpaperColorsListener);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            wallpaperColorsListener = null;
+        }
     }
 
     private void applyNotificationOverflowAppearance() {

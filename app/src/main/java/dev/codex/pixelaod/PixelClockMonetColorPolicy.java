@@ -21,8 +21,25 @@ final class PixelClockMonetColorPolicy {
         return (max - min) <= ACHROMATIC_CHANNEL_SPREAD_THRESHOLD;
     }
 
-    // Resolves Tone 90 clock color: preserves chromatic system_accent1_100 when available, otherwise
-    // derives Material 3 Tone 90 from the wallpaper seed color when ColorOS drops system Monet.
+    // Prefers Android 15+ full-chroma system_accent1_100_light (Chroma 32, matching AOSP
+    // lockscreen clock) over theme-sensitive system_accent1_100 (which maps to desaturated
+    // system_accent1_100_dark inside dark SystemUI/Keyguard contexts).
+    static int selectSystemTone90(int lightTone90, int defaultTone90) {
+        if (lightTone90 != 0 && !isAchromatic(ensureOpaque(lightTone90))) {
+            return ensureOpaque(lightTone90);
+        }
+        if (defaultTone90 != 0 && !isAchromatic(ensureOpaque(defaultTone90))) {
+            return ensureOpaque(defaultTone90);
+        }
+        if (lightTone90 != 0) {
+            return ensureOpaque(lightTone90);
+        }
+        return defaultTone90 != 0 ? ensureOpaque(defaultTone90) : 0;
+    }
+
+    // Resolves Tone 90 clock color: preserves chromatic system_accent1_100_light/100 when
+    // available, otherwise derives Material 3 Tone 90 from the wallpaper seed color when ColorOS
+    // drops system Monet.
     static int resolveClockMonetTone90(int systemTone90, int wallpaperSeedColor, int fallbackColor) {
         int opaqueSystem = ensureOpaque(systemTone90);
         if (systemTone90 != 0 && !isAchromatic(opaqueSystem)) {

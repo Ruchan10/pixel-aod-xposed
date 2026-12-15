@@ -384,6 +384,7 @@ final class PixelAodHook {
                     } else {
                         PixelFingerprintIconController.refreshLast(appContext, "settings-provider-change");
                     }
+                    PixelLockIconController.refreshLast(appContext, "settings-provider-change");
                 }
             };
             boolean allUsers = false;
