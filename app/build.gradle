@@ -13,8 +13,8 @@ android {
         applicationId "dev.codex.pixelaod"
         minSdk 26
         targetSdk 36
-        versionCode 9075
-        versionName "0.1.76"
+        versionCode 9076
+        versionName "0.1.77"
     }
 
     signingConfigs {

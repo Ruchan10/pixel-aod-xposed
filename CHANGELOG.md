@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.77] - 2026-12-17
+### Improvements
+- Redesigned the Tomorrow's Weather Forecast Smartspace card into a two-line Android 17 Pixel layout showing tomorrow's temperature and city on line 1 with a colored weather icon and temperature comparison on line 2.
+- Added ColorOS / OnePlus system weather ContentProvider daily forecast support so tomorrow's weather forecast works out of the box without requiring Breezy Weather (with `Auto`, `System Weather`, and `Breezy Weather` source routing).
+- Restricted tomorrow's weather forecast card to the lockscreen so AOD stays uncluttered while keeping media and notification spacing balanced.
+
+### Bug Fixes
+- Fixed a visual overlap between AOD media playback info and the tomorrow weather forecast card during the AOD-to-lockscreen wake transition by coordinating content fade-out and deferred card reveal.
+
 ## [0.1.76] - 2026-12-15
 ### Improvements
 - Aligned lockscreen and AOD clock typography, proportions, spacing, Do Not Disturb At a Glance chip, notification icon row, overflow dot, and battery status tiers with Android 17 Pixel styling.
