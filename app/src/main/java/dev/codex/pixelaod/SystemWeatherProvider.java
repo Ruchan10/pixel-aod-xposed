@@ -5,7 +5,13 @@ import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +43,25 @@ final class SystemWeatherProvider {
     private static PixelAodClockView.WeatherSnapshot mirroredSnapshot;
     private static long lastQueryAttemptMillis;
     private static boolean queryInFlight;
+    private static BreezyWeatherSnapshot cachedForecastSnapshot;
+    private static long lastForecastQueryAttemptMillis;
+    private static boolean forecastQueryInFlight;
+
+    private static final String[] HIGH_TEMP_COLUMNS = {
+            "day_temp", "temp_high", "high_temp", "max_temp", "day_temperature"
+    };
+    private static final String[] LOW_TEMP_COLUMNS = {
+            "night_temp", "temp_low", "low_temp", "min_temp", "night_temperature"
+    };
+    private static final String[] DAY_CODE_COLUMNS = {
+            "day_weather_id", "weather_id", "type", "weather_code", "weather_type"
+    };
+    private static final String[] DAY_CONDITION_COLUMNS = {
+            "day_weather", "current_weather", "info", "weather_description", "weather_text"
+    };
+    private static final String[] CITY_NAME_COLUMNS = {
+            "city_name", "city_name_en", "city"
+    };
 
     private static final String[] TEMP_COLUMNS = {
             "current_temp", "temp", "temperature", "temprature",
@@ -83,6 +108,274 @@ final class SystemWeatherProvider {
             return SOURCE_SYSTEM;
         }
         return SOURCE_NONE;
+    }
+
+    static boolean hasUsableTomorrowForecast(
+            BreezyWeatherSnapshot snapshot, long nowMillis, ZoneId zoneId) {
+        if (snapshot == null || zoneId == null) {
+            return false;
+        }
+        LocalDate tomorrow = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate().plusDays(1);
+        BreezyWeatherForecast forecast = snapshot.forecastFor(tomorrow);
+        return forecast != null && forecast.isComplete() && forecast.isSourceFresh(nowMillis);
+    }
+
+    static BreezyWeatherSnapshot selectForecastSnapshot(
+            String sourceMode,
+            BreezyWeatherSnapshot breezy,
+            BreezyWeatherSnapshot system,
+            long nowMillis,
+            ZoneId zoneId) {
+        BreezyWeatherSnapshot safeBreezy = breezy != null ? breezy : BreezyWeatherSnapshot.empty();
+        BreezyWeatherSnapshot safeSystem = system != null ? system : BreezyWeatherSnapshot.empty();
+        String normalized = normalizeSourceMode(sourceMode);
+        boolean breezyReady = hasUsableTomorrowForecast(safeBreezy, nowMillis, zoneId);
+        boolean systemReady = hasUsableTomorrowForecast(safeSystem, nowMillis, zoneId);
+        if (PixelAodSettingsSchema.WEATHER_DATA_SOURCE_BREEZY.equals(normalized)) {
+            return safeBreezy;
+        }
+        if (PixelAodSettingsSchema.WEATHER_DATA_SOURCE_SYSTEM.equals(normalized)) {
+            return mergeForecastsIntoSnapshot(safeBreezy,
+                    systemReady ? safeSystem : BreezyWeatherSnapshot.empty());
+        }
+        if (breezyReady) {
+            return safeBreezy;
+        }
+        if (systemReady) {
+            return mergeForecastsIntoSnapshot(safeBreezy, safeSystem);
+        }
+        return safeBreezy;
+    }
+
+    private static BreezyWeatherSnapshot mergeForecastsIntoSnapshot(
+            BreezyWeatherSnapshot alertCarrier, BreezyWeatherSnapshot forecastSource) {
+        BreezyWeatherSnapshot safeCarrier = alertCarrier != null
+                ? alertCarrier : BreezyWeatherSnapshot.empty();
+        BreezyWeatherSnapshot safeForecast = forecastSource != null
+                ? forecastSource : BreezyWeatherSnapshot.empty();
+        String locationId = !safeForecast.activeLocationId.isEmpty()
+                ? safeForecast.activeLocationId : safeCarrier.activeLocationId;
+        long updatedAt = safeCarrier.lastSuccessfulSourceAtMillis > 0L
+                ? safeCarrier.lastSuccessfulSourceAtMillis
+                : safeForecast.lastSuccessfulSourceAtMillis;
+        return BreezyWeatherSnapshot.queried(
+                locationId, safeCarrier.activeAlerts, safeForecast.forecasts, updatedAt);
+    }
+
+    static BreezyWeatherSnapshot getCachedForecastOrRefresh(
+            Context context, Runnable onUpdated) {
+        long now = System.currentTimeMillis();
+        ZoneId zoneId = ZoneId.systemDefault();
+        BreezyWeatherSnapshot current;
+        boolean shouldQuery = false;
+        synchronized (LOCK) {
+            boolean hasFresh = hasUsableTomorrowForecast(cachedForecastSnapshot, now, zoneId);
+            current = hasFresh ? cachedForecastSnapshot : BreezyWeatherSnapshot.empty();
+            if (!forecastQueryInFlight && (now - lastForecastQueryAttemptMillis >= QUERY_INTERVAL_MILLIS
+                    || (!hasFresh && now - lastForecastQueryAttemptMillis >= 15_000L))) {
+                forecastQueryInFlight = true;
+                lastForecastQueryAttemptMillis = now;
+                shouldQuery = true;
+            }
+        }
+        if (shouldQuery && context != null) {
+            final Context appCtx = context.getApplicationContext() != null
+                    ? context.getApplicationContext()
+                    : context;
+            Thread worker = new Thread(() -> {
+                BreezyWeatherSnapshot fetched = querySystemForecastSnapshot(appCtx);
+                boolean changed = false;
+                synchronized (LOCK) {
+                    forecastQueryInFlight = false;
+                    if (fetched != null && !fetched.forecasts.isEmpty()) {
+                        changed = cachedForecastSnapshot == null
+                                || !cachedForecastSnapshot.sameContextualDisplay(fetched);
+                        cachedForecastSnapshot = fetched;
+                    }
+                }
+                if (changed && onUpdated != null) {
+                    onUpdated.run();
+                }
+            }, "PixelAodSystemForecast");
+            worker.setDaemon(true);
+            worker.start();
+        }
+        return current;
+    }
+
+    static BreezyWeatherSnapshot querySystemForecastSnapshot(Context context) {
+        if (context == null) {
+            return BreezyWeatherSnapshot.empty();
+        }
+        ContentResolver resolver = context.getContentResolver();
+        if (resolver == null) {
+            return BreezyWeatherSnapshot.empty();
+        }
+        long nowMillis = System.currentTimeMillis();
+        ZoneId zoneId = ZoneId.systemDefault();
+        String fallbackCity = queryOpDataCityName(resolver);
+        for (String authority : WEATHER_SERVICE_AUTHORITIES) {
+            BreezyWeatherSnapshot snapshot = queryWeatherServiceForecast(
+                    resolver, authority, fallbackCity, nowMillis, zoneId);
+            if (snapshot != null && !snapshot.forecasts.isEmpty()) {
+                return snapshot;
+            }
+        }
+        return BreezyWeatherSnapshot.empty();
+    }
+
+    private static String queryOpDataCityName(ContentResolver resolver) {
+        for (String uriStr : OP_DATA_URIS) {
+            try (Cursor cursor = resolver.query(Uri.parse(uriStr), null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    String city = firstColumnString(cursor, CITY_NAME_COLUMNS);
+                    if (!city.isEmpty()) {
+                        return city;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return "";
+    }
+
+    private static BreezyWeatherSnapshot queryWeatherServiceForecast(
+            ContentResolver resolver, String authority, String fallbackCity,
+            long nowMillis, ZoneId zoneId) {
+        AttendCityInfo cityInfo = queryActiveAttendCityInfo(
+                resolver, Uri.parse("content://" + authority + "/attent_city"));
+        String cityName = cityInfo != null && !cityInfo.cityName.isEmpty()
+                ? cityInfo.cityName : fallbackCity;
+        String locationId = !isEmpty(cityName) ? cityName : "system-weather";
+        List<BreezyWeatherForecast> forecasts = queryWeatherInfoForecastRows(
+                resolver, Uri.parse("content://" + authority + "/weather_info/-10000"),
+                locationId, nowMillis, zoneId);
+        if (forecasts.isEmpty() && cityInfo != null && cityInfo.rowId > 0L) {
+            forecasts = queryWeatherInfoForecastRows(
+                    resolver, Uri.parse("content://" + authority + "/weather_info/" + cityInfo.rowId),
+                    locationId, nowMillis, zoneId);
+        }
+        if (forecasts.isEmpty()) {
+            return null;
+        }
+        return BreezyWeatherSnapshot.queried(
+                locationId, Collections.emptyList(), forecasts, nowMillis);
+    }
+
+    private static List<BreezyWeatherForecast> queryWeatherInfoForecastRows(
+            ContentResolver resolver, Uri uri, String locationId,
+            long nowMillis, ZoneId zoneId) {
+        List<BreezyWeatherForecast> result = new ArrayList<>();
+        try (Cursor cursor = resolver.query(uri, null, null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) {
+                return result;
+            }
+            LocalDate today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate();
+            do {
+                long dateMillis = firstColumnMillis(cursor, new String[]{"date"});
+                int weatherIndex = parseIntOrMin(firstColumnString(cursor, new String[]{"weather_index"}));
+                String highRaw = firstColumnString(cursor, HIGH_TEMP_COLUMNS);
+                String lowRaw = firstColumnString(cursor, LOW_TEMP_COLUMNS);
+                String codeRaw = firstColumnString(cursor, DAY_CODE_COLUMNS);
+                String condition = firstColumnString(cursor, DAY_CONDITION_COLUMNS);
+                BreezyWeatherForecast entry = buildSystemForecastEntry(
+                        locationId, dateMillis, weatherIndex, highRaw, lowRaw,
+                        codeRaw, condition, nowMillis, today, zoneId);
+                if (entry != null && entry.isComplete()) {
+                    result.add(entry);
+                }
+            } while (cursor.moveToNext());
+        } catch (Throwable t) {
+            PixelAodLog.log("system weather forecast query failed for " + uri + ": " + t.getMessage());
+        }
+        return result;
+    }
+
+    static BreezyWeatherForecast buildSystemForecastEntry(
+            String locationId, long dateMillis, int weatherIndex,
+            String highRaw, String lowRaw, String codeRaw, String condition,
+            long nowMillis, LocalDate today, ZoneId zoneId) {
+        double high = parseDoubleOrNaN(highRaw);
+        double low = parseDoubleOrNaN(lowRaw);
+        if (Double.isNaN(high) || Double.isNaN(low)) {
+            return BreezyWeatherForecast.empty();
+        }
+        LocalDate forecastDate = null;
+        if (dateMillis > 0L && zoneId != null) {
+            forecastDate = Instant.ofEpochMilli(dateMillis).atZone(zoneId).toLocalDate();
+        } else if (weatherIndex >= 0 && today != null) {
+            forecastDate = today.plusDays(weatherIndex);
+        }
+        if (forecastDate == null) {
+            return BreezyWeatherForecast.empty();
+        }
+        int parsedCode = parseIntOrMin(codeRaw);
+        int owmCode = mapOplusWeatherInfoCodeToOwm(parsedCode, condition);
+        if (owmCode == Integer.MIN_VALUE) {
+            owmCode = BreezyWeatherForecast.UNKNOWN_WEATHER_CODE;
+        }
+        return BreezyWeatherForecast.forDaytimeFields(
+                locationId, forecastDate, owmCode, condition, high, low, nowMillis);
+    }
+
+    private static final class AttendCityInfo {
+        final long rowId;
+        final String cityName;
+
+        AttendCityInfo(long rowId, String cityName) {
+            this.rowId = rowId;
+            this.cityName = cityName != null ? cityName.trim() : "";
+        }
+    }
+
+    private static AttendCityInfo queryActiveAttendCityInfo(
+            ContentResolver resolver, Uri attendCityUri) {
+        try (Cursor cursor = resolver.query(attendCityUri, null, null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) {
+                return null;
+            }
+            int idIdx = cursor.getColumnIndex("_id");
+            int locIdx = cursor.getColumnIndex("location");
+            int curIdx = cursor.getColumnIndex("current");
+            AttendCityInfo first = null;
+            do {
+                long rowId = idIdx >= 0 && !cursor.isNull(idIdx) ? cursor.getLong(idIdx) : -1L;
+                String cityName = firstColumnString(cursor, CITY_NAME_COLUMNS);
+                if (rowId <= 0L && cityName.isEmpty()) {
+                    continue;
+                }
+                AttendCityInfo info = new AttendCityInfo(rowId, cityName);
+                if (first == null) {
+                    first = info;
+                }
+                boolean isLoc = locIdx >= 0 && !cursor.isNull(locIdx) && cursor.getInt(locIdx) == 1;
+                boolean isCur = curIdx >= 0 && !cursor.isNull(curIdx) && cursor.getInt(curIdx) == 1;
+                if (isLoc || isCur) {
+                    return info;
+                }
+            } while (cursor.moveToNext());
+            return first;
+        } catch (Throwable t) {
+            PixelAodLog.log("system weather attent_city query failed for " + attendCityUri + ": " + t.getMessage());
+            return null;
+        }
+    }
+
+    private static double parseDoubleOrNaN(String raw) {
+        if (raw == null) {
+            return Double.NaN;
+        }
+        String cleaned = raw.trim().replace("℃", "").replace("℉", "")
+                .replace("°C", "").replace("°F", "").replace("°", "").trim();
+        if (cleaned.isEmpty() || "null".equalsIgnoreCase(cleaned)) {
+            return Double.NaN;
+        }
+        try {
+            double val = Double.parseDouble(cleaned);
+            return Double.isFinite(val) && val >= -100.0 && val <= 150.0 ? val : Double.NaN;
+        } catch (NumberFormatException ignored) {
+            return Double.NaN;
+        }
     }
 
     static PixelAodClockView.WeatherSnapshot selectWeatherSnapshot(

@@ -906,11 +906,18 @@ public final class PixelAodClockView extends FrameLayout {
 
     static ContextualAtAGlanceSelector.Selection selectContextualCard(Context context,
             boolean surfaceVisible, String source) {
-        return selectContextualCard(context, surfaceVisible, true, source);
+        return selectContextualCard(context, surfaceVisible, true, false, source);
     }
 
     static ContextualAtAGlanceSelector.Selection selectContextualCard(Context context,
             boolean surfaceVisible, boolean allowWeatherAlerts, String source) {
+        return selectContextualCard(context, surfaceVisible, allowWeatherAlerts,
+                !allowWeatherAlerts, source);
+    }
+
+    static ContextualAtAGlanceSelector.Selection selectContextualCard(Context context,
+            boolean surfaceVisible, boolean allowWeatherAlerts, boolean allowWeatherForecast,
+            String source) {
         Context resolved = context != null ? context : appContext;
         if (resolved == null) {
             return new ContextualAtAGlanceSelector.Selection(
@@ -927,8 +934,22 @@ public final class PixelAodClockView extends FrameLayout {
         }
         boolean alertsEnabled = PixelAodSettings.getBoolean(resolved,
                 PixelAodSettings.KEY_WEATHER_ALERTS, false);
-        boolean forecastEnabled = PixelAodSettings.getBoolean(resolved,
+        boolean forecastEnabled = allowWeatherForecast && PixelAodSettings.getBoolean(resolved,
                 PixelAodSettings.KEY_WEATHER_FORECAST, false);
+        long nowMillis = System.currentTimeMillis();
+        ZoneId zoneId = ZoneId.systemDefault();
+        if (forecastEnabled) {
+            String sourceMode = SystemWeatherProvider.normalizeSourceMode(
+                    PixelAodSettings.getString(resolved, PixelAodSettings.KEY_WEATHER_DATA_SOURCE,
+                            PixelAodSettings.WEATHER_DATA_SOURCE_AUTO));
+            BreezyWeatherSnapshot systemForecast = BreezyWeatherSnapshot.empty();
+            if (!PixelAodSettings.WEATHER_DATA_SOURCE_BREEZY.equals(sourceMode)) {
+                systemForecast = SystemWeatherProvider.getCachedForecastOrRefresh(
+                        resolved, PixelAodClockView::refreshAllOnMainThread);
+            }
+            snapshot = SystemWeatherProvider.selectForecastSnapshot(
+                    sourceMode, snapshot, systemForecast, nowMillis, zoneId);
+        }
         String forecastStartTime = PixelAodSettings.getString(resolved,
                 PixelAodSettings.KEY_WEATHER_FORECAST_START_TIME,
                 ForecastDisplayWindow.DEFAULT_START_TIME);
@@ -940,6 +961,20 @@ public final class PixelAodClockView extends FrameLayout {
         String genericAlert = moduleString(resolved, R.string.generic_weather_alert,
                 "Weather alert");
         String tomorrow = moduleString(resolved, R.string.weather_tomorrow, "Tomorrow");
+        ContextualAtAGlanceSelector.ForecastStrings forecastStrings =
+                new ContextualAtAGlanceSelector.ForecastStrings(
+                        moduleString(resolved, R.string.weather_forecast_title_in_city,
+                                "%1$d°C in %2$s tomorrow"),
+                        moduleString(resolved, R.string.weather_forecast_title_plain,
+                                "%1$d°C tomorrow"),
+                        moduleString(resolved, R.string.weather_forecast_subtitle_warmer,
+                                "%1$d° warmer than today"),
+                        moduleString(resolved, R.string.weather_forecast_subtitle_cooler,
+                                "%1$d° cooler than today"),
+                        moduleString(resolved, R.string.weather_forecast_subtitle_same,
+                                "Same as today"),
+                        moduleString(resolved, R.string.weather_forecast_subtitle_high_low,
+                                "High %1$d° · Low %2$d°"));
         long surfaceEntryId = currentContextualSurfaceEntry();
         if (surfaceVisible && surfaceEntryId <= 0L) {
             surfaceEntryId = beginContextualSurfaceEntry(source + "#implicit-visible");
@@ -955,10 +990,10 @@ public final class PixelAodClockView extends FrameLayout {
                 || !vendorSuppression.contextualPresentationDenied();
         ContextualAtAGlanceSelector.Selection selection = ContextualAtAGlanceSelector.select(
                 snapshot, calendar, alertsEnabled, calendarEnabled, forecastEnabled,
-                contextualStateStore, System.currentTimeMillis(), ZoneId.systemDefault(),
+                contextualStateStore, nowMillis, zoneId,
                 surfaceEntryId, nextSurfaceEntry, surfaceVisible, allowWeatherAlerts,
                 ContextualAtAGlancePrivacy.isSensitiveContentHidden(resolved),
-                contextualPresentationAllowed, genericAlert, tomorrow,
+                contextualPresentationAllowed, genericAlert, tomorrow, forecastStrings,
                 forecastStartTime, forecastEndTime);
         String selectedSource = selection.target != null
                 ? selection.target.source.name() : "NONE";
@@ -1104,7 +1139,7 @@ public final class PixelAodClockView extends FrameLayout {
         }
         // The lockscreen computes the final AOD coordinate, so reserve an AOD-only alert slot
         // here to prevent the notification row from jumping when the AOD layer appears.
-        boolean contextualVisible = selectContextualCard(resolvedContext, false, true,
+        boolean contextualVisible = selectContextualCard(resolvedContext, false, true, false,
                 "handoff-position").card.isVisible();
         if (compact) {
             int infoTopPx = PixelCompactLayout.infoTop(
@@ -8018,7 +8053,7 @@ public final class PixelAodClockView extends FrameLayout {
         weatherAlertRow.setVisibility(View.GONE);
         ContextualAtAGlanceSelector.Selection contextual = selectContextualCard(
                 getContext(), getVisibility() == View.VISIBLE && isShown() && getAlpha() > 0.01f,
-                true, "aod-update");
+                true, false, "aod-update");
         int contextualTextSize = contextualTextSizeDp(contextual.card);
         if (contextual.card.kind == ContextualAtAGlanceCard.Kind.CALENDAR_EVENT) {
             restoreCalendarIconForContextual(infoColor, contextualTextSize);

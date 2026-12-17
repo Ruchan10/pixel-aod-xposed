@@ -98,6 +98,111 @@ final class BreezyWeatherForecast {
                 + formatTemperature(lowCelsius);
     }
 
+    static String extractCityName(String locationId) {
+        if (locationId == null) {
+            return "";
+        }
+        String trimmed = locationId.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        String candidate = trimmed;
+        if (trimmed.indexOf(',') >= 0) {
+            String[] parts = trimmed.split(",");
+            candidate = "";
+            for (int i = parts.length - 1; i >= 0; i--) {
+                String part = parts[i].trim();
+                if (!part.isEmpty()) {
+                    candidate = part;
+                    break;
+                }
+            }
+        }
+        if (candidate.isEmpty()
+                || candidate.indexOf(':') >= 0
+                || candidate.indexOf('/') >= 0
+                || candidate.indexOf('|') >= 0
+                || candidate.indexOf('_') >= 0) {
+            return "";
+        }
+        boolean hasLetter = false;
+        for (int i = 0; i < candidate.length(); i++) {
+            if (Character.isLetter(candidate.charAt(i))) {
+                hasLetter = true;
+                break;
+            }
+        }
+        if (!hasLetter) {
+            return "";
+        }
+        try {
+            Double.parseDouble(candidate);
+            return "";
+        } catch (NumberFormatException ignored) {
+            return candidate;
+        }
+    }
+
+    String formatSmartspaceTitle(String titleInCityTemplate, String titlePlainTemplate) {
+        int high = roundedTemperature(highCelsius);
+        String city = extractCityName(locationId);
+        if (!city.isEmpty()) {
+            String template = titleInCityTemplate != null && !titleInCityTemplate.trim().isEmpty()
+                    ? titleInCityTemplate.trim() : "%1$d°C in %2$s tomorrow";
+            try {
+                return String.format(Locale.US, template, high, city);
+            } catch (RuntimeException ignored) {
+                return high + "°C in " + city + " tomorrow";
+            }
+        }
+        String template = titlePlainTemplate != null && !titlePlainTemplate.trim().isEmpty()
+                ? titlePlainTemplate.trim() : "%1$d°C tomorrow";
+        try {
+            return String.format(Locale.US, template, high);
+        } catch (RuntimeException ignored) {
+            return high + "°C tomorrow";
+        }
+    }
+
+    String formatSmartspaceSubtitle(BreezyWeatherForecast todayForecast,
+            String warmerTemplate, String coolerTemplate, String sameLabel,
+            String highLowTemplate) {
+        int tomorrowHigh = roundedTemperature(highCelsius);
+        if (todayForecast != null && isFinite(todayForecast.highCelsius)) {
+            int todayHigh = roundedTemperature(todayForecast.highCelsius);
+            int delta = tomorrowHigh - todayHigh;
+            if (delta > 0) {
+                String template = warmerTemplate != null && !warmerTemplate.trim().isEmpty()
+                        ? warmerTemplate.trim() : "%1$d° warmer than today";
+                try {
+                    return String.format(Locale.US, template, delta);
+                } catch (RuntimeException ignored) {
+                    return delta + "° warmer than today";
+                }
+            }
+            if (delta < 0) {
+                int absDelta = Math.abs(delta);
+                String template = coolerTemplate != null && !coolerTemplate.trim().isEmpty()
+                        ? coolerTemplate.trim() : "%1$d° cooler than today";
+                try {
+                    return String.format(Locale.US, template, absDelta);
+                } catch (RuntimeException ignored) {
+                    return absDelta + "° cooler than today";
+                }
+            }
+            return sameLabel != null && !sameLabel.trim().isEmpty()
+                    ? sameLabel.trim() : "Same as today";
+        }
+        int tomorrowLow = roundedTemperature(lowCelsius);
+        String template = highLowTemplate != null && !highLowTemplate.trim().isEmpty()
+                ? highLowTemplate.trim() : "High %1$d° · Low %2$d°";
+        try {
+            return String.format(Locale.US, template, tomorrowHigh, tomorrowLow);
+        } catch (RuntimeException ignored) {
+            return "High " + tomorrowHigh + "° · Low " + tomorrowLow + "°";
+        }
+    }
+
     String displayKey() {
         return locationId + "|" + String.valueOf(forecastDate) + "|"
                 + weatherCode + "|"
@@ -224,10 +329,22 @@ final class BreezyWeatherForecast {
         if (object == null) {
             return new IconData(UNKNOWN_WEATHER_CODE, "");
         }
+        String codeStringFallback = "";
         for (String key : codeKeys) {
-            Integer code = integerValue(object.opt(key));
+            Object raw = object.opt(key);
+            Integer code = integerValue(raw);
             if (code != null) {
                 return new IconData(code, "");
+            }
+            if (raw instanceof String && codeStringFallback.isEmpty()) {
+                String candidate = ((String) raw).trim();
+                if (!candidate.isEmpty()) {
+                    int mapped = representativeWeatherCode(candidate.replace('_', ' '));
+                    if (mapped != UNKNOWN_WEATHER_CODE) {
+                        return new IconData(mapped, candidate);
+                    }
+                    codeStringFallback = candidate;
+                }
             }
         }
         for (String key : textKeys) {
@@ -245,7 +362,7 @@ final class BreezyWeatherForecast {
                 return new IconData(code != null ? code : UNKNOWN_WEATHER_CODE, text);
             }
         }
-        return new IconData(UNKNOWN_WEATHER_CODE, "");
+        return new IconData(UNKNOWN_WEATHER_CODE, codeStringFallback);
     }
 
     private static String firstString(JSONObject object, String... keys) {
@@ -365,22 +482,25 @@ final class BreezyWeatherForecast {
         if (condition.isEmpty()) {
             return UNKNOWN_WEATHER_CODE;
         }
-        if (containsAny(condition, "thunder", "storm", "雷", "闪电")) {
+        if (containsAny(condition, "thunder", "storm", "lightning", "雷", "闪电")) {
             return 211;
         }
-        if (containsAny(condition, "sleet", "freezing", "ice", "snow", "雪", "冰")) {
+        if (containsAny(condition, "sleet", "freezing", "ice", "snow", "flurr", "blizzard",
+                "hail", "雪", "冰")) {
             return 600;
         }
         if (containsAny(condition, "rain", "drizzle", "shower", "雨", "阵雨")) {
             return 500;
         }
-        if (containsAny(condition, "fog", "mist", "haze", "雾", "霾")) {
+        if (containsAny(condition, "fog", "mist", "haze", "hazy", "smog", "dust", "sand",
+                "雾", "霾")) {
             return 741;
         }
-        if (containsAny(condition, "wind", "breezy", "风")) {
+        if (containsAny(condition, "wind", "breezy", "gale", "squall", "风")) {
             return 771;
         }
-        if (containsAny(condition, "partly cloudy", "partly cloud", "少云")) {
+        if (containsAny(condition, "partly cloudy", "partly cloud", "partly sunny",
+                "partly sun", "少云")) {
             return 801;
         }
         if (containsAny(condition, "clear", "sunny", "晴", "阳光")) {
@@ -388,6 +508,9 @@ final class BreezyWeatherForecast {
         }
         if (containsAny(condition, "cloud", "overcast", "多云", "阴")) {
             return 803;
+        }
+        if (containsAny(condition, "sun", "fair", "bright")) {
+            return 800;
         }
         return UNKNOWN_WEATHER_CODE;
     }

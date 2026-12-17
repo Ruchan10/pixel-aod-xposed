@@ -1,7 +1,14 @@
 package dev.codex.pixelaod;
 
 final class PixelFingerprintIconPolicy {
-    private static final String EXTERNAL_DRAWABLE_PACKAGE = "com.example.external.";
+    private static final String[] BUILTIN_DRAWABLE_PREFIXES = {
+            "android.",
+            "androidx.",
+            "com.android.",
+            "com.oplus.",
+            "com.coloros.",
+            "dev.codex.pixelaod."
+    };
 
     private PixelFingerprintIconPolicy() {
     }
@@ -46,7 +53,15 @@ final class PixelFingerprintIconPolicy {
     }
 
     static boolean isCompetingDrawableClass(String className) {
-        return className != null && className.startsWith(EXTERNAL_DRAWABLE_PACKAGE);
+        if (className == null || className.isEmpty()) {
+            return false;
+        }
+        for (String prefix : BUILTIN_DRAWABLE_PREFIXES) {
+            if (className.startsWith(prefix)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean shouldUsePixelIcon(boolean enabled, String currentDrawableClass) {

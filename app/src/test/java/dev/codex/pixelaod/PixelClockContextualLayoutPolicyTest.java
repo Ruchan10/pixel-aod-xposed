@@ -8,9 +8,15 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockContextualLayoutPolicyTest {
     @Test
-    public void contextualSurfaceIsAodOnly() {
+    public void contextualSurfaceIsEnabledOnLockscreenAndAodExceptImmersed() {
         assertTrue(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(true));
-        assertFalse(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(false));
+        assertTrue(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(false));
+        assertTrue(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                false, PixelClockPresentationModel.Scene.SMALL));
+        assertTrue(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                false, PixelClockPresentationModel.Scene.LARGE));
+        assertFalse(PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                false, PixelClockPresentationModel.Scene.IMMERSED));
     }
 
     @Test

@@ -39,16 +39,13 @@ final class PixelClockVisualStylePolicy {
         return contextualAccentColor(scene, dozing, monetColor, aodMonetColor, false);
     }
 
-    /** Classic mode tints AOD contextual rows with Monet; Android 17 keeps crisp white. */
+    /** Classic mode tints contextual rows with Monet; Android 17 keeps crisp white on lockscreen and AOD. */
     static int contextualAccentColor(PixelClockPresentationModel.Scene scene, boolean dozing,
             int monetColor, int aodMonetColor, boolean classic) {
         if (classic) {
             return clockColor(scene, dozing, monetColor, aodMonetColor);
         }
-        if (dozing) {
-            return 0xffffffff;
-        }
-        return clockColor(scene, false, monetColor, aodMonetColor);
+        return 0xffffffff;
     }
 
     /** Pixel contextual content is full-strength; row alpha owns enter/leave animation. */

@@ -8,7 +8,7 @@ public final class PixelCompactClockAnchorPolicyTest {
     private static final float EPSILON = 0.0001f;
 
     @Test
-    public void stableAnchorMatchesPixel27FourEightReferenceWidth() {
+    public void stableAnchorMatchesFourEightReferenceWidth() {
         assertEquals(165f, PixelCompactClockAnchorPolicy.centeredStart(
                 360f, 100f, 20f, -10f, -5f), EPSILON);
     }
@@ -24,7 +24,7 @@ public final class PixelCompactClockAnchorPolicyTest {
     }
 
     @Test
-    public void anchorDigitRemainsEightLikePixel27() {
+    public void anchorDigitRemainsEightForDesignScale() {
         assertEquals("8", PixelCompactClockAnchorPolicy.ANCHOR_DIGIT);
     }
 }

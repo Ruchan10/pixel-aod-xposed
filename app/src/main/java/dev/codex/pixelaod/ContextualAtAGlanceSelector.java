@@ -52,6 +52,35 @@ final class ContextualAtAGlanceSelector {
                 true, genericAlertLabel, tomorrowLabel, forecastStartTime, forecastEndTime);
     }
 
+    static final class ForecastStrings {
+        final String titleInCity;
+        final String titlePlain;
+        final String subtitleWarmer;
+        final String subtitleCooler;
+        final String subtitleSame;
+        final String subtitleHighLow;
+
+        ForecastStrings(String titleInCity, String titlePlain, String subtitleWarmer,
+                String subtitleCooler, String subtitleSame, String subtitleHighLow) {
+            this.titleInCity = titleInCity;
+            this.titlePlain = titlePlain;
+            this.subtitleWarmer = subtitleWarmer;
+            this.subtitleCooler = subtitleCooler;
+            this.subtitleSame = subtitleSame;
+            this.subtitleHighLow = subtitleHighLow;
+        }
+
+        static ForecastStrings defaultEnglish() {
+            return new ForecastStrings(
+                    "%1$d°C in %2$s tomorrow",
+                    "%1$d°C tomorrow",
+                    "%1$d° warmer than today",
+                    "%1$d° cooler than today",
+                    "Same as today",
+                    "High %1$d° · Low %2$d°");
+        }
+    }
+
     static Selection select(BreezyWeatherSnapshot snapshot, String calendarText,
             boolean weatherAlertsEnabled, boolean calendarEnabled, boolean forecastEnabled,
             ContextualAtAGlanceStateStore stateStore, long nowMillis, ZoneId zoneId,
@@ -59,6 +88,20 @@ final class ContextualAtAGlanceSelector {
             boolean allowWeatherAlerts, boolean sensitiveContentHidden,
             boolean contextualPresentationAllowed, String genericAlertLabel, String tomorrowLabel,
             String forecastStartTime, String forecastEndTime) {
+        return select(snapshot, calendarText, weatherAlertsEnabled, calendarEnabled,
+                forecastEnabled, stateStore, nowMillis, zoneId, surfaceEntryId,
+                nextSurfaceEntry, surfaceVisible, allowWeatherAlerts, sensitiveContentHidden,
+                contextualPresentationAllowed, genericAlertLabel, tomorrowLabel,
+                ForecastStrings.defaultEnglish(), forecastStartTime, forecastEndTime);
+    }
+
+    static Selection select(BreezyWeatherSnapshot snapshot, String calendarText,
+            boolean weatherAlertsEnabled, boolean calendarEnabled, boolean forecastEnabled,
+            ContextualAtAGlanceStateStore stateStore, long nowMillis, ZoneId zoneId,
+            long surfaceEntryId, boolean nextSurfaceEntry, boolean surfaceVisible,
+            boolean allowWeatherAlerts, boolean sensitiveContentHidden,
+            boolean contextualPresentationAllowed, String genericAlertLabel, String tomorrowLabel,
+            ForecastStrings forecastStrings, String forecastStartTime, String forecastEndTime) {
         BreezyWeatherSnapshot safeSnapshot = snapshot != null
                 ? snapshot : BreezyWeatherSnapshot.empty();
         ContextualAtAGlanceStateStore store = stateStore != null
@@ -99,14 +142,22 @@ final class ContextualAtAGlanceSelector {
         }
 
         if (forecastEnabled && zoneId != null) {
-            LocalDate tomorrow = java.time.Instant.ofEpochMilli(nowMillis).atZone(zoneId)
-                    .toLocalDate().plusDays(1);
+            LocalDate today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zoneId)
+                    .toLocalDate();
+            LocalDate tomorrow = today.plusDays(1);
             BreezyWeatherForecast forecast = safeSnapshot.forecastFor(tomorrow);
             if (AtAGlanceWeatherPolicy.forecastEligible(forecast, nowMillis, zoneId, true,
                     displayWindow)) {
+                ForecastStrings strings = forecastStrings != null
+                        ? forecastStrings : ForecastStrings.defaultEnglish();
+                BreezyWeatherForecast todayForecast = safeSnapshot.forecastFor(today);
+                String title = forecast.formatSmartspaceTitle(
+                        strings.titleInCity, strings.titlePlain);
+                String subtitle = forecast.formatSmartspaceSubtitle(todayForecast,
+                        strings.subtitleWarmer, strings.subtitleCooler,
+                        strings.subtitleSame, strings.subtitleHighLow);
                 candidates.add(ContextualTarget.moduleForecast(
-                        ContextualAtAGlanceCard.forecast(forecast,
-                                forecast.formatText(tomorrowLabel), 0.72f),
+                        ContextualAtAGlanceCard.forecast(forecast, title, subtitle, 1f),
                         forecastDeadline, contextualPresentationAllowed));
             }
         }

@@ -1565,7 +1565,7 @@ final class PixelLockscreenClockView extends FrameLayout {
                 model.weather, PixelAodTypography.resolveMaterialClockColor(getContext()));
         ContextualAtAGlanceSelector.Selection contextual = PixelAodContentState.selectContextualCard(
                 getContext(), getVisibility() == View.VISIBLE && isShown()
-                        && getAlpha() > 0.01f, false, "lockscreen-update");
+                        && getAlpha() > 0.01f, false, true, "lockscreen-update");
         FrameLayout.LayoutParams previousNotificationParams =
                 (FrameLayout.LayoutParams) notificationIconRow.getLayoutParams();
         int previousNotificationTopPx = previousNotificationParams.topMargin;

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 public final class PixelClockMediaPolicyTest {
     @Test
-    public void onlyPlayingStateIsActiveMediaLikeAntiPixelBuild() {
+    public void onlyPlayingStateIsActiveMediaForPlaybackPolicy() {
         assertTrue(PixelClockMediaPolicy.isActivePlaybackState(3));
         assertFalse(PixelClockMediaPolicy.isActivePlaybackState(0));
         assertFalse(PixelClockMediaPolicy.isActivePlaybackState(2));

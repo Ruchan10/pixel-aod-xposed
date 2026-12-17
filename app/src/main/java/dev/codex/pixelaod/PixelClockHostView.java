@@ -112,6 +112,8 @@ final class PixelClockHostView extends FrameLayout {
     private final ImageView weatherIconView;
     private final TextView weatherView;
     private final LinearLayout contextualGroup;
+    private final TextView contextualTitleView;
+    private final LinearLayout contextualSubtitleRow;
     private final ImageView contextualIconView;
     private final TextView contextualView;
     private final LinearLayout notificationIconRow;
@@ -145,6 +147,18 @@ final class PixelClockHostView extends FrameLayout {
     private boolean aodEntryInProgress;
     // Native FINISHED can arrive while the normal 550 ms lockscreen target is still settling.
     private long aodExitAnimationDeadlineUptimeMillis;
+    private static final long AOD_EXIT_CONTENT_FADE_MS = 90L;
+    private static final long AOD_EXIT_CONTEXTUAL_REVEAL_DELAY_MS = 100L;
+    private static final long AOD_EXIT_CONTEXTUAL_FADE_IN_MS = 180L;
+    private static final long AOD_ENTRY_CONTEXTUAL_FADE_OUT_MS = 150L;
+    private static final long AOD_ENTRY_MEDIA_FADE_DELAY_MS = 110L;
+    private static final long AOD_ENTRY_MEDIA_FADE_IN_MS = 260L;
+    private boolean aodExitContextualDeferralActive;
+    private Runnable revealAodExitContextualRunnable;
+    private boolean aodEntryContextualFadeOutActive;
+    private Runnable finishAodEntryContextualFadeOutRunnable;
+    private ContextualAtAGlanceCard lastLockscreenContextualCard = ContextualAtAGlanceCard.none();
+    private int lastLockscreenContextualHeightPx;
     private boolean liveCrossfadeInProgress;
     private AodData deferredAodData;
     private PixelClockPresentationModel.AodContent deferredAodContent;
@@ -265,11 +279,24 @@ final class PixelClockHostView extends FrameLayout {
         weatherGroup.addView(weatherView);
 
         contextualGroup = new LinearLayout(context);
-        contextualGroup.setOrientation(LinearLayout.HORIZONTAL);
-        contextualGroup.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        contextualGroup.setOrientation(LinearLayout.VERTICAL);
+        contextualGroup.setGravity(android.view.Gravity.START);
         contextualGroup.setClipChildren(false);
         contextualGroup.setVisibility(GONE);
         contextualGroup.setAlpha(0f);
+        contextualTitleView = informationText(19f, 500);
+        contextualTitleView.setGravity(android.view.Gravity.START);
+        contextualTitleView.setEllipsize(TextUtils.TruncateAt.END);
+        contextualTitleView.setMaxLines(1);
+        contextualTitleView.setVisibility(GONE);
+        contextualGroup.addView(contextualTitleView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        contextualSubtitleRow = new LinearLayout(context);
+        contextualSubtitleRow.setOrientation(LinearLayout.HORIZONTAL);
+        contextualSubtitleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        contextualSubtitleRow.setClipChildren(false);
+        contextualGroup.addView(contextualSubtitleRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         contextualIconView = new ImageView(context);
         contextualIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         contextualIconView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -277,13 +304,13 @@ final class PixelClockHostView extends FrameLayout {
                 dp(PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP),
                 dp(PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP));
         contextualIconParams.setMarginEnd(dp(PixelAodVisualStyle.CALENDAR_ICON_SPACING_DP));
-        contextualGroup.addView(contextualIconView, contextualIconParams);
+        contextualSubtitleRow.addView(contextualIconView, contextualIconParams);
         contextualView = informationText(PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP,
                 PixelAodVisualStyle.Aod.INFO_WEIGHT);
         contextualView.setEllipsize(TextUtils.TruncateAt.END);
         contextualView.setMaxLines(1);
-        contextualGroup.addView(contextualView, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        contextualSubtitleRow.addView(contextualView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         notificationIconRow = new LinearLayout(context);
         notificationIconRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -403,11 +430,31 @@ final class PixelClockHostView extends FrameLayout {
                 && next.visualScene() == PixelClockPresentationModel.Scene.SMALL
                 && SystemAnimationScalePolicy.shouldAnimate(animate);
         boolean exitingAod = previous != null && previous.dozing() && !next.dozing();
+        boolean aodContentCurrentlyVisible = mediaGroup.getAlpha() > 0.01f
+                || notificationIconRow.getAlpha() > 0.01f;
+        boolean contextualCurrentlyVisible =
+                ContextualAtAGlancePresentation.displayed(contextualGroup).isVisible()
+                        && contextualGroup.getVisibility() == VISIBLE
+                        && contextualGroup.getAlpha() > 0.01f;
         if (exitingAod && SystemAnimationScalePolicy.shouldAnimate(animate)) {
+            cancelAodEntryContextualFadeOut();
             aodExitAnimationDeadlineUptimeMillis = SystemClock.uptimeMillis()
                     + TARGET_TRANSITION_MS;
+            if (aodContentCurrentlyVisible && !contextualCurrentlyVisible) {
+                beginAodExitContextualDeferral();
+            }
         } else if (next.dozing()) {
             aodExitAnimationDeadlineUptimeMillis = 0L;
+            cancelAodExitContextualDeferral();
+        } else if (exitingAod) {
+            cancelAodEntryContextualFadeOut();
+            cancelAodExitContextualDeferral();
+            if (aodContentCurrentlyVisible) {
+                mediaGroup.animate().cancel();
+                mediaGroup.setAlpha(0f);
+                notificationIconRow.animate().cancel();
+                notificationIconRow.setAlpha(0f);
+            }
         }
         cancelAodEntryTransaction();
         if (!next.dozing() || !next.partialAod()) {
@@ -416,14 +463,18 @@ final class PixelClockHostView extends FrameLayout {
         if (!next.dozing() || next.visualScene() != PixelClockPresentationModel.Scene.SMALL) {
             cancelSmallAodContextualTransition();
         }
-        if (animatedSmallAodEntry) {
+        if (animatedSmallAodEntry && !contextualCurrentlyVisible) {
             beginSmallAodContextualTransition();
         }
         presentation = next;
         // Geometry priming must consume the same burn-in owner/value as the target transaction.
         // Resolving it after contextual pixels were prepared allowed a second X/Y write.
         updateBurnInForPresentation();
-        refreshContextualFromExistingAdapters(diagnosticSource + "#presentation", false);
+        boolean smoothSleepContextualSwap = previous != null && !previous.dozing()
+                && next.dozing() && SystemAnimationScalePolicy.shouldAnimate(animate)
+                && contextualCurrentlyVisible;
+        refreshContextualFromExistingAdapters(
+                diagnosticSource + "#presentation", smoothSleepContextualSwap);
         applyDataForContent(next.content());
         applyClockColors();
         scheduleApplyTargets(animate);
@@ -548,9 +599,14 @@ final class PixelClockHostView extends FrameLayout {
                 return;
             }
             beginAodFrameRunnable = null;
+            boolean hadVisibleLockscreenContextual =
+                    ContextualAtAGlancePresentation.displayed(contextualGroup).isVisible()
+                            && contextualGroup.getVisibility() == VISIBLE
+                            && contextualGroup.getAlpha() > 0.01f;
             presentation = new PixelClockPresentationModel(next.requestedScene(), true,
                     next.partialAod(), entryContent);
-            refreshContextualFromExistingAdapters(diagnosticSource + "#entry-aod-frame", false);
+            refreshContextualFromExistingAdapters(diagnosticSource + "#entry-aod-frame",
+                    finalAnimate && hadVisibleLockscreenContextual);
             aodData = dataForContent(entryContent);
             updateBurnInForPresentation();
             applyClockColors();
@@ -898,22 +954,42 @@ final class PixelClockHostView extends FrameLayout {
     private void refreshContextualFromExistingAdapters(String source, boolean animate) {
         boolean surfaceVisible = getVisibility() == VISIBLE && isShown() && getAlpha() > 0.01f;
         ContextualAtAGlanceCard card = ContextualAtAGlanceCard.none();
-        if (PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(presentation.dozing())) {
+        if (PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                presentation.dozing(), presentation.visualScene())) {
+            boolean allowWeatherForecast = !presentation.dozing();
             ContextualAtAGlanceSelector.Selection selection =
                     PixelAodContentState.selectContextualCard(
-                            getContext(), surfaceVisible, true,
+                            getContext(), surfaceVisible, true, allowWeatherForecast,
                             source == null ? "pixel-contextual" : source);
             card = selection != null ? selection.card : ContextualAtAGlanceCard.none();
             PixelAodContentState.maybeRequestForecastSnapshot(
-                    getContext(), presentation.dozing(), card,
+                    getContext(), surfaceVisible && allowWeatherForecast, card,
                     source == null ? "pixel-contextual" : source);
         }
         int textSizeDp = contextualTextSizeDp(card);
+        float subtitleTextSizeDp = contextualSubtitleTextSizeDp(card);
         int infoWeight = contextualInfoWeight(card);
         applyContextualIconGeometry(ContextualAtAGlancePresentation.displayed(contextualGroup));
         int contextualAccent = PixelClockVisualStylePolicy.contextualAccentColor(
                 presentation.visualScene(), presentation.dozing(), monetColor, aodMonetColor,
                 isClassicClockStyle());
+        ContextualAtAGlanceCard previouslyDisplayed =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (presentation.dozing() && !card.isVisible() && animate
+                && previouslyDisplayed.isVisible()
+                && contextualGroup.getVisibility() == VISIBLE
+                && contextualGroup.getAlpha() > 0.01f
+                && SystemAnimationScalePolicy.shouldAnimate(true)) {
+            beginAodEntryContextualFadeOut(source == null ? "pixel-contextual" : source);
+            updateAccessibilitySemantics();
+            return;
+        }
+        if (!presentation.dozing() || card.isVisible()) {
+            cancelAodEntryContextualFadeOut();
+        } else if (aodEntryContextualFadeOutActive) {
+            // Let the in-flight sleep dissolve finish cleanly instead of snapping to GONE.
+            return;
+        }
         boolean deferSmallEntryReveal =
                 PixelClockContextualLayoutPolicy.deferSmallAodContextualReveal(
                         aodEntryInProgress || smallAodContextualTransitionInProgress,
@@ -921,18 +997,29 @@ final class PixelClockHostView extends FrameLayout {
                         presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL,
                         card.isVisible());
         boolean changed = ContextualAtAGlancePresentation.apply(
-                getContext(), contextualGroup, contextualIconView, contextualView, card,
-                contextualAccent, contextualAccent, textSizeDp, dpFloat(textSizeDp), infoWeight,
+                getContext(), contextualGroup, contextualTitleView, contextualSubtitleRow,
+                contextualIconView, contextualView, card,
+                contextualAccent, contextualAccent, textSizeDp, dpFloat(subtitleTextSizeDp),
+                dpFloat(19f), 500, infoWeight, dp(5),
                 animate && surfaceVisible && !deferSmallEntryReveal,
                 this::onContextualDisplayedContentChanged,
                 source == null ? "pixel-contextual" : source);
         ContextualAtAGlancePresentation.restyleDisplayed(
-                contextualGroup, contextualIconView, contextualView,
+                contextualGroup, contextualTitleView, contextualIconView, contextualView,
                 contextualAccent, contextualAccent);
         ContextualAtAGlanceCard displayedCard =
                 ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (!presentation.dozing()) {
+            lastLockscreenContextualCard = displayedCard;
+            if (displayedCard.isVisible() && contextualGroup.getMeasuredHeight() > 0) {
+                lastLockscreenContextualHeightPx = contextualGroup.getMeasuredHeight();
+            } else if (!displayedCard.isVisible()) {
+                lastLockscreenContextualHeightPx = 0;
+            }
+        }
         if (displayedCard.isVisible()) {
             float contentAlpha = PixelClockVisualStylePolicy.contextualContentAlpha(true);
+            contextualTitleView.setAlpha(contentAlpha);
             contextualView.setAlpha(contentAlpha);
             contextualIconView.setAlpha(contentAlpha);
         }
@@ -944,16 +1031,146 @@ final class PixelClockHostView extends FrameLayout {
             contextualGroup.setVisibility(VISIBLE);
             contextualGroup.setAlpha(0f);
             deferredSmallContextualReveal = true;
+        } else if (aodExitContextualDeferralActive && !presentation.dozing()
+                && displayedCard.isVisible()) {
+            // Hold lockscreen-only contextual card (e.g. tomorrow's weather forecast) invisible
+            // while AOD media/notification icons finish their quick fade-out so they never overlap.
+            contextualGroup.animate().cancel();
+            contextualGroup.setVisibility(VISIBLE);
+            contextualGroup.setAlpha(0f);
+            scheduleAodExitContextualReveal();
         } else if (!aodEntryInProgress && !smallAodContextualTransitionInProgress) {
+            if (!presentation.dozing() && displayedCard.isVisible()
+                    && mediaGroup.getAlpha() > 0.01f) {
+                // Hard safety invariant: never allow AOD media pixels and lockscreen contextual
+                // pixels to be visible on the same frame.
+                mediaGroup.animate().cancel();
+                mediaGroup.setAlpha(0f);
+            }
+            boolean wasDeferred = deferredSmallContextualReveal;
             deferredSmallContextualReveal = false;
+            if (displayedCard.isVisible()
+                    && (wasDeferred || (!presentation.dozing()
+                    && contextualGroup.getAlpha() < 0.01f && !changed))) {
+                contextualGroup.animate().cancel();
+                contextualGroup.setVisibility(VISIBLE);
+                contextualGroup.setAlpha(1f);
+            }
         }
         if (changed) {
             contextualGroup.requestLayout();
-            // Lower AOD rows use the Pixel snap-geometry contract, so re-evaluate them in the
+            // Lower rows use the snap-geometry contract, so re-evaluate them in the
             // same frame as the card change rather than exposing the previous notification Y.
             scheduleApplyTargets(false);
+            if (!presentation.dozing()) {
+                LockscreenStackPositionController.requestRefresh("contextual-card-changed");
+            }
         }
         updateAccessibilitySemantics();
+    }
+
+    private void beginAodExitContextualDeferral() {
+        cancelAodExitContextualDeferral();
+        aodExitContextualDeferralActive = true;
+        contextualGroup.animate().cancel();
+        contextualGroup.setAlpha(0f);
+    }
+
+    private void scheduleAodExitContextualReveal() {
+        if (!aodExitContextualDeferralActive) {
+            return;
+        }
+        if (revealAodExitContextualRunnable != null) {
+            removeCallbacks(revealAodExitContextualRunnable);
+        }
+        revealAodExitContextualRunnable = () -> {
+            revealAodExitContextualRunnable = null;
+            if (!aodExitContextualDeferralActive) {
+                return;
+            }
+            aodExitContextualDeferralActive = false;
+            if (presentation.dozing()) {
+                return;
+            }
+            // Guarantee AOD media/notification rows are completely invisible before revealing.
+            if (mediaGroup.getAlpha() > 0.01f) {
+                mediaGroup.animate().cancel();
+                mediaGroup.setAlpha(0f);
+            }
+            if (notificationIconRow.getAlpha() > 0.01f) {
+                notificationIconRow.animate().cancel();
+                notificationIconRow.setAlpha(0f);
+            }
+            ContextualAtAGlanceCard displayed =
+                    ContextualAtAGlancePresentation.displayed(contextualGroup);
+            if (!displayed.isVisible()) {
+                return;
+            }
+            contextualGroup.animate().cancel();
+            contextualGroup.setVisibility(VISIBLE);
+            if (SystemAnimationScalePolicy.shouldAnimate(true)) {
+                contextualGroup.animate().alpha(1f)
+                        .setDuration(AOD_EXIT_CONTEXTUAL_FADE_IN_MS)
+                        .setInterpolator(motionInterpolator)
+                        .start();
+            } else {
+                contextualGroup.setAlpha(1f);
+            }
+        };
+        postDelayed(revealAodExitContextualRunnable,
+                SystemAnimationScalePolicy.scaledNonAnimatorDelayMillis(
+                        AOD_EXIT_CONTEXTUAL_REVEAL_DELAY_MS));
+    }
+
+    private void cancelAodExitContextualDeferral() {
+        aodExitContextualDeferralActive = false;
+        if (revealAodExitContextualRunnable != null) {
+            removeCallbacks(revealAodExitContextualRunnable);
+            revealAodExitContextualRunnable = null;
+        }
+    }
+
+    private void beginAodEntryContextualFadeOut(String source) {
+        cancelAodEntryContextualFadeOut();
+        aodEntryContextualFadeOutActive = true;
+        contextualGroup.animate().cancel();
+        contextualGroup.setVisibility(VISIBLE);
+        contextualGroup.animate()
+                .alpha(0f)
+                .setDuration(AOD_ENTRY_CONTEXTUAL_FADE_OUT_MS)
+                .setInterpolator(motionInterpolator)
+                .start();
+        finishAodEntryContextualFadeOutRunnable = () -> {
+            finishAodEntryContextualFadeOutRunnable = null;
+            if (!aodEntryContextualFadeOutActive) {
+                return;
+            }
+            aodEntryContextualFadeOutActive = false;
+            if (!presentation.dozing()) {
+                return;
+            }
+            ContextualAtAGlancePresentation.apply(
+                    getContext(), contextualGroup, contextualTitleView, contextualSubtitleRow,
+                    contextualIconView, contextualView, ContextualAtAGlanceCard.none(),
+                    Color.WHITE, Color.WHITE,
+                    PixelAodVisualStyle.COMPACT_INFO_TEXT_DP,
+                    dpFloat(PixelAodVisualStyle.COMPACT_INFO_TEXT_DP),
+                    dpFloat(19f), 500, contextualInfoWeight(ContextualAtAGlanceCard.none()), dp(5),
+                    false, this::onContextualDisplayedContentChanged,
+                    source + "#aod-fade-complete");
+            updateAccessibilitySemantics();
+        };
+        postDelayed(finishAodEntryContextualFadeOutRunnable,
+                SystemAnimationScalePolicy.scaledNonAnimatorDelayMillis(
+                        AOD_ENTRY_CONTEXTUAL_FADE_OUT_MS + 16L));
+    }
+
+    private void cancelAodEntryContextualFadeOut() {
+        aodEntryContextualFadeOutActive = false;
+        if (finishAodEntryContextualFadeOutRunnable != null) {
+            removeCallbacks(finishAodEntryContextualFadeOutRunnable);
+            finishAodEntryContextualFadeOutRunnable = null;
+        }
     }
 
     private void beginSmallAodContextualTransition() {
@@ -998,6 +1215,14 @@ final class PixelClockHostView extends FrameLayout {
         deferredSmallContextualReveal = false;
         ContextualAtAGlanceCard displayedCard =
                 ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (!presentation.dozing()) {
+            lastLockscreenContextualCard = displayedCard;
+            if (displayedCard.isVisible() && contextualGroup.getMeasuredHeight() > 0) {
+                lastLockscreenContextualHeightPx = contextualGroup.getMeasuredHeight();
+            } else if (!displayedCard.isVisible()) {
+                lastLockscreenContextualHeightPx = 0;
+            }
+        }
         if (!presentation.dozing()
                 || presentation.visualScene() != PixelClockPresentationModel.Scene.SMALL
                 || !displayedCard.isVisible()) {
@@ -1021,12 +1246,23 @@ final class PixelClockHostView extends FrameLayout {
     private void onContextualDisplayedContentChanged() {
         ContextualAtAGlanceCard displayedCard =
                 ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (!presentation.dozing()) {
+            lastLockscreenContextualCard = displayedCard;
+            if (displayedCard.isVisible() && contextualGroup.getMeasuredHeight() > 0) {
+                lastLockscreenContextualHeightPx = contextualGroup.getMeasuredHeight();
+            } else if (!displayedCard.isVisible()) {
+                lastLockscreenContextualHeightPx = 0;
+            }
+        }
         applyContextualIconGeometry(displayedCard);
         stableLargeForecastContentWidthPx = Float.NaN;
         updateStableLargeForecastCard(displayedCard);
         primeContextualGeometryTarget(displayedCard);
         contextualGroup.requestLayout();
         scheduleApplyTargets(false);
+        if (!presentation.dozing()) {
+            LockscreenStackPositionController.requestRefresh("contextual-displayed-changed");
+        }
     }
 
     /**
@@ -1040,6 +1276,7 @@ final class PixelClockHostView extends FrameLayout {
                 || getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
+        applyContextualGravity(displayedCard);
         if (presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE) {
             boolean displayedForecast =
                     displayedCard.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST;
@@ -1060,6 +1297,9 @@ final class PixelClockHostView extends FrameLayout {
         float top = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         if (presentation.dozing()) {
             top += compactAodVerticalOffsetPx();
+        } else {
+            top += resolveCompactLockscreenNotificationLiftPx(
+                    compactSet, currentSurfaceTarget(), false);
         }
         boolean reserveWeatherSlot =
                 PixelClockContextualLayoutPolicy.reserveSmallAodWeatherSlot(
@@ -1073,11 +1313,11 @@ final class PixelClockHostView extends FrameLayout {
                 + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
         float contextualY = PixelClockContextualLayoutPolicy.contextualTop(
                 top, dateHeight, weatherVisible, weatherY, weatherHeight,
-                dp(PixelAodVisualStyle.PIXEL_COMPACT_INFO_TO_EVENT_GAP_DP));
+                compactInfoToContextualGapPx(displayedCard));
         if (lastCompactClockVisualBottomPx > 0f) {
             contextualY = Math.max(contextualY,
                     lastCompactClockVisualBottomPx
-                            + dp(PixelAodVisualStyle.PIXEL_COMPACT_CLOCK_TO_EVENT_GAP_DP));
+                            + compactClockToContextualGapPx(displayedCard));
         }
         float contextualX = PresentationLayoutDirectionPolicy.startAlignedX(
                 getWidth(), contextualGroup.getMeasuredWidth(),
@@ -1119,21 +1359,82 @@ final class PixelClockHostView extends FrameLayout {
     private void applyContextualIconGeometry(ContextualAtAGlanceCard displayedCard) {
         ContextualAtAGlanceCard safe = displayedCard != null
                 ? displayedCard : ContextualAtAGlanceCard.none();
+        if (safe.hasSubtitle()) {
+            ContextualAtAGlanceCalendarIcon.applyGeometryPx(
+                    contextualIconView, dp(20), false);
+            ViewGroup.LayoutParams rawParams = contextualIconView.getLayoutParams();
+            if (rawParams instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) rawParams;
+                int targetEnd = dp(7);
+                if (params.getMarginEnd() != targetEnd) {
+                    params.setMarginEnd(targetEnd);
+                    contextualIconView.setLayoutParams(params);
+                }
+            }
+            return;
+        }
         boolean applicationIcon = safe.kind == ContextualAtAGlanceCard.Kind.CALENDAR_EVENT
                 && ContextualAtAGlanceCalendarIcon.usesApplicationIcon(getContext());
         int iconDp = ContextualAtAGlanceCalendarIcon.iconSizeDp(
                 contextualTextSizeDp(safe), applicationIcon);
         ContextualAtAGlanceCalendarIcon.applyGeometryPx(
                 contextualIconView, dp(iconDp), applicationIcon);
+        ViewGroup.LayoutParams rawParams = contextualIconView.getLayoutParams();
+        if (rawParams instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) rawParams;
+            int targetEnd = dp(PixelAodVisualStyle.CALENDAR_ICON_SPACING_DP);
+            if (params.getMarginEnd() != targetEnd) {
+                params.setMarginEnd(targetEnd);
+                contextualIconView.setLayoutParams(params);
+            }
+        }
+    }
+
+    private void applyContextualGravity(ContextualAtAGlanceCard card) {
+        boolean centerTwoLine = presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE
+                && card != null && card.isVisible() && card.hasSubtitle();
+        int horizontal = centerTwoLine
+                ? android.view.Gravity.CENTER_HORIZONTAL : android.view.Gravity.START;
+        contextualGroup.setGravity(horizontal);
+        contextualTitleView.setGravity(horizontal);
+        contextualSubtitleRow.setGravity(android.view.Gravity.CENTER_VERTICAL | horizontal);
     }
 
     private int contextualTextSizeDp(ContextualAtAGlanceCard card) {
         if (card != null && card.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST) {
-            return PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP;
+            return card.hasSubtitle() ? 16 : PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP;
         }
         return presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL
                 ? PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP
                 : PixelAodVisualStyle.LARGE_INFO_TEXT_DP;
+    }
+
+    private float contextualSubtitleTextSizeDp(ContextualAtAGlanceCard card) {
+        if (card != null && card.hasSubtitle()) {
+            return 15.5f;
+        }
+        return contextualTextSizeDp(card);
+    }
+
+    private float compactClockToContextualGapPx(ContextualAtAGlanceCard card) {
+        return dp(card != null && card.hasSubtitle()
+                ? 28 : PixelAodVisualStyle.PIXEL_COMPACT_CLOCK_TO_EVENT_GAP_DP);
+    }
+
+    private float compactInfoToContextualGapPx(ContextualAtAGlanceCard card) {
+        return dp(card != null && card.hasSubtitle()
+                ? 24 : PixelAodVisualStyle.PIXEL_COMPACT_INFO_TO_EVENT_GAP_DP);
+    }
+
+    private float contextualFallbackHeightPx(ContextualAtAGlanceCard card) {
+        if (card != null && card.hasSubtitle()) {
+            return dp(54);
+        }
+        return dp(Math.max(
+                contextualTextSizeDp(card),
+                card != null && card.kind == ContextualAtAGlanceCard.Kind.CALENDAR_EVENT
+                        && ContextualAtAGlanceCalendarIcon.usesApplicationIcon(getContext())
+                        ? ContextualAtAGlanceCalendarIcon.APPLICATION_ICON_SIZE_DP : 0));
     }
 
     private int contextualInfoWeight(ContextualAtAGlanceCard card) {
@@ -1510,17 +1811,22 @@ final class PixelClockHostView extends FrameLayout {
             mediaTitleView.setMaxWidth(mediaWidth);
             mediaArtistView.setMaxWidth(Math.max(0, mediaWidth - dp(24)));
             contextualGroup.getLayoutParams().width = mediaWidth;
+            contextualTitleView.setMaxWidth(mediaWidth);
+            contextualView.setMaxWidth(Math.max(0, mediaWidth - dp(28)));
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     private void applyDesignMetrics(int width) {
         designWidthPx = width;
+        ContextualAtAGlanceCard displayedContextual =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
         setInformationTextSize(dateView, 17f);
         setInformationTextSize(weekView, 17f);
         setInformationTextSize(weatherView, 17f);
+        setInformationTextSize(contextualTitleView, 19f);
         setInformationTextSize(contextualView,
-                PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP);
+                contextualSubtitleTextSizeDp(displayedContextual));
         setInformationTextSize(notificationOverflowView, 16f);
         setInformationTextSize(batteryView, 14f);
         setInformationTextSize(mediaTitleView, 18f);
@@ -1544,12 +1850,11 @@ final class PixelClockHostView extends FrameLayout {
             params.setMarginEnd(dp(PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP));
         }
 
-        ViewGroup.LayoutParams contextualIconParams = contextualIconView.getLayoutParams();
-        if (contextualIconParams instanceof LinearLayout.LayoutParams) {
-            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) contextualIconParams;
-            params.width = dp(PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP);
-            params.height = dp(PixelAodVisualStyle.COMPACT_AUXILIARY_INFO_TEXT_DP);
-            params.setMarginEnd(dp(PixelAodVisualStyle.CALENDAR_ICON_SPACING_DP));
+        applyContextualIconGeometry(displayedContextual);
+        ViewGroup.LayoutParams contextualSubParams = contextualSubtitleRow.getLayoutParams();
+        if (contextualSubParams instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) contextualSubParams).topMargin =
+                    displayedContextual.hasSubtitle() ? dp(5) : 0;
         }
 
         ViewGroup.LayoutParams subtitleParams = mediaSubtitleRow.getLayoutParams();
@@ -2017,6 +2322,7 @@ final class PixelClockHostView extends FrameLayout {
             weatherY = dateY;
             ContextualAtAGlanceCard displayedContextual =
                     ContextualAtAGlancePresentation.displayed(contextualGroup);
+            applyContextualGravity(displayedContextual);
             boolean displayedForecast = displayedContextual.isVisible()
                     && displayedContextual.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST;
             float defaultContextualX = PresentationLayoutDirectionPolicy.startAlignedX(
@@ -2025,8 +2331,12 @@ final class PixelClockHostView extends FrameLayout {
             contextualX = PixelClockContextualLayoutPolicy.largeContextualStartForDisplayedCard(
                     getWidth(), contextualVisibleContentWidthPx(), defaultContextualX,
                     displayedForecast);
-            contextualGapPx = dp(PixelAodVisualStyle.LARGE_INFO_ROW_GAP_DP);
+            contextualGapPx = displayedContextual.hasSubtitle()
+                    ? dp(14) : dp(PixelAodVisualStyle.LARGE_INFO_ROW_GAP_DP);
         } else {
+            ContextualAtAGlanceCard displayedContextual =
+                    ContextualAtAGlancePresentation.displayed(contextualGroup);
+            applyContextualGravity(displayedContextual);
             float ltrCenterX = getWidth() * PixelClockGeometryPolicy.INFO_CENTER_RATIO
                     + dp(presentation.dozing()
                     ? PixelClockGeometryPolicy.AOD_INFO_X_DP
@@ -2093,8 +2403,10 @@ final class PixelClockHostView extends FrameLayout {
             contextualX = PresentationLayoutDirectionPolicy.startAlignedX(
                     getWidth(), contextualGroup.getMeasuredWidth(),
                     dp(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP), rtl);
-            contextualGapPx = dp(PixelAodVisualStyle.PIXEL_COMPACT_INFO_TO_EVENT_GAP_DP);
+            contextualGapPx = compactInfoToContextualGapPx(displayedContextual);
         }
+        ContextualAtAGlanceCard displayedForFloor =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
         float compactClockBottomPx = 0f;
         if (presentation.visualScene() != PixelClockPresentationModel.Scene.LARGE
                 && metricSet != null && glyphTargets != null) {
@@ -2108,7 +2420,7 @@ final class PixelClockHostView extends FrameLayout {
         contextualY = compactClockBottomPx > 0f
                 ? PixelClockContextualLayoutPolicy.contextualTopBelowClockAndInfo(
                         compactClockBottomPx,
-                        dp(PixelAodVisualStyle.PIXEL_COMPACT_CLOCK_TO_EVENT_GAP_DP),
+                        compactClockToContextualGapPx(displayedForFloor),
                         dateY, contextualDateHeight, contextualWeatherVisible,
                         weatherY, contextualWeatherHeight, contextualGapPx)
                 : PixelClockContextualLayoutPolicy.contextualTop(
@@ -2163,6 +2475,11 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private float calculateContextualVisibleContentWidthPx(float maximumRowWidthPx) {
+        ContextualAtAGlanceCard displayed =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (displayed.isVisible() && displayed.hasSubtitle()) {
+            return Math.max(0f, maximumRowWidthPx);
+        }
         LinearLayout.LayoutParams iconParams =
                 (LinearLayout.LayoutParams) contextualIconView.getLayoutParams();
         float iconSpanPx = 0f;
@@ -2225,17 +2542,16 @@ final class PixelClockHostView extends FrameLayout {
                 && presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL) {
             baseY += compactAodVerticalOffsetPx();
         }
-        ContextualAtAGlanceCard contextualCard =
-                ContextualAtAGlancePresentation.current(contextualGroup);
+        ContextualAtAGlanceCard contextualCard = aodEntryContextualFadeOutActive
+                ? ContextualAtAGlanceCard.none()
+                : ContextualAtAGlancePresentation.current(contextualGroup);
         boolean contextualVisible = contextualCard.isVisible();
-        float contextualFallbackHeightPx = dp(Math.max(
-                contextualTextSizeDp(contextualCard),
-                contextualCard.kind == ContextualAtAGlanceCard.Kind.CALENDAR_EVENT
-                        && ContextualAtAGlanceCalendarIcon.usesApplicationIcon(getContext())
-                        ? ContextualAtAGlanceCalendarIcon.APPLICATION_ICON_SIZE_DP : 0));
+        float contextualFallbackHeightPx = contextualFallbackHeightPx(contextualCard);
         float contextualToContentGapPx = dp(presentation.visualScene()
                 == PixelClockPresentationModel.Scene.SMALL
-                ? PixelAodVisualStyle.COMPACT_CONTEXTUAL_TO_NOTIFICATION_GAP_DP
+                ? (contextualCard.hasSubtitle()
+                        ? 24
+                        : PixelAodVisualStyle.COMPACT_CONTEXTUAL_TO_NOTIFICATION_GAP_DP)
                 : PixelAodVisualStyle.LARGE_INFO_ROW_GAP_DP);
         if (presentation.visualScene() == PixelClockPresentationModel.Scene.SMALL
                 && !contextualVisible) {
@@ -2262,10 +2578,34 @@ final class PixelClockHostView extends FrameLayout {
                 ? notificationIconRow.getTranslationY() : notificationY;
         float mediaX = preserveCurrentPosition ? mediaGroup.getTranslationX() : mediaBaseX;
         float resolvedMediaY = preserveCurrentPosition ? mediaGroup.getTranslationY() : mediaY;
+        boolean fastExitForContextual = !presentation.dozing()
+                && (contextualVisible || aodExitContextualDeferralActive);
+        long notificationDuration = !notificationsVisible && fastExitForContextual
+                ? Math.min(duration, AOD_EXIT_CONTENT_FADE_MS)
+                : duration;
+        long mediaDuration = !mediaVisible && fastExitForContextual
+                ? Math.min(duration, AOD_EXIT_CONTENT_FADE_MS)
+                : duration;
+        boolean delayMediaForForecastDissolve = presentation.dozing()
+                && mediaVisible && animate && aodEntryContextualFadeOutActive
+                && mediaGroup.getAlpha() < 0.05f;
         applyContentViewTarget(notificationIconRow, notificationX, resolvedNotificationY,
-                notificationsVisible ? 1f : 0f, animate, duration);
-        applyContentViewTarget(mediaGroup, mediaX, resolvedMediaY,
-                mediaVisible ? 1f : 0f, animate, duration);
+                notificationsVisible ? 1f : 0f, animate, notificationDuration);
+        if (delayMediaForForecastDissolve) {
+            mediaGroup.animate().cancel();
+            mediaGroup.setTranslationX(mediaX);
+            mediaGroup.setTranslationY(resolvedMediaY);
+            mediaGroup.setAlpha(0f);
+            mediaGroup.animate()
+                    .alpha(1f)
+                    .setStartDelay(AOD_ENTRY_MEDIA_FADE_DELAY_MS)
+                    .setDuration(AOD_ENTRY_MEDIA_FADE_IN_MS)
+                    .setInterpolator(motionInterpolator)
+                    .start();
+        } else {
+            applyContentViewTarget(mediaGroup, mediaX, resolvedMediaY,
+                    mediaVisible ? 1f : 0f, animate, mediaDuration);
+        }
     }
 
     /**
@@ -2384,20 +2724,48 @@ final class PixelClockHostView extends FrameLayout {
         float unliftedInfoBottomPx = Math.max(unliftedInfoTopPx + dateHeight,
                 weatherVisible ? unliftedWeatherTopPx + weatherHeight : 0f);
         float groupBottomLocalPx = Math.max(unliftedClockBottomPx, unliftedInfoBottomPx);
-        ContextualAtAGlanceCard contextual =
-                ContextualAtAGlancePresentation.displayed(contextualGroup);
-        if (!presentation.dozing() && contextual.isVisible() && contextualTargetTopPx > 0f) {
-            int contextualH = contextualGroup.getMeasuredHeight() > 0
-                    ? contextualGroup.getMeasuredHeight() : dp(24);
+        ContextualAtAGlanceCard activeContextual;
+        if (presentation.dozing()) {
+            // Keep the lockscreen notification stack pinned at its lockscreen clearance while
+            // entering/in AOD so lockscreen cards fade out in place instead of snapping upward
+            // when lockscreen-only cards (e.g. tomorrow's weather forecast) dissolve out.
+            activeContextual = lastLockscreenContextualCard;
+        } else {
+            ContextualAtAGlanceCard currentContextual =
+                    ContextualAtAGlancePresentation.current(contextualGroup);
+            ContextualAtAGlanceCard displayedContextual =
+                    ContextualAtAGlancePresentation.displayed(contextualGroup);
+            activeContextual = currentContextual.isVisible()
+                    ? currentContextual : displayedContextual;
+        }
+        boolean contextualVisible = PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                false, presentation.visualScene())
+                && activeContextual.isVisible();
+        if (contextualVisible) {
+            float unliftedContextualTopPx =
+                    PixelClockContextualLayoutPolicy.contextualTopBelowClockAndInfo(
+                            unliftedClockBottomPx,
+                            compactClockToContextualGapPx(activeContextual),
+                            unliftedInfoTopPx, dateHeight, weatherVisible,
+                            unliftedWeatherTopPx, weatherHeight,
+                            compactInfoToContextualGapPx(activeContextual));
+            int measuredH = presentation.dozing()
+                    ? lastLockscreenContextualHeightPx
+                    : contextualGroup.getMeasuredHeight();
+            int contextualH = measuredH > 0
+                    ? measuredH
+                    : Math.round(contextualFallbackHeightPx(activeContextual));
             groupBottomLocalPx = Math.max(groupBottomLocalPx,
-                    contextualTargetTopPx + contextualH);
+                    unliftedContextualTopPx + contextualH);
         }
         float gapDp = LockscreenNotificationClearancePolicy.clampGapDp(
                 PixelAodSettings.getFloat(getContext(),
                         PixelAodSettings.KEY_LOCKSCREEN_NOTIFICATION_GAP,
                         PixelAodSettings.DEFAULT_LOCKSCREEN_NOTIFICATION_GAP_DP));
         float baseGapDp = (!classicStyle && !classicCompact)
-                ? PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP
+                ? (contextualVisible && activeContextual.hasSubtitle()
+                        ? 8f
+                        : PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP)
                 : 0f;
         int[] windowLoc = new int[2];
         getLocationInWindow(windowLoc);
@@ -3139,16 +3507,19 @@ final class PixelClockHostView extends FrameLayout {
         // only destroy multicolor provider icons.
         weatherIconView.setImageTintList(null);
         boolean classicStyle = isClassicClockStyle();
-        if (presentation.dozing()) {
+        if (PixelClockContextualLayoutPolicy.contextualSurfaceEnabled(
+                presentation.dozing(), presentation.visualScene())) {
             int contextualColor = PixelClockVisualStylePolicy.contextualAccentColor(
-                    presentation.visualScene(), true, monetColor, aodMonetColor, classicStyle);
+                    presentation.visualScene(), presentation.dozing(), monetColor, aodMonetColor,
+                    classicStyle);
             ContextualAtAGlancePresentation.restyleDisplayed(
-                    contextualGroup, contextualIconView, contextualView,
+                    contextualGroup, contextualTitleView, contextualIconView, contextualView,
                     contextualColor, contextualColor);
             ContextualAtAGlanceCard displayedCard =
                     ContextualAtAGlancePresentation.displayed(contextualGroup);
             float contextualAlpha = PixelClockVisualStylePolicy.contextualContentAlpha(
                     displayedCard.isVisible());
+            contextualTitleView.setAlpha(contextualAlpha);
             contextualView.setAlpha(contextualAlpha);
             contextualIconView.setAlpha(contextualAlpha);
         }
@@ -3282,6 +3653,8 @@ final class PixelClockHostView extends FrameLayout {
         dateView.setShadowLayer(radius, 0f, dy, color);
         weekView.setShadowLayer(radius, 0f, dy, color);
         weatherView.setShadowLayer(radius, 0f, dy, color);
+        contextualTitleView.setShadowLayer(radius, 0f, dy, color);
+        contextualView.setShadowLayer(radius, 0f, dy, color);
     }
 
     void setMonetColors(int monetColor, int aodMonetColor) {
@@ -3506,7 +3879,7 @@ final class PixelClockHostView extends FrameLayout {
         ContextualAtAGlanceCard contextualCard =
                 ContextualAtAGlancePresentation.current(contextualGroup);
         String contextualDescription = KeyguardAccessibilitySemantics.join(
-                contextualView.getText());
+                contextualTitleView.getText(), contextualView.getText());
         updateSemanticUnit(contextualGroup,
                 contextualCard.isVisible() && contextualGroup.getVisibility() == VISIBLE
                         && !contextualDescription.isEmpty(),

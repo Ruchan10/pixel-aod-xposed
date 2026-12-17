@@ -137,7 +137,7 @@ public final class PixelClockPluginPresentationMapperTest {
     }
 
     @Test
-    public void panoramicAodFallsBackToLastLockscreenSceneLikePixelReference() {
+    public void panoramicAodFallsBackToLastLockscreenSceneOnPanoramicAod() {
         PixelClockPluginPresentationMapper.Mapping mapping =
                 PixelClockPluginPresentationMapper.mapReference(5, null,
                         PixelClockPresentationModel.Scene.SMALL, true,

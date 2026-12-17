@@ -24,17 +24,20 @@ final class ContextualAtAGlanceCard {
     final IconKind iconKind;
     final String identity;
     final String text;
+    final String subtitle;
     final int weatherCode;
     final int alertSeverity;
     final float alpha;
     final boolean privacyRedacted;
 
     private ContextualAtAGlanceCard(Kind kind, IconKind iconKind, String identity, String text,
-            int weatherCode, int alertSeverity, float alpha, boolean privacyRedacted) {
+            String subtitle, int weatherCode, int alertSeverity, float alpha,
+            boolean privacyRedacted) {
         this.kind = kind;
         this.iconKind = iconKind;
         this.identity = identity != null ? identity : "";
         this.text = text != null ? text : "";
+        this.subtitle = subtitle != null ? subtitle.trim() : "";
         this.weatherCode = weatherCode;
         this.alertSeverity = Math.max(0, alertSeverity);
         this.alpha = alpha;
@@ -42,7 +45,7 @@ final class ContextualAtAGlanceCard {
     }
 
     static ContextualAtAGlanceCard none() {
-        return new ContextualAtAGlanceCard(Kind.NONE, IconKind.NONE, "", "",
+        return new ContextualAtAGlanceCard(Kind.NONE, IconKind.NONE, "", "", "",
                 BreezyWeatherForecast.UNKNOWN_WEATHER_CODE, 0, 0f, false);
     }
 
@@ -52,7 +55,7 @@ final class ContextualAtAGlanceCard {
             return none();
         }
         return new ContextualAtAGlanceCard(Kind.WEATHER_ALERT, IconKind.WEATHER_ALERT,
-                alert.presentationKey, text, BreezyWeatherForecast.UNKNOWN_WEATHER_CODE,
+                alert.presentationKey, text, "", BreezyWeatherForecast.UNKNOWN_WEATHER_CODE,
                 alert.severity, alpha, privacyRedacted);
     }
 
@@ -64,7 +67,7 @@ final class ContextualAtAGlanceCard {
         String key = identity != null && !identity.trim().isEmpty()
                 ? identity.trim() : "native-smartspace:" + normalized;
         return new ContextualAtAGlanceCard(Kind.NATIVE_SMARTSPACE, IconKind.NONE,
-                key, normalized, BreezyWeatherForecast.UNKNOWN_WEATHER_CODE,
+                key, normalized, "", BreezyWeatherForecast.UNKNOWN_WEATHER_CODE,
                 0, alpha, false);
     }
 
@@ -74,18 +77,27 @@ final class ContextualAtAGlanceCard {
             return none();
         }
         return new ContextualAtAGlanceCard(Kind.CALENDAR_EVENT, IconKind.CALENDAR,
-                "calendar:" + normalized, normalized,
+                "calendar:" + normalized, normalized, "",
                 BreezyWeatherForecast.UNKNOWN_WEATHER_CODE, 0, alpha, false);
     }
 
     static ContextualAtAGlanceCard forecast(BreezyWeatherForecast forecast, String text,
             float alpha) {
+        return forecast(forecast, text, "", alpha);
+    }
+
+    static ContextualAtAGlanceCard forecast(BreezyWeatherForecast forecast, String title,
+            String subtitle, float alpha) {
         if (forecast == null || !forecast.isComplete()) {
             return none();
         }
         return new ContextualAtAGlanceCard(Kind.WEATHER_FORECAST,
-                IconKind.WEATHER_FORECAST, forecast.displayKey(), text, forecast.weatherCode,
-                0, alpha, false);
+                IconKind.WEATHER_FORECAST, forecast.displayKey(), title, subtitle,
+                forecast.weatherCode, 0, alpha, false);
+    }
+
+    boolean hasSubtitle() {
+        return !subtitle.isEmpty();
     }
 
     boolean isVisible() {
@@ -95,6 +107,7 @@ final class ContextualAtAGlanceCard {
     boolean sameContent(ContextualAtAGlanceCard other) {
         return other != null && kind == other.kind && iconKind == other.iconKind
                 && identity.equals(other.identity) && text.equals(other.text)
+                && subtitle.equals(other.subtitle)
                 && weatherCode == other.weatherCode
                 && alertSeverity == other.alertSeverity
                 && Float.compare(alpha, other.alpha) == 0

@@ -13,6 +13,12 @@
     <string name="title_weather_forecast_end_time">结束时间</string>
     <string name="generic_weather_alert">天气预警</string>
     <string name="weather_tomorrow">明天</string>
+    <string name="weather_forecast_title_in_city">明天%2$s %1$d°C</string>
+    <string name="weather_forecast_title_plain">明天 %1$d°C</string>
+    <string name="weather_forecast_subtitle_warmer">比今天暖 %1$d°</string>
+    <string name="weather_forecast_subtitle_cooler">比今天冷 %1$d°</string>
+    <string name="weather_forecast_subtitle_same">与今天温度相近</string>
+    <string name="weather_forecast_subtitle_high_low">最高 %1$d° · 最低 %2$d°</string>
     <string name="weather_alert_permission_denied">需要 Breezy Weather 数据权限</string>
     <string name="weather_forecast_permission_denied">需要 Breezy Weather 数据权限</string>
     <string name="title_calendar_events">日历日程</string>

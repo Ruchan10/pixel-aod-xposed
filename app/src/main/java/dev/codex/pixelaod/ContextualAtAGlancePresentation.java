@@ -58,6 +58,17 @@ final class ContextualAtAGlancePresentation {
             ContextualAtAGlanceCard next, int infoColor, int clockColor, int textSizeDp,
             float textSizePx, int infoWeight, boolean animate,
             Runnable onDisplayedContentChanged, String source) {
+        return apply(context, row, null, null, icon, text, next, infoColor, clockColor,
+                textSizeDp, textSizePx, -1f, infoWeight, infoWeight, 0, animate,
+                onDisplayedContentChanged, source);
+    }
+
+    /** Supports 2-line Pixel Smartspace cards (headline title + icon/subtitle row). */
+    static boolean apply(Context context, LinearLayout row, TextView titleView, View subtitleRow,
+            ImageView icon, TextView text, ContextualAtAGlanceCard next, int infoColor,
+            int clockColor, int textSizeDp, float textSizePx, float titleSizePx,
+            int titleWeight, int infoWeight, int subtitleTopGapPx, boolean animate,
+            Runnable onDisplayedContentChanged, String source) {
         if (row == null || icon == null || text == null) {
             return false;
         }
@@ -72,7 +83,6 @@ final class ContextualAtAGlancePresentation {
 
         boolean hadCard = previous.isVisible();
         boolean hasCard = safe.isVisible();
-        boolean replacement = hadCard && hasCard;
         // Publish the target card before the animation starts. The layout owner can therefore
         // calculate the target lower-row positions during a leave animation while the card row
         // remains visible for its fade-out.
@@ -82,18 +92,48 @@ final class ContextualAtAGlancePresentation {
             row.setTag(safe);
             setDisplayedCard(row, safe);
             int color = visualColor(safe, infoColor, clockColor);
+            boolean twoLine = titleView != null && safe.isVisible() && safe.hasSubtitle();
+            if (titleView != null) {
+                if (twoLine) {
+                    if (titleSizePx > 0f) {
+                        titleView.setTextSize(TypedValue.COMPLEX_UNIT_PX, titleSizePx);
+                    } else {
+                        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp + 4);
+                    }
+                    PixelAodTypography.applySharedClockTypeface(titleView, context, titleWeight);
+                    PixelAodTypography.applySharedInfoText(titleView, context, safe.text);
+                    titleView.setVisibility(View.VISIBLE);
+                } else {
+                    titleView.setText("");
+                    titleView.setVisibility(View.GONE);
+                }
+            }
+            if (subtitleRow != null
+                    && subtitleRow.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams subParams =
+                        (LinearLayout.LayoutParams) subtitleRow.getLayoutParams();
+                int targetTopMargin = twoLine ? Math.max(0, subtitleTopGapPx) : 0;
+                if (subParams.topMargin != targetTopMargin) {
+                    subParams.topMargin = targetTopMargin;
+                    subtitleRow.setLayoutParams(subParams);
+                }
+            }
             if (textSizePx > 0f) {
                 text.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx);
             } else {
                 text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
             }
             PixelAodTypography.applySharedClockTypeface(text, context, infoWeight);
-            PixelAodTypography.applySharedInfoText(text, context, safe.text);
+            PixelAodTypography.applySharedInfoText(text, context,
+                    twoLine ? safe.subtitle : safe.text);
             Drawable drawable = PixelAodContentState.contextualCardIcon(context, safe, color);
             icon.setImageDrawable(drawable);
             icon.setVisibility(drawable != null && safe.isVisible() ? View.VISIBLE : View.GONE);
-            applyVisualStyle(icon, text, safe, infoColor, clockColor);
+            applyVisualStyle(titleView, icon, text, safe, infoColor, clockColor);
             float alpha = safe.isVisible() ? safe.alpha : 0f;
+            if (titleView != null) {
+                titleView.setAlpha(alpha);
+            }
             icon.setAlpha(alpha);
             text.setAlpha(alpha);
             // Commit geometry after the new text/icon are prepared but before the row can reveal
@@ -110,6 +150,7 @@ final class ContextualAtAGlancePresentation {
             applyContent.run();
             PixelAodLog.log("updated contextual card kind=" + safe.kind
                     + " textPresent=" + !safe.text.isEmpty()
+                    + " twoLine=" + safe.hasSubtitle()
                     + " source=" + source + " animate=false");
             return true;
         }
@@ -132,17 +173,23 @@ final class ContextualAtAGlancePresentation {
                     }).start();
         }
         PixelAodLog.log("updated contextual card kind=" + safe.kind
-                + " textPresent=" + !safe.text.isEmpty() + " source=" + source);
+                + " textPresent=" + !safe.text.isEmpty()
+                + " twoLine=" + safe.hasSubtitle() + " source=" + source);
         return true;
     }
 
     /** Re-applies colour styling to the pixels that are actually still displayed on this row. */
     static void restyleDisplayed(LinearLayout row, ImageView icon, TextView text,
             int infoColor, int clockColor) {
+        restyleDisplayed(row, null, icon, text, infoColor, clockColor);
+    }
+
+    static void restyleDisplayed(LinearLayout row, TextView titleView, ImageView icon,
+            TextView text, int infoColor, int clockColor) {
         if (row == null || icon == null || text == null) {
             return;
         }
-        applyVisualStyle(icon, text, displayed(row), infoColor, clockColor);
+        applyVisualStyle(titleView, icon, text, displayed(row), infoColor, clockColor);
     }
 
     static ContextualAtAGlanceCard displayed(LinearLayout row) {
@@ -180,10 +227,13 @@ final class ContextualAtAGlancePresentation {
         return safe.kind == ContextualAtAGlanceCard.Kind.WEATHER_ALERT ? clockColor : infoColor;
     }
 
-    private static void applyVisualStyle(ImageView icon, TextView text,
+    private static void applyVisualStyle(TextView titleView, ImageView icon, TextView text,
             ContextualAtAGlanceCard card, int infoColor, int clockColor) {
         ContextualAtAGlanceCard safe = card != null ? card : ContextualAtAGlanceCard.none();
         int color = visualColor(safe, infoColor, clockColor);
+        if (titleView != null) {
+            titleView.setTextColor(color);
+        }
         text.setTextColor(color);
         if (safe.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST) {
             // Forecast is the sole owner of source-colour artwork. Never allow a target-card

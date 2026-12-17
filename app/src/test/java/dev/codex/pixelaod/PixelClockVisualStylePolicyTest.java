@@ -40,11 +40,11 @@ public final class PixelClockVisualStylePolicyTest {
     }
 
     @Test
-    public void contextualAodRowRendersInCrispWhiteWhileNonDozingFollowsClockColor() {
+    public void contextualRowRendersInCrispWhiteOnLockscreenAndAod() {
         assertEquals(0xffffffff, PixelClockVisualStylePolicy.contextualAccentColor(
                 PixelClockPresentationModel.Scene.SMALL, true,
                 0xff123456, 0xffcde5ff));
-        assertEquals(0xff123456, PixelClockVisualStylePolicy.contextualAccentColor(
+        assertEquals(0xffffffff, PixelClockVisualStylePolicy.contextualAccentColor(
                 PixelClockPresentationModel.Scene.SMALL, false,
                 0xff123456, 0xffcde5ff));
         assertEquals(1f, PixelClockVisualStylePolicy.contextualContentAlpha(true), 0f);

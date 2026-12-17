@@ -208,4 +208,24 @@ public final class ContextualAtAGlanceSelectorTest {
         assertTrue(store.history(alert.presentationKey) == null
                 || store.history(alert.presentationKey).firstVisibleAtMillis == 0L);
     }
+
+    @Test
+    public void forecastSelectionProducesTwoLineSmartspaceTitleAndSubtitle() {
+        BreezyWeatherForecast today = BreezyWeatherForecast.forFields(
+                "34.4875,113.816,Xinzheng", LocalDate.of(2025, 8, 5), 800, "Clear",
+                28, 22, NOW);
+        BreezyWeatherForecast tomorrow = BreezyWeatherForecast.forFields(
+                "34.4875,113.816,Xinzheng", LocalDate.of(2025, 8, 6), 800, "Clear",
+                31, 25, NOW);
+        BreezyWeatherSnapshot snapshot = BreezyWeatherSnapshot.queried(
+                "34.4875,113.816,Xinzheng", Collections.emptyList(),
+                Arrays.asList(today, tomorrow), NOW);
+        ContextualAtAGlanceSelector.Selection selection = ContextualAtAGlanceSelector.select(
+                snapshot, "", false, false, true, new ContextualAtAGlanceStateStore(), NOW, ZONE,
+                1L, true, true, false, "Weather alert", "Tomorrow");
+        assertEquals(ContextualAtAGlanceCard.Kind.WEATHER_FORECAST, selection.card.kind);
+        assertEquals("31°C in Xinzheng tomorrow", selection.card.text);
+        assertEquals("3° warmer than today", selection.card.subtitle);
+        assertTrue(selection.card.hasSubtitle());
+    }
 }

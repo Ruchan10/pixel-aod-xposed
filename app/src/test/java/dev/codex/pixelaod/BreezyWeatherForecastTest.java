@@ -116,6 +116,30 @@ public final class BreezyWeatherForecastTest {
         assertEquals(BreezyWeatherForecast.UNKNOWN_WEATHER_CODE, unknown.weatherCode);
         assertFalse(unknown.hasUsableIcon());
         assertFalse(unknown.isComplete());
+
+        BreezyWeatherForecast hazySun = BreezyWeatherForecast.fromJson(new JSONObject(
+                "{\"date\":\"2026-12-16\",\"day\":{\"weatherText\":\"Chilly with hazy sun\","
+                        + "\"temperature\":{\"temperature\":{\"value\":2.7,\"unit\":\"C\"}}},"
+                        + "\"night\":{\"temperature\":{\"temperature\":{\"value\":-4.3,\"unit\":\"C\"}}}}"),
+                "location", NOW, SINGAPORE);
+        assertEquals(741, hazySun.weatherCode);
+        assertTrue(hazySun.isComplete());
+
+        BreezyWeatherForecast periodsOfSun = BreezyWeatherForecast.fromJson(new JSONObject(
+                "{\"date\":\"2026-12-16\",\"day\":{\"weatherText\":\"Periods of sun\","
+                        + "\"temperature\":{\"temperature\":{\"value\":8,\"unit\":\"C\"}}},"
+                        + "\"night\":{\"temperature\":{\"temperature\":{\"value\":-1,\"unit\":\"C\"}}}}"),
+                "location", NOW, SINGAPORE);
+        assertEquals(800, periodsOfSun.weatherCode);
+        assertTrue(periodsOfSun.isComplete());
+
+        BreezyWeatherForecast enumCode = BreezyWeatherForecast.fromJson(new JSONObject(
+                "{\"date\":\"2026-12-16\",\"day\":{\"weatherCode\":\"PARTLY_CLOUDY\","
+                        + "\"temperature\":{\"temperature\":{\"value\":10,\"unit\":\"C\"}}},"
+                        + "\"night\":{\"temperature\":{\"temperature\":{\"value\":2,\"unit\":\"C\"}}}}"),
+                "location", NOW, SINGAPORE);
+        assertEquals(801, enumCode.weatherCode);
+        assertTrue(enumCode.isComplete());
     }
 
     @Test
@@ -156,6 +180,44 @@ public final class BreezyWeatherForecastTest {
                 first.forecastDate, first.weatherCode, first.conditionText,
                 first.highCelsius, first.lowCelsius, NOW);
         assertFalse(first.sameDisplay(replacement));
+    }
+
+    @Test
+    public void formatsTwoLinePixelSmartspaceTitleAndTodayComparisonSubtitle() {
+        BreezyWeatherForecast today = BreezyWeatherForecast.forFields("34.4875,113.816,Xinzheng",
+                LocalDate.of(2026, 12, 15), 800, "Clear", -0.2, -5.0, NOW);
+        BreezyWeatherForecast tomorrow = BreezyWeatherForecast.forFields(
+                "34.4875,113.816,Xinzheng", LocalDate.of(2026, 12, 16), 741, "haze",
+                2.7, -4.3, NOW);
+        BreezyWeatherForecast cooler = BreezyWeatherForecast.forFields(
+                "34.4875,113.816", LocalDate.of(2026, 12, 16), 800, "Clear",
+                -3.0, -8.0, NOW);
+        BreezyWeatherForecast same = BreezyWeatherForecast.forFields(
+                "Zhengzhou", LocalDate.of(2026, 12, 16), 800, "Clear",
+                0.1, -5.0, NOW);
+
+        assertEquals("Xinzheng", BreezyWeatherForecast.extractCityName("34.4875,113.816,Xinzheng"));
+        assertEquals("", BreezyWeatherForecast.extractCityName("34.4875,113.816"));
+        assertEquals("3°C in Xinzheng tomorrow", tomorrow.formatSmartspaceTitle(
+                "%1$d°C in %2$s tomorrow", "%1$d°C tomorrow"));
+        assertEquals("-3°C tomorrow", cooler.formatSmartspaceTitle(
+                "%1$d°C in %2$s tomorrow", "%1$d°C tomorrow"));
+        assertEquals("3° warmer than today", tomorrow.formatSmartspaceSubtitle(today,
+                "%1$d° warmer than today", "%1$d° cooler than today",
+                "Same as today", "High %1$d° · Low %2$d°"));
+        assertEquals("3° cooler than today", cooler.formatSmartspaceSubtitle(today,
+                "%1$d° warmer than today", "%1$d° cooler than today",
+                "Same as today", "High %1$d° · Low %2$d°"));
+        assertEquals("Same as today", same.formatSmartspaceSubtitle(today,
+                "%1$d° warmer than today", "%1$d° cooler than today",
+                "Same as today", "High %1$d° · Low %2$d°"));
+        assertEquals("High 3° · Low -4°", tomorrow.formatSmartspaceSubtitle(null,
+                "%1$d° warmer than today", "%1$d° cooler than today",
+                "Same as today", "High %1$d° · Low %2$d°"));
+        assertEquals("明天Xinzheng 3°C", tomorrow.formatSmartspaceTitle(
+                "明天%2$s %1$d°C", "明天 %1$d°C"));
+        assertEquals("比今天暖 3°", tomorrow.formatSmartspaceSubtitle(today,
+                "比今天暖 %1$d°", "比今天冷 %1$d°", "与今天温度相近", "最高 %1$d° · 最低 %2$d°"));
     }
 
     private static BreezyWeatherForecast complete(LocalDate date, long sourceAt) {

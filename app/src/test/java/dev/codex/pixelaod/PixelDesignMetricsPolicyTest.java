@@ -14,7 +14,7 @@ public final class PixelDesignMetricsPolicyTest {
     }
 
     @Test
-    public void cph2573WidthMatchesPixel27DesignScale() {
+    public void cph2573WidthMatchesDesignScale() {
         float expected = (538f / 160f) * (1440f / 1272f);
         assertEquals(expected,
                 PixelDesignMetricsPolicy.pixelsPerDesignDp(1440, 0), EPSILON);

@@ -44,6 +44,13 @@ final class PixelAodContentState {
                 context, surfaceVisible, allowWeatherAlerts, source);
     }
 
+    static ContextualAtAGlanceSelector.Selection selectContextualCard(Context context,
+            boolean surfaceVisible, boolean allowWeatherAlerts, boolean allowWeatherForecast,
+            String source) {
+        return PixelAodClockView.selectContextualCard(
+                context, surfaceVisible, allowWeatherAlerts, allowWeatherForecast, source);
+    }
+
     /**
      * Reconciles the contextual forecast cache with Breezy once the Pixel host has entered AOD presentation
      * inside the configured forecast window but arbitration has no card to render. The request is
@@ -53,6 +60,12 @@ final class PixelAodContentState {
             ContextualAtAGlanceCard selectedCard, String source) {
         if (context == null || !aodPresentationActive
                 || (selectedCard != null && selectedCard.isVisible())) {
+            return;
+        }
+        String sourceMode = SystemWeatherProvider.normalizeSourceMode(
+                PixelAodSettings.getString(context, PixelAodSettings.KEY_WEATHER_DATA_SOURCE,
+                        PixelAodSettings.WEATHER_DATA_SOURCE_AUTO));
+        if (PixelAodSettings.WEATHER_DATA_SOURCE_SYSTEM.equals(sourceMode)) {
             return;
         }
         boolean enabled = PixelAodSettings.getBoolean(context,

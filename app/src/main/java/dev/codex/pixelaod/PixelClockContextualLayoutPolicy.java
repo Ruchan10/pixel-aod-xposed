@@ -5,9 +5,15 @@ final class PixelClockContextualLayoutPolicy {
     private PixelClockContextualLayoutPolicy() {
     }
 
-    /** Pixel contextual forecast/alert/calendar is an AOD-only surface. */
+    /** Contextual forecast/alert/calendar is shown on both lockscreen and AOD. */
     static boolean contextualSurfaceEnabled(boolean dozing) {
-        return dozing;
+        return true;
+    }
+
+    /** Contextual forecast/alert/calendar is shown on lockscreen and AOD except immersed scene. */
+    static boolean contextualSurfaceEnabled(boolean dozing,
+            PixelClockPresentationModel.Scene scene) {
+        return scene != PixelClockPresentationModel.Scene.IMMERSED;
     }
 
     static boolean deferSmallAodContextualReveal(boolean transitionInProgress,
