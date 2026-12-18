@@ -30,6 +30,20 @@ An Xposed module that brings a Google Pixel–style Always-On Display (AOD) and 
 ./gradlew :app:assembleDebug
 ```
 
+## Roadmap / TODO
+
+### P1 — Core Android 17 Parity
+- [x] **Charging clock breathing animation**: Play the native 400ms variable-weight morph animation (`wght ±200`) on the clock when plugging in a charger.
+- [x] **Seamless 2-line forecast size transition**: Clone and animate `contextualTitleView` inside `PixelClockSizeTransitionLayer` during `LARGE ↔ SMALL` clock transitions.
+- [x] **Inline Next Alarm in Smartspace**: Display the upcoming alarm icon and time inline in the Smartspace date/weather row.
+- [x] **Estimated charging time remaining**: Show remaining time until full (and charging limit state) in the bottom battery indication.
+
+### P2 — Polish & Extended Features
+- [ ] **Lockscreen Smartspace tap actions**: Open Calendar / Weather when tapping the date, weather, or forecast card on the lockscreen.
+- [ ] **Per-digit minute transition animation**: Smooth horizontal digit translation when clock digit widths change.
+- [ ] **Flashlight Smartspace reminder & Lockscreen Owner Info**: Surface active flashlight reminder in Smartspace and optional system lockscreen owner text.
+- [ ] **AOD Promoted Notifications (Live Updates)**: Support Android 16/17 promoted live-update capsules between the clock and AOD notification icon row.
+
 ## Credits
 
 - **COUI Expressive (COE)** by [1-dot](https://github.com/1-dot) ([Telegram Group](https://t.me/couiexpressive)) — this project draws inspiration from COUI Expressive for its Pixel clock and in-display fingerprint (UDFPS) integration; special thanks to [1-dot](https://github.com/1-dot) for the original work.

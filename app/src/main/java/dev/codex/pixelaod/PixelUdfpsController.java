@@ -145,8 +145,36 @@ final class PixelUdfpsController {
     private static final Map<Object, String> LAST_PRESSED_CARRIER_LOGS = new WeakHashMap<>();
     private static final Map<ImageView, PixelUdfpsDimmedIconOverlay> DIMMED_OVERLAYS = new WeakHashMap<>();
     private static volatile WeakReference<Object> lastUiMech = new WeakReference<>(null);
+    private static volatile float lastObservedUdfpsIconTopOnScreenPx = Float.NaN;
 
     private PixelUdfpsController() {
+    }
+
+    static float lastObservedUdfpsIconTopOnScreenPx() {
+        return lastObservedUdfpsIconTopOnScreenPx;
+    }
+
+    private static void recordObservedUdfpsIconBounds(ImageView icon) {
+        if (icon == null || !icon.isAttachedToWindow()
+                || icon.getWidth() <= 0 || icon.getHeight() <= 0) {
+            return;
+        }
+        int[] location = new int[2];
+        try {
+            icon.getLocationOnScreen(location);
+        } catch (Throwable ignored) {
+            return;
+        }
+        float centerY = location[1] + icon.getHeight() / 2f;
+        if (centerY <= 0f) {
+            return;
+        }
+        float density = icon.getResources().getDisplayMetrics().density;
+        float visualHalfHeight = Math.min(icon.getHeight() / 2f, Math.max(1f, 40f * density));
+        float topPx = centerY - visualHalfHeight;
+        if (topPx > 0f) {
+            lastObservedUdfpsIconTopOnScreenPx = topPx;
+        }
     }
 
     static void install(ClassLoader classLoader) {
@@ -189,6 +217,7 @@ final class PixelUdfpsController {
                     if (icon.getVisibility() != View.VISIBLE) {
                         hideDimmedIconOverlay(icon);
                     } else {
+                        recordObservedUdfpsIconBounds(icon);
                         Object uiMech = lastUiMech.get();
                         if (uiMech != null && isReplacementEnabled(icon.getContext())) {
                             requestVisualState(icon.getContext(), uiMech,
@@ -871,6 +900,7 @@ final class PixelUdfpsController {
             hideDimmedIconOverlay(icon);
             return false;
         }
+        recordObservedUdfpsIconBounds(icon);
         float centerX = location[0] + width / 2f;
         float centerY = location[1] + height / 2f;
         if (centerX <= 0f || centerY <= 0f) {

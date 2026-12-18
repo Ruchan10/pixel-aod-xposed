@@ -9,6 +9,8 @@ final class PixelClockFontPolicy {
     static final int MIN_WEIGHT = 100;
     static final int MAX_WEIGHT = 800;
     static final long FIDGET_HALF_DURATION_MS = 250L;
+    static final long CHARGE_HALF_DURATION_MS = 400L;
+    static final int CHARGE_WEIGHT_DELTA = 200;
     static final float FIDGET_X1 = 0.26873f;
     static final float FIDGET_Y1 = 0f;
     static final float FIDGET_X2 = 0.45042f;
@@ -134,6 +136,69 @@ final class PixelClockFontPolicy {
                 + ", 'wdth' " + fidgetWidth
                 + ", 'ROND' " + clampedRoundness
                 + ", 'GRAD' 0, 'opsz' 144, 'slnt' 0";
+    }
+
+    static boolean shouldTriggerChargeAnimation(boolean hadBaseline, boolean wasPlugged,
+            boolean isPlugged) {
+        return hadBaseline && !wasPlugged && isPlugged;
+    }
+
+    static String chargeVariationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
+            float lockscreenWeight, float aodWeight, float width, float roundness) {
+        return chargeVariationFor(scene, dozing, lockscreenWeight, aodWeight, width, roundness,
+                false);
+    }
+
+    static String chargeVariationFor(PixelClockPresentationModel.Scene scene, boolean dozing,
+            float lockscreenWeight, float aodWeight, float width, float roundness,
+            boolean classic) {
+        int clampedLockscreenWeight = Math.max(MIN_WEIGHT,
+                Math.min(MAX_WEIGHT, Math.round(lockscreenWeight)));
+        int clampedAodWeight = Math.max(MIN_WEIGHT,
+                Math.min(MAX_WEIGHT, Math.round(aodWeight)));
+        int clampedWidth = Math.max(75, Math.min(125, Math.round(width)));
+        int clampedRoundness = Math.max(0, Math.min(100, Math.round(roundness)));
+        PixelClockPresentationModel.Scene normalized = scene == null
+                ? PixelClockPresentationModel.Scene.LARGE : scene;
+        boolean large = normalized == PixelClockPresentationModel.Scene.LARGE;
+        int opsz = large ? 144 : 96;
+        int restWeight;
+        int resolvedWidth;
+        if (classic) {
+            int baseWeight = dozing ? clampedAodWeight : clampedLockscreenWeight;
+            if (clampedLockscreenWeight == 500 && clampedAodWeight == 200
+                    && clampedWidth == 100 && clampedRoundness == 100) {
+                if (dozing) {
+                    restWeight = large ? 100 : 180;
+                } else {
+                    restWeight = large ? 450 : 500;
+                }
+            } else {
+                int smallOpticalCompensation = dozing ? 80 : 50;
+                restWeight = large
+                        ? baseWeight
+                        : Math.max(MIN_WEIGHT, Math.min(MAX_WEIGHT,
+                                baseWeight + smallOpticalCompensation));
+            }
+            resolvedWidth = clampedWidth;
+        } else {
+            restWeight = dozing ? clampedAodWeight : clampedLockscreenWeight;
+            resolvedWidth = dozing ? aodWidthFor(clampedWidth) : clampedWidth;
+        }
+        int chargeWeight;
+        if (dozing) {
+            chargeWeight = restWeight + CHARGE_WEIGHT_DELTA <= 900
+                    ? restWeight + CHARGE_WEIGHT_DELTA
+                    : Math.max(100, restWeight - CHARGE_WEIGHT_DELTA);
+        } else {
+            chargeWeight = restWeight - CHARGE_WEIGHT_DELTA >= 100
+                    ? restWeight - CHARGE_WEIGHT_DELTA
+                    : Math.min(900, restWeight + CHARGE_WEIGHT_DELTA);
+        }
+        return "'wght' " + chargeWeight
+                + ", 'wdth' " + resolvedWidth
+                + ", 'ROND' " + clampedRoundness
+                + ", 'GRAD' 0, 'opsz' " + opsz + ", 'slnt' 0";
     }
 
     static GlyphMode glyphMode(PixelClockPresentationModel.Scene scene, boolean dozing,

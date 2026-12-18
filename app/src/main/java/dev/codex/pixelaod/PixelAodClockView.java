@@ -1745,6 +1745,16 @@ public final class PixelAodClockView extends FrameLayout {
     }
 
     static boolean startPowerSavingNotificationAod(Context context, String source, String detail) {
+        return activatePowerSavingNotificationAod(context, source, detail, true);
+    }
+
+    /* Refreshes the transient brief-AOD window without re-invoking native showClock(0) animations. */
+    static boolean extendPowerSavingNotificationAod(Context context, String source, String detail) {
+        return activatePowerSavingNotificationAod(context, source, detail, false);
+    }
+
+    private static boolean activatePowerSavingNotificationAod(Context context, String source,
+            String detail, boolean requestNativeShow) {
         Context ctx = context != null ? context : appContext;
         if (ctx == null) return false;
         NativeAodAvailabilityAdapter.Decision nativeAod =
@@ -1757,7 +1767,7 @@ public final class PixelAodClockView extends FrameLayout {
         boolean started = startVendorTransientAodPresentation(
                 PowerSavingAodPolicy.NOTIFICATION_TRIGGER_TYPE, source, detail,
                 SystemClock.uptimeMillis(), currentAodLifecycleState(ctx));
-        if (started) {
+        if (started && requestNativeShow) {
             PowerSavingAodController.requestNotificationShow(source);
         }
         return started;
@@ -1769,7 +1779,10 @@ public final class PixelAodClockView extends FrameLayout {
             if (PowerSavingAodPolicy.NOTIFICATION_TRIGGER_TYPE.equals(briefAodTriggerType))
                 ended = clearBriefAodTriggerLocked();
         }
-        if (ended) refreshAodPolicyConsumers(source + "#power-saving-notification-ended");
+        if (ended) {
+            refreshAodPolicyConsumers(source + "#power-saving-notification-ended");
+            PowerSavingAodController.onPolicyChanged(source + "#power-saving-notification-ended");
+        }
     }
 
     private static boolean startVendorTransientAodPresentation(
@@ -2525,7 +2538,9 @@ public final class PixelAodClockView extends FrameLayout {
                     + " state={" + describeAodState(context) + "}");
             return new OosAodLifecycleAdapter.ModulePolicy(true, moduleEnabled, continuousAllowed,
                     true, "trigger-brief-display", displayMode, withinSchedule,
-                    true, chargingContinuous);
+                    true, shouldKeepDozeAliveForTriggerBrief(
+                            context, state, displayMode, nativeAod, vendorSuppression,
+                            chargingContinuous));
         }
         if (continuousAllowed) {
             return new OosAodLifecycleAdapter.ModulePolicy(true, moduleEnabled, true, false,
@@ -2555,6 +2570,26 @@ public final class PixelAodClockView extends FrameLayout {
                 + " state={" + describeAodState(context) + "}");
         return new OosAodLifecycleAdapter.ModulePolicy(false, moduleEnabled, false, false,
                 "native-aod-not-present", displayMode, withinSchedule, false);
+    }
+
+    private static boolean shouldKeepDozeAliveForTriggerBrief(Context context,
+            AodLifecycleState state, String displayMode,
+            NativeAodAvailabilityAdapter.Decision nativeAod,
+            VendorAmbientSuppressionCapabilities.Snapshot vendorSuppression,
+            boolean chargingContinuous) {
+        boolean notificationWindowAttached =
+                PixelPeekNotificationController.hasActiveNativeNotificationWindow();
+        boolean notificationBriefHold = notificationWindowAttached
+                && state != null && !state.interactive
+                && PowerSavingAodPolicy.NOTIFICATION_TRIGGER_TYPE.equals(state.triggerBriefType)
+                && PowerSavingAodPolicy.isNotificationEnhancementConfigured(
+                        PixelAodSettings.getBoolean(context,
+                                PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true),
+                        displayMode, nativeAod.configuredEligible,
+                        NativeOplusPeekSettingAdapter.isEnabled(context))
+                && !vendorSuppression.baseAodDenied();
+        return PowerSavingAodPolicy.shouldKeepNativeDozeAliveForPowerSaving(
+                chargingContinuous, notificationWindowAttached, notificationBriefHold);
     }
 
     private static boolean maybeStartNativeShortWakeTrigger(Context context, String source,

@@ -9,8 +9,11 @@ import java.util.Locale;
 final class PixelClockWidgetAvoidancePolicy {
     static final float MIN_WIDGET_TOP_RATIO = 0.42f;
     static final float MAX_WIDGET_TOP_RATIO = 0.78f;
+    static final float UDFPS_MIN_TOP_RATIO = 0.55f;
+    static final float UDFPS_MAX_TOP_RATIO = 0.90f;
     static final float MIN_CLOCK_TOP_DP = 96f;
     static final float WIDGET_CLEARANCE_DP = 16f;
+    static final float UDFPS_CLEARANCE_DP = 18f;
 
     private PixelClockWidgetAvoidancePolicy() {
     }
@@ -48,15 +51,29 @@ final class PixelClockWidgetAvoidancePolicy {
             float widgetTopPx,
             float minClockTopPx,
             float clearancePx) {
-        if (hostHeightPx <= 0f || Float.isNaN(widgetTopPx) || widgetTopPx <= 0f) {
+        return resolveBottomClearanceShiftUpPx(
+                hostHeightPx, clockTopPx, dateBottomPx, widgetTopPx,
+                MIN_WIDGET_TOP_RATIO, MAX_WIDGET_TOP_RATIO, minClockTopPx, clearancePx);
+    }
+
+    static float resolveBottomClearanceShiftUpPx(
+            float hostHeightPx,
+            float clockTopPx,
+            float stackBottomPx,
+            float obstacleTopPx,
+            float minObstacleTopRatio,
+            float maxObstacleTopRatio,
+            float minClockTopPx,
+            float clearancePx) {
+        if (hostHeightPx <= 0f || Float.isNaN(obstacleTopPx) || obstacleTopPx <= 0f) {
             return 0f;
         }
-        float minBand = hostHeightPx * MIN_WIDGET_TOP_RATIO;
-        float maxBand = hostHeightPx * MAX_WIDGET_TOP_RATIO;
-        if (widgetTopPx < minBand || widgetTopPx > maxBand) {
+        float minBand = hostHeightPx * minObstacleTopRatio;
+        float maxBand = hostHeightPx * maxObstacleTopRatio;
+        if (obstacleTopPx < minBand || obstacleTopPx > maxBand) {
             return 0f;
         }
-        float overlap = (dateBottomPx + Math.max(0f, clearancePx)) - widgetTopPx;
+        float overlap = (stackBottomPx + Math.max(0f, clearancePx)) - obstacleTopPx;
         if (overlap <= 0f) {
             return 0f;
         }

@@ -85,8 +85,17 @@ final class PowerSavingAodController {
     /** Called only at the vendor's actual energy-saving timeout callback. */
     static boolean shouldHoldNativeEnergySavingTimeout(Context context, String source) {
         Context ctx = context != null ? context : appContext;
-        return ctx != null && PixelAodClockView.shouldKeepPowerSavingAodVisibleForCharging(
+        if (ctx == null) {
+            return false;
+        }
+        boolean chargingVisible = PixelAodClockView.shouldKeepPowerSavingAodVisibleForCharging(
                 ctx, "energy-saving-timeout#" + source);
+        boolean notificationWindow = PixelPeekNotificationController.hasActiveNativeNotificationWindow();
+        boolean notificationVisible = notificationWindow
+                && PixelAodClockView.shouldKeepPowerSavingNotificationVisible(
+                        ctx, "energy-saving-timeout#" + source);
+        return PowerSavingAodPolicy.shouldHoldNativeEnergySavingTimeout(
+                chargingVisible, notificationWindow, notificationVisible);
     }
 
     static void onNativeEnergySavingTimeoutHeld(String source) {
@@ -210,6 +219,11 @@ final class PowerSavingAodController {
         if (hold) {
             showNative(source);
             PixelAodClockView.refreshNativeAodEligibility("charging-hold#" + source);
+            return;
+        }
+        if (PixelPeekNotificationController.hasActiveNativeNotificationWindow()
+                && PixelAodClockView.shouldKeepPowerSavingNotificationVisible(
+                        ctx, "reconcile#" + source)) {
             return;
         }
         // Eligibility alone must not reset the vendor deadline. Only restore native hide

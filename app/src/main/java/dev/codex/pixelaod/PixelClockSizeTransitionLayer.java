@@ -52,6 +52,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
     private TextView colonView;
     private TextView dateView;
     private TextView weatherView;
+    private TextView contextualTitleView;
     private TextView contextualView;
     private ImageView dateIconView;
     private ImageView weatherIconView;
@@ -96,6 +97,13 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
     SceneSnapshot capture(ViewGroup coordinateRoot, TextView clock, TextView date,
             TextView weather, View contextualContent, ImageView contextualIcon,
             TextView contextualText, int clockWeight, int infoWeight) {
+        return capture(coordinateRoot, clock, date, weather, contextualContent, null,
+                contextualIcon, contextualText, clockWeight, infoWeight);
+    }
+
+    SceneSnapshot capture(ViewGroup coordinateRoot, TextView clock, TextView date,
+            TextView weather, View contextualContent, TextView contextualTitle,
+            ImageView contextualIcon, TextView contextualText, int clockWeight, int infoWeight) {
         if (coordinateRoot == null || clock == null || clock.getVisibility() != View.VISIBLE) {
             return SceneSnapshot.EMPTY;
         }
@@ -112,15 +120,22 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         InfoSnapshot weatherSnapshot = captureInformation(weather, mapper);
         IconSnapshot dateIconSnapshot = captureCompoundIcon(date, mapper);
         IconSnapshot weatherIconSnapshot = captureCompoundIcon(weather, mapper);
-        InfoSnapshot contextualSnapshot = contextualContent != null
-                && contextualContent.getVisibility() == View.VISIBLE
+        boolean contextualVisible = contextualContent != null
+                && contextualContent.getVisibility() == View.VISIBLE;
+        InfoSnapshot contextualTitleSnapshot = contextualVisible
+                && contextualTitle != null
+                && contextualTitle.getVisibility() == View.VISIBLE
+                ? captureInformation(contextualTitle, contextualContent, mapper)
+                : InfoSnapshot.INVALID;
+        InfoSnapshot contextualSnapshot = contextualVisible
                 ? captureInformation(contextualText, contextualContent, mapper)
                 : InfoSnapshot.INVALID;
         IconSnapshot contextualIconSnapshot = captureImageIcon(contextualContent, contextualIcon,
                 mapper);
         return new SceneSnapshot(glyphs.digits, glyphs.colon, dateSnapshot, weatherSnapshot,
-                contextualSnapshot, dateIconSnapshot, weatherIconSnapshot, contextualIconSnapshot,
-                clock, date, weather, contextualContent, contextualText, clockWeight, infoWeight);
+                contextualTitleSnapshot, contextualSnapshot, dateIconSnapshot, weatherIconSnapshot,
+                contextualIconSnapshot, clock, date, weather, contextualContent, contextualTitle,
+                contextualText, clockWeight, infoWeight);
     }
 
     boolean prepare(SceneSnapshot source, String sourceTag) {
@@ -221,11 +236,17 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         if (shouldRetargetInformationCloneText(from.weather.text, to.weather.text, true)) {
             retargetInformationCloneIfTextMatches(weatherView, from.weather, to.weather);
         }
+        retargetInformationCloneIfTextMatches(contextualTitleView, from.contextualTitle,
+                to.contextualTitle);
         retargetInformationCloneIfTextMatches(contextualView, from.contextual, to.contextual);
         // Do not translate the live row.  Its parent may perform a second target-layout pass
         // while this transaction is still visible, which creates a distinct vertical movement
         // after the cloned clock/date/weather have already reached their endpoint.  The clone
         // keeps the icon and text in the same isolated coordinate system for the whole motion.
+        if (contextualTitleView == null && to.contextualTitle.valid) {
+            contextualTitleView = createInformationClone(to.contextualTitle.withAlpha(0f));
+            addView(contextualTitleView);
+        }
         if (contextualView == null && to.contextual.valid) {
             contextualView = createInformationClone(to.contextual.withAlpha(0f));
             addView(contextualView);
@@ -483,6 +504,10 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         if (weatherIconView != null) {
             addView(weatherIconView);
         }
+        contextualTitleView = createInformationClone(source.contextualTitle);
+        if (contextualTitleView != null) {
+            addView(contextualTitleView);
+        }
         contextualView = createInformationClone(source.contextual);
         if (contextualView != null) {
             addView(contextualView);
@@ -622,6 +647,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         }
         configureInfoBox(dateView, from.date, to.date);
         configureInfoBox(weatherView, from.weather, to.weather);
+        configureInfoBox(contextualTitleView, from.contextualTitle, to.contextualTitle);
         configureInfoBox(contextualView, from.contextual, to.contextual);
         configureIconBox(dateIconView, from.dateIcon, to.dateIcon);
         configureIconBox(weatherIconView, from.weatherIcon, to.weatherIcon);
@@ -759,6 +785,8 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
                 linearProgress, motionInterpolator);
         applyInfoFrame(dateView, from.date, to.date, motionProgress);
         applyFixedCellInfoFrame(weatherView, from.weather, to.weather, motionProgress);
+        applyInfoFrame(contextualTitleView, from.contextualTitle, to.contextualTitle,
+                motionProgress);
         applyInfoFrame(contextualView, from.contextual, to.contextual, motionProgress);
         applyIconFrame(dateIconView, from.dateIcon, to.dateIcon, motionProgress);
         applyIconFrame(weatherIconView, from.weatherIcon, to.weatherIcon, motionProgress);
@@ -1116,6 +1144,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
             lastAppliedInfoWeight = appliedInfoWeight;
             PixelAodTypography.applySharedClockTypeface(dateView, getContext(), appliedInfoWeight);
             PixelAodTypography.applySharedClockTypeface(weatherView, getContext(), appliedInfoWeight);
+            PixelAodTypography.applySharedClockTypeface(contextualTitleView, getContext(), appliedInfoWeight);
             PixelAodTypography.applySharedClockTypeface(contextualView, getContext(), appliedInfoWeight);
         }
     }
@@ -1167,6 +1196,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         applyTargetWeight(target.clockContent, clockWeight);
         applyTargetWeight(target.dateContent, infoWeight);
         applyTargetWeight(target.weatherContent, infoWeight);
+        applyTargetWeight(target.contextualTitleText, infoWeight);
         applyTargetWeight(target.contextualText, infoWeight);
         View targetView = target.clockContent != null ? target.clockContent
                 : target.dateContent != null ? target.dateContent : target.weatherContent;
@@ -1231,6 +1261,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         colonView = null;
         dateView = null;
         weatherView = null;
+        contextualTitleView = null;
         contextualView = null;
         dateIconView = null;
         weatherIconView = null;
@@ -1593,13 +1624,14 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
     static final class SceneSnapshot {
         static final SceneSnapshot EMPTY = new SceneSnapshot(null, null,
                 InfoSnapshot.INVALID, InfoSnapshot.INVALID, InfoSnapshot.INVALID,
-                IconSnapshot.INVALID, IconSnapshot.INVALID, IconSnapshot.INVALID,
-                null, null, null, null, null, 0, 0);
+                InfoSnapshot.INVALID, IconSnapshot.INVALID, IconSnapshot.INVALID,
+                IconSnapshot.INVALID, null, null, null, null, null, null, 0, 0);
 
         final GlyphSnapshot[] digits;
         final GlyphSnapshot colon;
         final InfoSnapshot date;
         final InfoSnapshot weather;
+        final InfoSnapshot contextualTitle;
         final InfoSnapshot contextual;
         final IconSnapshot dateIcon;
         final IconSnapshot weatherIcon;
@@ -1608,6 +1640,7 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
         final TextView dateContent;
         final TextView weatherContent;
         final View contextualContent;
+        final TextView contextualTitleText;
         final TextView contextualText;
         final int clockWeight;
         final int infoWeight;
@@ -1634,10 +1667,22 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
                 IconSnapshot weatherIcon, IconSnapshot contextualIcon, TextView clockContent,
                 TextView dateContent, TextView weatherContent, View contextualContent,
                 TextView contextualText, int clockWeight, int infoWeight) {
+            this(digits, colon, date, weather, InfoSnapshot.INVALID, contextual, dateIcon,
+                    weatherIcon, contextualIcon, clockContent, dateContent, weatherContent,
+                    contextualContent, null, contextualText, clockWeight, infoWeight);
+        }
+
+        SceneSnapshot(GlyphSnapshot[] digits, GlyphSnapshot colon, InfoSnapshot date,
+                InfoSnapshot weather, InfoSnapshot contextualTitle, InfoSnapshot contextual,
+                IconSnapshot dateIcon, IconSnapshot weatherIcon, IconSnapshot contextualIcon,
+                TextView clockContent, TextView dateContent, TextView weatherContent,
+                View contextualContent, TextView contextualTitleText, TextView contextualText,
+                int clockWeight, int infoWeight) {
             this.digits = digits;
             this.colon = colon;
             this.date = date != null ? date : InfoSnapshot.INVALID;
             this.weather = weather != null ? weather : InfoSnapshot.INVALID;
+            this.contextualTitle = contextualTitle != null ? contextualTitle : InfoSnapshot.INVALID;
             this.contextual = contextual != null ? contextual : InfoSnapshot.INVALID;
             this.dateIcon = dateIcon != null ? dateIcon : IconSnapshot.INVALID;
             this.weatherIcon = weatherIcon != null ? weatherIcon : IconSnapshot.INVALID;
@@ -1646,10 +1691,15 @@ final class PixelClockSizeTransitionLayer extends FrameLayout {
             this.dateContent = dateContent;
             this.weatherContent = weatherContent;
             this.contextualContent = contextualContent;
+            this.contextualTitleText = contextualTitleText;
             this.contextualText = contextualText;
             this.clockWeight = clockWeight;
             this.infoWeight = infoWeight;
             this.compact = colon != null && colon.element.alpha > 0.5f;
+        }
+
+        boolean hasContextualTitle() {
+            return contextualTitle != null && contextualTitle.valid;
         }
 
         boolean valid() {

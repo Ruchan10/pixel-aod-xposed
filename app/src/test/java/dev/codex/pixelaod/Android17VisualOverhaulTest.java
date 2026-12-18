@@ -116,4 +116,19 @@ public final class Android17VisualOverhaulTest {
         String clockView = source("PixelAodClockView");
         assertTrue(clockView.contains("new GoogleCalendarIconDrawable(color)"));
     }
+
+    @Test
+    public void hostWiresChargeBreathingInlineAlarmEtaAndTransitionTitleClone() throws Exception {
+        String host = source("PixelClockHostView");
+        assertTrue(host.contains("triggerChargeClockAnimation()"));
+        assertTrue(host.contains("PixelClockFontPolicy.CHARGE_HALF_DURATION_MS"));
+        assertTrue(host.contains("PixelNextAlarmPolicy.createDrawable"));
+        assertTrue(host.contains("PixelNextAlarmPolicy.ACTION_NEXT_ALARM_CLOCK_CHANGED"));
+        assertTrue(host.contains("computeChargeTimeRemaining()"));
+        assertTrue(host.contains("PixelBatteryStatusPolicy.EXTRA_CHARGING_STATUS"));
+
+        String transition = source("PixelClockSizeTransitionLayer");
+        assertTrue(transition.contains("contextualTitleView = createInformationClone"));
+        assertTrue(transition.contains("applyInfoFrame(contextualTitleView"));
+    }
 }

@@ -274,6 +274,8 @@ final class PixelAodHook {
     private static volatile String lastScreenOffStockSuppressionTrace;
     private static volatile long lastNativeAodTickStockSuppressionAt;
     private static volatile String lastNativeAodTickStockSuppressionTrace;
+    private static volatile WeakReference<Object> lastDreamService = new WeakReference<>(null);
+    private static volatile boolean dozeSuspendHeldForPeek;
 
     private PixelAodHook() {
     }
@@ -352,8 +354,28 @@ final class PixelAodHook {
     }
 
     static ViewGroup currentPixelPresentationHost() {
-        ViewGroup host = lastPixelHost.get();
-        return host != null ? host : lastShadeHost.get();
+        ViewGroup shadeHost = lastShadeHost.get();
+        ViewGroup pixelHost = lastPixelHost.get();
+        // Prefer NotificationShadeWindowView when it owns the primary display presentation so
+        // Peek overlays sit above AodBlackLayout (workshop_aod_anim_mock) and AodRootLayout.
+        if (shadeHost != null && shadeHost.isAttachedToWindow()
+                && PrimaryDisplayPolicy.isPrimary(shadeHost)
+                && (pixelHost == null || isAncestorOrSame(shadeHost, pixelHost)
+                || PixelClockPluginHostController.hasValidatedHost())) {
+            return shadeHost;
+        }
+        return pixelHost != null ? pixelHost : shadeHost;
+    }
+
+    private static boolean isAncestorOrSame(ViewGroup ancestor, View candidate) {
+        for (View current = candidate; current != null; ) {
+            if (current == ancestor) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
     }
     static void registerSettingsObserver(Context context) {
         if (context == null || !SETTINGS_OBSERVER_REGISTERED.compareAndSet(false, true)) {
@@ -2179,14 +2201,17 @@ final class PixelAodHook {
                     Context context = contextFromHookParam(param);
                     if (PowerSavingAodController.shouldHoldNativeEnergySavingTimeout(
                             context, source)) {
-                        boolean fingerprintHidden =
-                                hideFingerprintOnlyForPowerSavingChargingTimeout(context, source);
+                        boolean chargingHold = PixelAodClockView
+                                .shouldKeepPowerSavingAodVisibleForCharging(context, source);
+                        boolean fingerprintHidden = chargingHold
+                                && hideFingerprintOnlyForPowerSavingChargingTimeout(context, source);
                         PowerSavingAodController.onNativeEnergySavingTimeoutHeld(source);
                         // The vendor timeout itself remains scheduled and is allowed to fire.
                         // Suppress only the controller's message-3 full-AOD hide after preserving
                         // the fingerprint timeout endpoint.
                         param.setResult(null);
-                        PixelAodLog.i("held native energy-saving AOD display timeout while charging"
+                        PixelAodLog.i("held native energy-saving AOD display timeout reason="
+                                + (chargingHold ? "charging" : "notification-peek")
                                 + " source=" + source
                                 + " fingerprintHidden=" + fingerprintHidden);
                         return;
@@ -2900,8 +2925,20 @@ final class PixelAodHook {
                         || !(param.args[0] instanceof Integer)) {
                     return;
                 }
+                if (param.thisObject != null) {
+                    lastDreamService = new WeakReference<>(param.thisObject);
+                }
                 int requestedState = (Integer) param.args[0];
+                if (requestedState == Display.STATE_DOZE_SUSPEND
+                        && PowerSavingAodPolicy.shouldHoldDozeActiveForPeek(
+                                true, PixelPeekNotificationController.hasVisiblePixelPeekOverlay())) {
+                    param.args[0] = Display.STATE_DOZE;
+                    dozeSuspendHeldForPeek = true;
+                    PixelAodLog.i("held DreamService DOZE_SUSPEND during active Pixel peek");
+                    return;
+                }
                 if (requestedState != Display.STATE_OFF) {
+                    dozeSuspendHeldForPeek = false;
                     return;
                 }
                 Context context = contextFromHookParam(param);
@@ -2912,7 +2949,14 @@ final class PixelAodHook {
                     // The charging exception is deliberately narrow: keep the existing Dream
                     // in low-power DOZE_SUSPEND instead of accepting the vendor's terminal OFF.
                     // No wakeUp(), DisplayPowerController hook, panel/HBM call, or module timer.
-                    param.args[0] = Display.STATE_DOZE_SUSPEND;
+                    boolean holdDozeActive = PowerSavingAodPolicy.shouldHoldDozeActiveForPeek(
+                            true, PixelPeekNotificationController.hasVisiblePixelPeekOverlay());
+                    if (holdDozeActive) {
+                        param.args[0] = Display.STATE_DOZE;
+                    } else {
+                        param.args[0] = Display.STATE_DOZE_SUSPEND;
+                    }
+                    dozeSuspendHeldForPeek = holdDozeActive;
                     PowerSavingAodController.onNativeDozeScreenOffHeld(
                             "DreamService#setDozeScreenState(OFF)");
                     PixelAodLog.i("held DreamService AOD screen-off request while charging"
@@ -2936,6 +2980,33 @@ final class PixelAodHook {
             PixelAodLog.log("failed to hook DreamService#setDozeScreenState lifecycle observer",
                     t);
         }
+    }
+
+    static void releaseDozeSuspendHoldAfterPeek(String source) {
+        if (!dozeSuspendHeldForPeek) {
+            return;
+        }
+        dozeSuspendHeldForPeek = false;
+        MAIN.post(() -> {
+            if (PixelPeekNotificationController.hasVisiblePixelPeekOverlay()) {
+                return;
+            }
+            Context ctx = systemUiContext;
+            if (ctx == null || PixelAodClockView.isDeviceInteractive(ctx)
+                    || !PixelAodClockView.isAodActive()) {
+                return;
+            }
+            Object dream = lastDreamService.get();
+            if (dream instanceof DreamService) {
+                try {
+                    String methodName = "setDozeScreenState";
+                    Method setDozeState = DreamService.class.getMethod(methodName, int.class);
+                    setDozeState.invoke(dream, Display.STATE_DOZE_SUSPEND);
+                    PixelAodLog.i("restored DOZE_SUSPEND after peek source=" + source);
+                } catch (Throwable ignored) {
+                }
+            }
+        });
     }
 
     private static String classifyAodTriggerEvent(String source, String args) {

@@ -111,6 +111,8 @@ final class PixelClockHostView extends FrameLayout {
     private final TextView weekView;
     private final ImageView weatherIconView;
     private final TextView weatherView;
+    private final ImageView alarmIconView;
+    private final TextView alarmView;
     private final LinearLayout contextualGroup;
     private final TextView contextualTitleView;
     private final LinearLayout contextualSubtitleRow;
@@ -183,7 +185,11 @@ final class PixelClockHostView extends FrameLayout {
     private WallpaperManager.OnColorsChangedListener wallpaperColorsListener;
     private int lastBatteryLevel = -1;
     private PixelBatteryStatusPolicy.State lastBatteryState;
+    private long lastChargingTimeRemainingMillis = -1L;
+    private boolean batteryBaselineKnown;
+    private boolean lastBatteryPlugged;
     private boolean lastDndActive;
+    private String lastNextAlarmLabel = "";
     private int clockBaseWidth;
     private int designWidthPx;
     private String timeText = "0000";
@@ -216,6 +222,9 @@ final class PixelClockHostView extends FrameLayout {
     private List<Drawable> lastNotificationIcons = Collections.emptyList();
     private String appliedLargeSetFontFeature = "";
     private boolean fidgetInProgress;
+    private boolean chargeAnimationInProgress;
+    private PixelClockPresentationModel.Scene transientMorphScene;
+    private boolean transientMorphDozing;
     private final RectF largeClockHitBounds = new RectF();
 
     PixelClockHostView(Context context) {
@@ -277,6 +286,19 @@ final class PixelClockHostView extends FrameLayout {
         weatherGroup.addView(weatherIconView, weatherIconParams);
         weatherView = informationText(17f, 500, true);
         weatherGroup.addView(weatherView);
+        alarmIconView = new ImageView(context);
+        alarmIconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        alarmIconView.setImageDrawable(PixelNextAlarmPolicy.createDrawable(INFORMATION_COLOR));
+        alarmIconView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        alarmIconView.setVisibility(GONE);
+        LinearLayout.LayoutParams alarmIconParams = new LinearLayout.LayoutParams(
+                dp(PixelNextAlarmPolicy.ICON_SIZE_DP),
+                dp(PixelNextAlarmPolicy.ICON_SIZE_DP));
+        alarmIconParams.setMarginEnd(dp(PixelNextAlarmPolicy.ICON_END_GAP_DP));
+        weatherGroup.addView(alarmIconView, alarmIconParams);
+        alarmView = informationText(17f, 500, true);
+        alarmView.setVisibility(GONE);
+        weatherGroup.addView(alarmView);
 
         contextualGroup = new LinearLayout(context);
         contextualGroup.setOrientation(LinearLayout.VERTICAL);
@@ -391,6 +413,10 @@ final class PixelClockHostView extends FrameLayout {
                 String action = intent == null ? null : intent.getAction();
                 if (PixelDndIconPolicy.ACTION_INTERRUPTION_FILTER_CHANGED.equals(action)) {
                     refreshDndIcon(true);
+                    return;
+                }
+                if (PixelNextAlarmPolicy.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(action)) {
+                    refreshNextAlarm(true);
                     return;
                 }
                 if (PixelClockTimeTickPolicy.acceptsAction(action)) {
@@ -923,6 +949,7 @@ final class PixelClockHostView extends FrameLayout {
         dateView.setVisibility(TextUtils.isEmpty(dateView.getText()) ? GONE : VISIBLE);
         weekView.setVisibility(TextUtils.isEmpty(weekView.getText()) ? GONE : VISIBLE);
         weatherView.setVisibility(TextUtils.isEmpty(weatherView.getText()) ? GONE : VISIBLE);
+        updateAlarmIconLeadingGap();
         dateGroup.requestLayout();
         weatherGroup.requestLayout();
         updateAccessibilitySemantics();
@@ -941,6 +968,7 @@ final class PixelClockHostView extends FrameLayout {
         Drawable weatherIcon = PixelAodContentState.resolveWeatherIconDrawable(
                 getContext(), weather, Color.WHITE);
         refreshDndIcon(false);
+        refreshNextAlarm(false);
         setInformation(data.dateText, "", data.weatherText, weatherIcon);
         refreshContextualFromExistingAdapters(
                 (source == null ? "information-refresh" : source) + "#contextual",
@@ -1306,9 +1334,7 @@ final class PixelClockHostView extends FrameLayout {
                         presentation.dozing(), true);
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(reserveWeatherSlot);
-        boolean weatherVisible = reserveWeatherSlot
-                || weatherView.getVisibility() == VISIBLE
-                || weatherIconView.getVisibility() == VISIBLE;
+        boolean weatherVisible = reserveWeatherSlot || hasVisibleWeatherGroupRow();
         float weatherY = top + dateHeight
                 + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
         float contextualY = PixelClockContextualLayoutPolicy.contextualTop(
@@ -1341,11 +1367,27 @@ final class PixelClockHostView extends FrameLayout {
         return Math.max(0, height);
     }
 
+    private boolean hasVisibleWeatherGroupRow() {
+        return weatherView.getVisibility() == VISIBLE
+                || weatherIconView.getVisibility() == VISIBLE
+                || alarmView.getVisibility() == VISIBLE
+                || alarmIconView.getVisibility() == VISIBLE;
+    }
+
     private int stableCompactWeatherRowHeightPx(boolean reserveWeatherSlot) {
         int height = weatherView.getVisibility() == VISIBLE || reserveWeatherSlot
                 ? Math.max(0, weatherView.getLineHeight()) : 0;
+        if (alarmView.getVisibility() == VISIBLE) {
+            height = Math.max(height, Math.max(0, alarmView.getLineHeight()));
+        }
         if (weatherIconView.getVisibility() == VISIBLE) {
             ViewGroup.LayoutParams params = weatherIconView.getLayoutParams();
+            if (params != null) {
+                height = Math.max(height, Math.max(0, params.height));
+            }
+        }
+        if (alarmIconView.getVisibility() == VISIBLE) {
+            ViewGroup.LayoutParams params = alarmIconView.getLayoutParams();
             if (params != null) {
                 height = Math.max(height, Math.max(0, params.height));
             }
@@ -1639,8 +1681,14 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     void setBatteryState(int level, PixelBatteryStatusPolicy.State state) {
+        setBatteryState(level, state, -1L);
+    }
+
+    void setBatteryState(int level, PixelBatteryStatusPolicy.State state,
+            long chargingTimeRemainingMillis) {
         lastBatteryLevel = Math.max(0, Math.min(level, 100));
         lastBatteryState = state;
+        lastChargingTimeRemainingMillis = chargingTimeRemainingMillis;
         refreshBatteryText();
         updateAccessibilitySemantics();
         scheduleApplyTargets(false);
@@ -1652,7 +1700,8 @@ final class PixelClockHostView extends FrameLayout {
         }
         String nextText = lastBatteryLevel + "%"
                 + PixelBatteryStatusPolicy.suffix(lastBatteryState,
-                SystemPresentationLocalePolicy.resolveLocale(getContext()));
+                SystemPresentationLocalePolicy.resolveLocale(getContext()),
+                lastChargingTimeRemainingMillis);
         if (!TextUtils.equals(batteryView.getText(), nextText)) {
             batteryView.setText(nextText);
             batteryView.requestLayout();
@@ -1746,6 +1795,7 @@ final class PixelClockHostView extends FrameLayout {
         lastClockState = null;
         updateMonetColor();
         refreshDndIcon(false);
+        refreshNextAlarm(false);
         onTimeTick("attach");
         updateBattery(null);
         requestLayout();
@@ -1793,6 +1843,7 @@ final class PixelClockHostView extends FrameLayout {
         // dependent metric as a single geometry transaction.
         clockBaseWidth = 0;
         updateMonetColor();
+        refreshNextAlarm(false);
         refreshBatteryText();
         requestLayout();
         scheduleApplyTargets(false);
@@ -1824,6 +1875,7 @@ final class PixelClockHostView extends FrameLayout {
         setInformationTextSize(dateView, 17f);
         setInformationTextSize(weekView, 17f);
         setInformationTextSize(weatherView, 17f);
+        setInformationTextSize(alarmView, 17f);
         setInformationTextSize(contextualTitleView, 19f);
         setInformationTextSize(contextualView,
                 contextualSubtitleTextSizeDp(displayedContextual));
@@ -1849,6 +1901,14 @@ final class PixelClockHostView extends FrameLayout {
             params.height = dp(PixelClockGeometryPolicy.WEATHER_ICON_SLOT_DP);
             params.setMarginEnd(dp(PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP));
         }
+        ViewGroup.LayoutParams alarmIconParams = alarmIconView.getLayoutParams();
+        if (alarmIconParams instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) alarmIconParams;
+            params.width = dp(PixelNextAlarmPolicy.ICON_SIZE_DP);
+            params.height = dp(PixelNextAlarmPolicy.ICON_SIZE_DP);
+            params.setMarginEnd(dp(PixelNextAlarmPolicy.ICON_END_GAP_DP));
+        }
+        updateAlarmIconLeadingGap();
 
         applyContextualIconGeometry(displayedContextual);
         ViewGroup.LayoutParams contextualSubParams = contextualSubtitleRow.getLayoutParams();
@@ -1971,6 +2031,7 @@ final class PixelClockHostView extends FrameLayout {
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(PixelDndIconPolicy.ACTION_INTERRUPTION_FILTER_CHANGED);
+        filter.addAction(PixelNextAlarmPolicy.ACTION_NEXT_ALARM_CLOCK_CHANGED);
         try {
             getContext().registerReceiver(timeReceiver, filter);
             timeReceiverRegistered = true;
@@ -2027,11 +2088,38 @@ final class PixelClockHostView extends FrameLayout {
             boolean vendorFastCharge = batteryIntent != null
                     && (batteryIntent.getIntExtra("fastcharge_status", 0) > 0
                     || batteryIntent.getBooleanExtra("fastcharge_status", false));
+            int chargingPolicy = batteryIntent != null
+                    ? batteryIntent.getIntExtra(PixelBatteryStatusPolicy.EXTRA_CHARGING_STATUS,
+                    PixelBatteryStatusPolicy.CHARGING_POLICY_DEFAULT)
+                    : PixelBatteryStatusPolicy.CHARGING_POLICY_DEFAULT;
             PixelBatteryStatusPolicy.State batteryState = PixelBatteryStatusPolicy.resolve(
                     level, plugged, status, maxCurrentMicroAmps, maxVoltageMicroVolts,
-                    vendorFastCharge);
-            if (level != lastBatteryLevel || batteryState != lastBatteryState) {
-                setBatteryState(level, batteryState);
+                    vendorFastCharge, chargingPolicy);
+            long remainingMillis = -1L;
+            if (PixelBatteryStatusPolicy.isActivelyCharging(batteryState)
+                    && manager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    remainingMillis = manager.computeChargeTimeRemaining();
+                } catch (Throwable ignored) {
+                    remainingMillis = -1L;
+                }
+            }
+            boolean pluggedNow = plugged != 0;
+            boolean triggerChargeAnim = intent != null
+                    && PixelClockFontPolicy.shouldTriggerChargeAnimation(
+                    batteryBaselineKnown, lastBatteryPlugged, pluggedNow);
+            batteryBaselineKnown = true;
+            lastBatteryPlugged = pluggedNow;
+            boolean remainingChanged =
+                    PixelBatteryStatusPolicy.remainingTimeBucketMinutes(remainingMillis)
+                            != PixelBatteryStatusPolicy.remainingTimeBucketMinutes(
+                            lastChargingTimeRemainingMillis);
+            if (level != lastBatteryLevel || batteryState != lastBatteryState
+                    || remainingChanged) {
+                setBatteryState(level, batteryState, remainingMillis);
+            }
+            if (triggerChargeAnim) {
+                triggerChargeClockAnimation();
             }
         } catch (Throwable t) {
             PixelAodLog.log("Pixel host battery update failed", t);
@@ -2112,6 +2200,7 @@ final class PixelClockHostView extends FrameLayout {
     private void cancelRunningPropertyAnimations() {
         // Cancelled animations can stop between frames; their cached endpoints are not applied.
         fidgetInProgress = false;
+        chargeAnimationInProgress = false;
         appliedGlyphTargets.clear();
         appliedInformationTargets.clear();
         for (GlyphSet glyphSet : glyphSets) {
@@ -2299,7 +2388,7 @@ final class PixelClockHostView extends FrameLayout {
         float contextualGapPx;
         int contextualDateHeight = dateGroup.getMeasuredHeight();
         int contextualWeatherHeight = weatherGroup.getMeasuredHeight();
-        boolean contextualWeatherVisible = weatherView.getVisibility() == VISIBLE;
+        boolean contextualWeatherVisible = hasVisibleWeatherGroupRow();
         boolean rtl = isRtl();
         if (presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE) {
             float dozingScale = presentation.dozing() ? surface.scale : 1f;
@@ -2394,9 +2483,7 @@ final class PixelClockHostView extends FrameLayout {
                 contextualDateHeight = stableCompactDateRowHeightPx();
                 contextualWeatherHeight =
                         stableCompactWeatherRowHeightPx(reserveWeatherSlot);
-                contextualWeatherVisible = reserveWeatherSlot
-                        || weatherView.getVisibility() == VISIBLE
-                        || weatherIconView.getVisibility() == VISIBLE;
+                contextualWeatherVisible = reserveWeatherSlot || hasVisibleWeatherGroupRow();
             }
             weatherY = top + contextualDateHeight
                     + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
@@ -2717,8 +2804,7 @@ final class PixelClockHostView extends FrameLayout {
         float unliftedInfoTopPx = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(false);
-        boolean weatherVisible = weatherView.getVisibility() == VISIBLE
-                || weatherIconView.getVisibility() == VISIBLE;
+        boolean weatherVisible = hasVisibleWeatherGroupRow();
         float unliftedWeatherTopPx = unliftedInfoTopPx + dateHeight
                 + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
         float unliftedInfoBottomPx = Math.max(unliftedInfoTopPx + dateHeight,
@@ -2894,8 +2980,7 @@ final class PixelClockHostView extends FrameLayout {
         float unliftedInfoTopPx = getHeight() * compactInfoYRatio() + dp(compactInfoYOffsetDp());
         int dateHeight = stableCompactDateRowHeightPx();
         int weatherHeight = stableCompactWeatherRowHeightPx(false);
-        boolean weatherVisible = weatherView.getVisibility() == VISIBLE
-                || weatherIconView.getVisibility() == VISIBLE;
+        boolean weatherVisible = hasVisibleWeatherGroupRow();
         float unliftedWeatherTopPx = unliftedInfoTopPx + dateHeight
                 + dp(PixelClockGeometryPolicy.DATE_WEATHER_GAP_DP);
         float unliftedInfoBottomPx = Math.max(unliftedInfoTopPx + dateHeight,
@@ -3029,31 +3114,54 @@ final class PixelClockHostView extends FrameLayout {
 
     private float resolveLockscreenWidgetShiftUpPx(PixelClockGeometryPolicy.SurfaceTarget surface) {
         if (surface == null
-                || presentation.dozing()
                 || presentation.visualScene() != PixelClockPresentationModel.Scene.LARGE
                 || getWidth() <= 0
                 || getHeight() <= 0) {
             return 0f;
         }
-        float widgetTopPx = findVisibleLockscreenWidgetTopInHostPx();
-        if (Float.isNaN(widgetTopPx)) {
-            return 0f;
-        }
         float baseWidth = getWidth() * surface.baseWidthRatio;
+        float dozingScale = presentation.dozing() ? surface.scale : 1f;
         float scale = surface.scale;
         float clockTop = ((1f - scale) * (1.82f * baseWidth) / 2f)
                 + getHeight() * surface.topRatio + dp(surface.topDp);
-        float centeredGap = getHeight() * surface.topRatio;
-        float dateTop = getWidth() * surface.baseWidthRatio * largeInfoWidthMultiplier()
-                + centeredGap;
+        float centeredGap = ((1f - dozingScale) * (baseWidth * 1.82f) / 2f)
+                + getHeight() * surface.topRatio;
+        float dateTop = baseWidth * largeInfoWidthMultiplier() * dozingScale + centeredGap;
         float dateHeight = Math.max(dateGroup.getMeasuredHeight(), dp(26));
-        return PixelClockWidgetAvoidancePolicy.resolveVerticalShiftUpPx(
-                getHeight(),
-                clockTop,
-                dateTop + dateHeight,
-                widgetTopPx,
-                dp(PixelClockWidgetAvoidancePolicy.MIN_CLOCK_TOP_DP),
-                dp(PixelClockWidgetAvoidancePolicy.WIDGET_CLEARANCE_DP));
+        float stackBottom = dateTop + dateHeight;
+        ContextualAtAGlanceCard displayedContextual =
+                ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (displayedContextual.isVisible() && contextualGroup.getVisibility() == VISIBLE) {
+            float gapPx = displayedContextual.hasSubtitle()
+                    ? dp(14) : dp(PixelAodVisualStyle.LARGE_INFO_ROW_GAP_DP);
+            float contextualHeight = Math.max(contextualGroup.getMeasuredHeight(),
+                    contextualFallbackHeightPx(displayedContextual));
+            stackBottom += gapPx + contextualHeight;
+        }
+        float shiftUp = 0f;
+        if (!presentation.dozing()) {
+            float widgetTopPx = findVisibleLockscreenWidgetTopInHostPx();
+            if (!Float.isNaN(widgetTopPx)) {
+                shiftUp = Math.max(shiftUp, PixelClockWidgetAvoidancePolicy.resolveVerticalShiftUpPx(
+                        getHeight(), clockTop, stackBottom, widgetTopPx,
+                        dp(PixelClockWidgetAvoidancePolicy.MIN_CLOCK_TOP_DP),
+                        dp(PixelClockWidgetAvoidancePolicy.WIDGET_CLEARANCE_DP)));
+            }
+        }
+        float udfpsTopOnScreenPx = PixelUdfpsController.lastObservedUdfpsIconTopOnScreenPx();
+        if (!Float.isNaN(udfpsTopOnScreenPx)) {
+            int[] hostLoc = new int[2];
+            getLocationOnScreen(hostLoc);
+            float udfpsTopInHostPx = udfpsTopOnScreenPx - hostLoc[1];
+            shiftUp = Math.max(shiftUp,
+                    PixelClockWidgetAvoidancePolicy.resolveBottomClearanceShiftUpPx(
+                            getHeight(), clockTop, stackBottom, udfpsTopInHostPx,
+                            PixelClockWidgetAvoidancePolicy.UDFPS_MIN_TOP_RATIO,
+                            PixelClockWidgetAvoidancePolicy.UDFPS_MAX_TOP_RATIO,
+                            dp(PixelClockWidgetAvoidancePolicy.MIN_CLOCK_TOP_DP),
+                            dp(PixelClockWidgetAvoidancePolicy.UDFPS_CLEARANCE_DP)));
+        }
+        return shiftUp;
     }
 
     private float findVisibleLockscreenWidgetTopInHostPx() {
@@ -3622,6 +3730,15 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private void applyMorphStyle(boolean animate, long duration) {
+        if (!animate && (fidgetInProgress || chargeAnimationInProgress)
+                && transientMorphScene == presentation.visualScene()
+                && transientMorphDozing == presentation.dozing()) {
+            return;
+        }
+        if (fidgetInProgress || chargeAnimationInProgress) {
+            fidgetInProgress = false;
+            chargeAnimationInProgress = false;
+        }
         String variation = currentClockVariation(presentation.visualScene(),
                 presentation.dozing());
         int color = PixelClockVisualStylePolicy.clockColor(presentation.visualScene(),
@@ -3653,6 +3770,7 @@ final class PixelClockHostView extends FrameLayout {
         dateView.setShadowLayer(radius, 0f, dy, color);
         weekView.setShadowLayer(radius, 0f, dy, color);
         weatherView.setShadowLayer(radius, 0f, dy, color);
+        alarmView.setShadowLayer(radius, 0f, dy, color);
         contextualTitleView.setShadowLayer(radius, 0f, dy, color);
         contextualView.setShadowLayer(radius, 0f, dy, color);
     }
@@ -3793,6 +3911,42 @@ final class PixelClockHostView extends FrameLayout {
         }
     }
 
+    private void refreshNextAlarm(boolean scheduleTargets) {
+        String label = PixelNextAlarmPolicy.queryNextAlarmLabel(
+                getContext(), System.currentTimeMillis());
+        int desiredVisibility = TextUtils.isEmpty(label) ? GONE : VISIBLE;
+        if (TextUtils.equals(label, lastNextAlarmLabel)
+                && alarmView.getVisibility() == desiredVisibility
+                && alarmIconView.getVisibility() == desiredVisibility) {
+            return;
+        }
+        lastNextAlarmLabel = label == null ? "" : label;
+        alarmView.setText(lastNextAlarmLabel);
+        alarmView.setVisibility(desiredVisibility);
+        alarmIconView.setVisibility(desiredVisibility);
+        updateAlarmIconLeadingGap();
+        weatherGroup.requestLayout();
+        if (scheduleTargets) {
+            updateAccessibilitySemantics();
+            scheduleApplyTargets(false);
+        }
+    }
+
+    private void updateAlarmIconLeadingGap() {
+        ViewGroup.LayoutParams raw = alarmIconView.getLayoutParams();
+        if (!(raw instanceof LinearLayout.LayoutParams)) {
+            return;
+        }
+        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) raw;
+        boolean hasWeather = weatherView.getVisibility() == VISIBLE
+                || weatherIconView.getVisibility() == VISIBLE;
+        int desiredStart = hasWeather ? dp(PixelNextAlarmPolicy.GROUP_START_GAP_DP) : 0;
+        if (params.getMarginStart() != desiredStart) {
+            params.setMarginStart(desiredStart);
+            alarmIconView.setLayoutParams(params);
+        }
+    }
+
     private int resolveSystemColor(String name, int fallback) {
         try {
             int id = getResources().getIdentifier(name, "color", "android");
@@ -3871,9 +4025,11 @@ final class PixelClockHostView extends FrameLayout {
                 dateView.getText(), weekView.getText());
         updateSemanticUnit(dateGroup, !dateDescription.isEmpty(), dateDescription);
 
-        String weatherDescription = KeyguardAccessibilitySemantics.join(weatherView.getText());
+        String weatherDescription = KeyguardAccessibilitySemantics.join(
+                weatherView.getVisibility() == VISIBLE ? weatherView.getText() : "",
+                alarmView.getVisibility() == VISIBLE ? alarmView.getText() : "");
         updateSemanticUnit(weatherGroup,
-                weatherView.getVisibility() == VISIBLE && !weatherDescription.isEmpty(),
+                hasVisibleWeatherGroupRow() && !weatherDescription.isEmpty(),
                 weatherDescription);
 
         ContextualAtAGlanceCard contextualCard =
@@ -3949,6 +4105,7 @@ final class PixelClockHostView extends FrameLayout {
                 && presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE
                 && !isTransitionActive()
                 && !fidgetInProgress
+                && !chargeAnimationInProgress
                 && getVisibility() == VISIBLE
                 && getAlpha() > 0.5f
                 && !largeClockHitBounds.isEmpty()
@@ -3968,6 +4125,8 @@ final class PixelClockHostView extends FrameLayout {
         String peakVariation = currentLargeClockFidgetVariation();
         int color = PixelClockVisualStylePolicy.clockColor(
                 PixelClockPresentationModel.Scene.LARGE, false, monetColor, aodMonetColor);
+        transientMorphScene = PixelClockPresentationModel.Scene.LARGE;
+        transientMorphDozing = false;
         if (morphRuntime != null) {
             fidgetInProgress = true;
             final int[] remaining = new int[]{largeSet.digits.length};
@@ -4013,6 +4172,108 @@ final class PixelClockHostView extends FrameLayout {
         float roundness = PixelAodSettings.getFloat(getContext(),
                 PixelAodSettings.KEY_CLOCK_ROUNDNESS, PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS);
         return PixelClockFontPolicy.fidgetVariationFor(lockscreenWeight, width, roundness);
+    }
+
+    private void triggerChargeClockAnimation() {
+        if (!SystemAnimationScalePolicy.shouldAnimate(true)
+                || isTransitionActive()
+                || fidgetInProgress
+                || chargeAnimationInProgress
+                || getVisibility() != VISIBLE
+                || getAlpha() <= 0.5f) {
+            PixelAodLog.i("Pixel clock charge animation skipped"
+                    + " transition=" + isTransitionActive()
+                    + " fidget=" + fidgetInProgress
+                    + " chargeActive=" + chargeAnimationInProgress
+                    + " vis=" + getVisibility()
+                    + " alpha=" + getAlpha());
+            return;
+        }
+        PixelClockPresentationModel.Scene scene = presentation.visualScene();
+        boolean dozing = presentation.dozing();
+        transientMorphScene = scene;
+        transientMorphDozing = dozing;
+        String restVariation = currentClockVariation(scene, dozing);
+        String peakVariation = currentChargeClockVariation(scene, dozing);
+        int color = PixelClockVisualStylePolicy.clockColor(
+                scene, dozing, monetColor, aodMonetColor);
+        PixelAodLog.i("Pixel clock charge animation start scene=" + scene
+                + " dozing=" + dozing
+                + " morph=" + (morphRuntime != null)
+                + " rest=" + restVariation
+                + " peak=" + peakVariation);
+        if (morphRuntime != null) {
+            chargeAnimationInProgress = true;
+            boolean animateColon = scene != PixelClockPresentationModel.Scene.LARGE
+                    && largeSet.colon instanceof PixelClockMorphingGlyphView;
+            final int[] remaining = new int[]{0};
+            int startedCount = 0;
+            Runnable onPartFinished = () -> {
+                remaining[0]--;
+                if (remaining[0] <= 0) {
+                    chargeAnimationInProgress = false;
+                }
+            };
+            for (TextView digit : largeSet.digits) {
+                if (digit instanceof PixelClockMorphingGlyphView) {
+                    remaining[0]++;
+                    boolean started = ((PixelClockMorphingGlyphView) digit).playTransientMorph(
+                            peakVariation, restVariation, color,
+                            PixelClockFontPolicy.CHARGE_HALF_DURATION_MS, fidgetInterpolator,
+                            onPartFinished);
+                    if (started) {
+                        startedCount++;
+                    } else {
+                        remaining[0]--;
+                    }
+                }
+            }
+            if (animateColon) {
+                remaining[0]++;
+                boolean started = ((PixelClockMorphingGlyphView) largeSet.colon).playTransientMorph(
+                        peakVariation, restVariation, color,
+                        PixelClockFontPolicy.CHARGE_HALF_DURATION_MS, fidgetInterpolator,
+                        onPartFinished);
+                if (started) {
+                    startedCount++;
+                } else {
+                    remaining[0]--;
+                }
+            }
+            if (startedCount == 0 || remaining[0] <= 0) {
+                chargeAnimationInProgress = false;
+            }
+            return;
+        }
+        GlyphSet activeSet = activeGlyphSet();
+        if (activeSet == null) {
+            return;
+        }
+        chargeAnimationInProgress = true;
+        applyGlyphSetVariation(activeSet, peakVariation);
+        postDelayed(() -> {
+            if (presentation.visualScene() == scene && presentation.dozing() == dozing) {
+                applyGlyphSetVariation(activeSet, restVariation);
+            }
+            chargeAnimationInProgress = false;
+        }, PixelClockFontPolicy.CHARGE_HALF_DURATION_MS);
+    }
+
+    private String currentChargeClockVariation(PixelClockPresentationModel.Scene scene,
+            boolean dozing) {
+        float lockscreenWeight = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_LOCKSCREEN_WEIGHT,
+                PixelAodSettings.DEFAULT_LOCKSCREEN_WEIGHT);
+        float aodWeight = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_AOD_WEIGHT,
+                PixelAodSettings.DEFAULT_AOD_WEIGHT);
+        float width = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_CLOCK_WIDTH, PixelAodSettings.DEFAULT_CLOCK_WIDTH);
+        float roundness = PixelAodSettings.getFloat(getContext(),
+                PixelAodSettings.KEY_CLOCK_ROUNDNESS, PixelAodSettings.DEFAULT_CLOCK_ROUNDNESS);
+        return PixelClockFontPolicy.chargeVariationFor(
+                scene, dozing, lockscreenWeight, aodWeight, width, roundness,
+                isClassicClockStyle());
     }
 
     private void performLargeClockFidgetHaptics() {

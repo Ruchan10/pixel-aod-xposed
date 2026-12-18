@@ -224,6 +224,80 @@ final class PixelClockPluginHostController {
         });
     }
 
+    /**
+     * Ensures the primary ambient Pixel clock host is visible and in dozing state when a
+     * transient screen-off notification Peek activates (e.g. after Power Saving timeout or
+     * screen-off from an unlocked app where native ClockPlugin#render(AOD) has not fired).
+     */
+    static void ensureAmbientClockVisibleForPeek(String source) {
+        runOnMain(() -> {
+            if (PixelAodClockView.isPocketGuardActive()
+                    || PixelAodRuntimeState.isDirectGoneHandoffActive()) {
+                return;
+            }
+            HostRecord best = null;
+            for (HostRecord record : snapshotRecords()) {
+                if (record == null || record.host.getParent() != record.root
+                        || !PrimaryDisplayPolicy.isPrimary(record.root)) {
+                    continue;
+                }
+                if (best == null || record.generation > best.generation) {
+                    best = record;
+                }
+            }
+            if (best == null) {
+                return;
+            }
+            Context context = best.root.getContext();
+            if (context == null || PixelAodRuntimeState.isDeviceInteractive(context)) {
+                return;
+            }
+            if (!PixelAodClockView.shouldApplyModuleAodNow(context, source + "#peek-clock")) {
+                return;
+            }
+            boolean wasHidden = best.host.getVisibility() != View.VISIBLE;
+            boolean wasNotDozing = best.host.presentation() == null
+                    || !best.host.presentation().dozing();
+            best.suppressNativeDraw = true;
+            restoreHostAncestors(best, source + "#peek-clock");
+            suppressNativeVisuals(best);
+            if (wasNotDozing) {
+                PixelClockSemanticAdapter.Snapshot semantic =
+                        PixelClockSemanticAdapter.snapshot(context);
+                applySemanticData(best, semantic, source + "#peek-semantic");
+                PixelClockPresentationModel.AodContent content = semantic != null
+                        ? semantic.content : DEFAULT_AOD_CONTENT;
+                PixelClockPresentationModel ambientModel = new PixelClockPresentationModel(
+                        PixelClockPresentationModel.Scene.LARGE, true, true, content);
+                best.host.present(ambientModel, false, source + "#peek-wake");
+                best.host.onTimeTick(source + "#peek-wake");
+            }
+            if (wasHidden || wasNotDozing) {
+                best.host.setPrimaryVisible(true, source + "#peek-clock");
+                best.host.bringToFront();
+                PixelAodLog.i("restored ambient Pixel clock for active Peek"
+                        + " wasHidden=" + wasHidden
+                        + " wasNotDozing=" + wasNotDozing
+                        + " source=" + source);
+            }
+        });
+    }
+
+    static int peekForegroundBottomInWindow() {
+        HostRecord best = null;
+        for (HostRecord record : snapshotRecords()) {
+            if (record == null || record.host.getParent() != record.root
+                    || !PrimaryDisplayPolicy.isPrimary(record.root)
+                    || record.host.getWidth() <= 0 || record.host.getHeight() <= 0) {
+                continue;
+            }
+            if (best == null || record.generation > best.generation) {
+                best = record;
+            }
+        }
+        return best != null ? best.host.peekForegroundBottomInWindow() : 0;
+    }
+
     static int desiredLockscreenNotificationTopInWindowPx() {
         HostRecord best = null;
         for (HostRecord record : snapshotRecords()) {

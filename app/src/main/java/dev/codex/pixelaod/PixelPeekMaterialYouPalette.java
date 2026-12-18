@@ -16,6 +16,10 @@ final class PixelPeekMaterialYouPalette {
     private static final float LIGHT_AOD_SURFACE_SCALE = 0.538f;
     private static final int LIGHT_SURFACE_MIN_CHANNEL = 120;
     private static final int LIGHT_SURFACE_MAX_CHANNEL = 138;
+    static final int LIGHT_ICON_ON_DARK_BG = 0xffffffff;
+    static final int DARK_ICON_ON_LIGHT_BG = 0xff1c1f24;
+    private static final float LIGHT_ACCENT_LUMINANCE_THRESHOLD = 0.45f;
+    private static final float MIN_ICON_CONTRAST_RATIO = 3.0f;
 
     static final class CardColors {
         final int cardBackground;
@@ -102,6 +106,8 @@ final class PixelPeekMaterialYouPalette {
         int scaledSecondary = scaleRgb(secondaryPill, 0.90f);
         int pillBg = clampMaxChannelRange(
                 blendRgb(0xffc7d1dd, scaledSecondary, 0.35f), 195, 224);
+        int avatarBg = clampMaxChannelRange(
+                blendRgb(0xffb4c0ce, primaryAccent, 0.35f), 172, 198);
         int fallbackIcon = (primaryAccent & 0x00ffffff) != 0
                 ? (0xff000000 | (primaryAccent & 0x00ffffff)) : 0xff262d35;
         return new CardColors(
@@ -110,8 +116,63 @@ final class PixelPeekMaterialYouPalette {
                 0xff323840,
                 pillBg,
                 0xff262d35,
-                0xfff4f6f8,
+                avatarBg,
                 fallbackIcon);
+    }
+
+    static boolean isNearWhiteAchromatic(int color) {
+        int r = red(color);
+        int g = green(color);
+        int b = blue(color);
+        int min = Math.min(r, Math.min(g, b));
+        int max = Math.max(r, Math.max(g, b));
+        return min >= 235 && (max - min) <= 20;
+    }
+
+    static int resolveAvatarFallbackBackground(int accentColor, CardColors colors) {
+        if ((accentColor & 0x00ffffff) != 0 && !isNearWhiteAchromatic(accentColor)) {
+            return 0xff000000 | (accentColor & 0x00ffffff);
+        }
+        return colors != null ? colors.avatarFallbackBackground : FALLBACK_DARK_ACCENT;
+    }
+
+    static int resolveAvatarFallbackIconTint(int accentColor, CardColors colors) {
+        int bgColor = resolveAvatarFallbackBackground(accentColor, colors);
+        if ((accentColor & 0x00ffffff) != 0 && !isNearWhiteAchromatic(accentColor)) {
+            return relativeLuminance(bgColor) >= LIGHT_ACCENT_LUMINANCE_THRESHOLD
+                    ? DARK_ICON_ON_LIGHT_BG
+                    : LIGHT_ICON_ON_DARK_BG;
+        }
+        int preferred = colors != null ? colors.avatarFallbackIcon : LIGHT_ICON_ON_DARK_BG;
+        if (contrastRatio(bgColor, preferred) >= MIN_ICON_CONTRAST_RATIO) {
+            return preferred;
+        }
+        return relativeLuminance(bgColor) >= LIGHT_ACCENT_LUMINANCE_THRESHOLD
+                ? DARK_ICON_ON_LIGHT_BG
+                : LIGHT_ICON_ON_DARK_BG;
+    }
+
+    static float relativeLuminance(int color) {
+        float r = linearizeChannel(red(color));
+        float g = linearizeChannel(green(color));
+        float b = linearizeChannel(blue(color));
+        return (0.2126f * r) + (0.7152f * g) + (0.0722f * b);
+    }
+
+    static float contrastRatio(int colorA, int colorB) {
+        float lumA = relativeLuminance(colorA);
+        float lumB = relativeLuminance(colorB);
+        float lighter = Math.max(lumA, lumB);
+        float darker = Math.min(lumA, lumB);
+        return (lighter + 0.05f) / (darker + 0.05f);
+    }
+
+    private static float linearizeChannel(int channel) {
+        float srgb = clamp01(channel / 255f);
+        if (srgb <= 0.04045f) {
+            return srgb / 12.92f;
+        }
+        return (float) Math.pow((srgb + 0.055f) / 1.055f, 2.4f);
     }
 
     private static int dimLightSurfaceForAod(int neutralLight, int primaryAccent) {

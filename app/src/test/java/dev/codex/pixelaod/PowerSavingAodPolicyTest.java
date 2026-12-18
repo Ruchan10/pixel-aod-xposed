@@ -55,6 +55,22 @@ public class PowerSavingAodPolicyTest {
     }
 
     @Test
+    public void energySavingTimeoutAndDozeHoldCoverChargingAndActiveNotificationPeek() {
+        assertTrue(PowerSavingAodPolicy.shouldHoldNativeEnergySavingTimeout(true, false, false));
+        assertTrue(PowerSavingAodPolicy.shouldHoldNativeEnergySavingTimeout(false, true, true));
+        assertFalse(PowerSavingAodPolicy.shouldHoldNativeEnergySavingTimeout(false, true, false));
+        assertFalse(PowerSavingAodPolicy.shouldHoldNativeEnergySavingTimeout(false, false, true));
+
+        assertTrue(PowerSavingAodPolicy.shouldKeepNativeDozeAliveForPowerSaving(true, false, false));
+        assertTrue(PowerSavingAodPolicy.shouldKeepNativeDozeAliveForPowerSaving(false, true, true));
+        assertFalse(PowerSavingAodPolicy.shouldKeepNativeDozeAliveForPowerSaving(false, true, false));
+        assertFalse(PowerSavingAodPolicy.shouldKeepNativeDozeAliveForPowerSaving(false, false, true));
+        assertTrue(PowerSavingAodPolicy.shouldHoldDozeActiveForPeek(true, true));
+        assertFalse(PowerSavingAodPolicy.shouldHoldDozeActiveForPeek(true, false));
+        assertFalse(PowerSavingAodPolicy.shouldHoldDozeActiveForPeek(false, true));
+    }
+
+    @Test
     public void restoreNativeHideOnlyInEnergySaving() {
         assertTrue(PowerSavingAodPolicy.shouldReapplyNativeHide(
                 true, "energy-saving", true, false));

@@ -1,6 +1,7 @@
 package dev.codex.pixelaod;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -9,6 +10,7 @@ import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.Layout;
@@ -172,28 +174,53 @@ final class PixelPeekNotificationView extends View {
             preparedClassicIcon = cloneTintedIcon(current.appIcon, tint);
             return;
         }
-        if (current.badgeIcon != null) {
-            return;
-        }
         PixelPeekMaterialYouPalette.CardColors colors = lockedCardColors;
         if (colors == null) {
             return;
         }
-        boolean hasAccent = (current.accentColor & 0x00ffffff) != 0;
-        int iconTint = hasAccent ? 0xffffffff : colors.avatarFallbackIcon;
+        int iconTint = PixelPeekMaterialYouPalette.resolveAvatarFallbackIconTint(
+                current.accentColor, colors);
         preparedFallbackIcon = cloneTintedIcon(current.appIcon, iconTint);
     }
 
     private Drawable cloneTintedIcon(Drawable source, int tintColor) {
-        if (source == null) {
+        if (!isUsableDrawable(source)) {
             return null;
         }
-        Drawable copy = source.getConstantState() != null
-                ? source.getConstantState().newDrawable(getResources()).mutate()
-                : source.mutate();
+        Drawable copy = null;
+        try {
+            Drawable.ConstantState constantState = source.getConstantState();
+            if (constantState != null) {
+                copy = constantState.newDrawable();
+                if (copy == null) {
+                    copy = constantState.newDrawable(getResources());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (copy == null) {
+            copy = source;
+        }
+        copy = copy.mutate();
+        copy.setAlpha(255);
+        copy.setTintList(null);
+        copy.clearColorFilter();
         copy.setTint(tintColor);
         copy.setTintMode(PorterDuff.Mode.SRC_IN);
+        copy.setColorFilter(tintColor, PorterDuff.Mode.SRC_IN);
         return copy;
+    }
+
+    private static boolean isUsableDrawable(Drawable drawable) {
+        if (drawable == null) {
+            return false;
+        }
+        if (drawable instanceof BitmapDrawable) {
+            Bitmap bitmap = ((BitmapDrawable) drawable).getBitmap();
+            return bitmap != null && !bitmap.isRecycled()
+                    && bitmap.getWidth() > 0 && bitmap.getHeight() > 0;
+        }
+        return true;
     }
 
     void setCardTopPx(float cardTopPx) {
@@ -430,35 +457,46 @@ final class PixelPeekNotificationView extends View {
             PixelPeekMaterialYouPalette.CardColors colors, float left, float top,
             float centerX, float centerY, float size) {
         float radius = size * 0.5f;
-        if (current.badgeIcon != null) {
+        if (isUsableDrawable(current.badgeIcon)) {
             int save = canvas.save();
             avatarClipPath.reset();
             avatarClipPath.addCircle(centerX, centerY, radius, Path.Direction.CW);
             canvas.clipPath(avatarClipPath);
-            avatarFallbackPaint.setColor(colors.avatarFallbackBackground);
-            canvas.drawCircle(centerX, centerY, radius, avatarFallbackPaint);
             Drawable badge = current.badgeIcon;
             oldIconBounds.set(badge.getBounds());
-            badge.setBounds(Math.round(left), Math.round(top),
-                    Math.round(left + size), Math.round(top + size));
+            badge.setAlpha(255);
+            int intrinsicW = badge.getIntrinsicWidth();
+            int intrinsicH = badge.getIntrinsicHeight();
+            if (intrinsicW > 0 && intrinsicH > 0 && intrinsicW != intrinsicH) {
+                float scale = Math.max(size / intrinsicW, size / intrinsicH);
+                float drawW = intrinsicW * scale;
+                float drawH = intrinsicH * scale;
+                int bLeft = Math.round(centerX - (drawW * 0.5f));
+                int bTop = Math.round(centerY - (drawH * 0.5f));
+                badge.setBounds(bLeft, bTop,
+                        bLeft + Math.round(drawW), bTop + Math.round(drawH));
+            } else {
+                badge.setBounds(Math.round(left), Math.round(top),
+                        Math.round(left + size), Math.round(top + size));
+            }
             badge.draw(canvas);
             badge.setBounds(oldIconBounds);
             canvas.restoreToCount(save);
             return;
         }
-        boolean hasAccent = (current.accentColor & 0x00ffffff) != 0;
-        int bgColor = hasAccent
-                ? (0xff000000 | (current.accentColor & 0x00ffffff))
-                : colors.avatarFallbackBackground;
+        int bgColor = PixelPeekMaterialYouPalette.resolveAvatarFallbackBackground(
+                current.accentColor, colors);
         avatarFallbackPaint.setColor(bgColor);
         canvas.drawCircle(centerX, centerY, radius, avatarFallbackPaint);
-        Drawable icon = preparedFallbackIcon != null ? preparedFallbackIcon : current.appIcon;
-        if (icon != null) {
+        Drawable icon = isUsableDrawable(preparedFallbackIcon)
+                ? preparedFallbackIcon : current.appIcon;
+        if (isUsableDrawable(icon)) {
             float innerSize = dp(FALLBACK_INNER_ICON_DP);
             int iconLeft = Math.round(centerX - (innerSize * 0.5f));
             int iconTop = Math.round(centerY - (innerSize * 0.5f));
             int sizePx = Math.round(innerSize);
             oldIconBounds.set(icon.getBounds());
+            icon.setAlpha(255);
             icon.setBounds(iconLeft, iconTop, iconLeft + sizePx, iconTop + sizePx);
             icon.draw(canvas);
             icon.setBounds(oldIconBounds);

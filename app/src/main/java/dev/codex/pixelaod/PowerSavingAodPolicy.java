@@ -21,9 +21,21 @@ final class PowerSavingAodPolicy {
             boolean notificationWindowAttached, boolean displayAod) {
         return notificationWindowAttached || displayAod;
     }
+    static boolean shouldHoldNativeEnergySavingTimeout(boolean chargingVisible,
+            boolean notificationWindowAttached, boolean notificationBriefActive) {
+        return chargingVisible || (notificationWindowAttached && notificationBriefActive);
+    }
+    static boolean shouldKeepNativeDozeAliveForPowerSaving(boolean chargingContinuous,
+            boolean notificationWindowAttached, boolean notificationBriefActive) {
+        return chargingContinuous || (notificationWindowAttached && notificationBriefActive);
+    }
     static boolean shouldExtendNativeEnergySavingUpdateBudget(boolean chargingVisible,
             boolean notificationWindowAttached, boolean notificationBriefActive) {
         return chargingVisible || (notificationWindowAttached && notificationBriefActive);
+    }
+    static boolean shouldHoldDozeActiveForPeek(boolean requestingDozeSuspend,
+            boolean peekOverlayVisible) {
+        return requestingDozeSuspend && peekOverlayVisible;
     }
     static boolean shouldReapplyNativeHide(boolean nativeTimeoutHeld, String mode,
             boolean configured, boolean interactive) {

@@ -56,6 +56,8 @@ public final class PhaseTwoPlanBAndBugfixesTest {
                 "app/src/main/java/dev/codex/pixelaod/PixelPeekNotificationController.java");
         assertTrue(controller.contains("overlay.setTranslationZ(10_000f)"));
         assertTrue(controller.contains("PixelAodSettings.isClassicPeekStyle"));
+        assertTrue(controller.contains("ensureAmbientClockVisibleForPeek"));
+        assertTrue(controller.contains("extendPowerSavingNotificationAod"));
     }
 
     @Test

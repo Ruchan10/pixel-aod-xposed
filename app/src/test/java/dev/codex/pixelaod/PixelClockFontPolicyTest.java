@@ -57,6 +57,41 @@ public final class PixelClockFontPolicyTest {
     }
 
     @Test
+    public void chargeVariationBreathesWeightBy200WithoutChangingWidthOrRoundness() {
+        assertEquals(400L, PixelClockFontPolicy.CHARGE_HALF_DURATION_MS);
+        assertEquals("'wght' 300, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.LARGE, false, 500f, 200f, 100f, 100f));
+        assertEquals("'wght' 400, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, 500f, 200f, 100f, 100f));
+        assertEquals("'wght' 400, 'wdth' 85, 'ROND' 80, 'GRAD' 0, 'opsz' 96, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.SMALL, true, 500f, 200f, 100f, 80f));
+        // Light lockscreen weight breathes thicker instead of underflowing below 100.
+        assertEquals("'wght' 400, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.LARGE, false, 200f, 200f, 100f, 100f));
+        // Heavy AOD weight breathes lighter instead of overflowing above 900.
+        assertEquals("'wght' 600, 'wdth' 85, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, 500f, 800f, 100f, 100f));
+        // Classic style preserves wdth 100 on AOD.
+        assertEquals("'wght' 300, 'wdth' 100, 'ROND' 100, 'GRAD' 0, 'opsz' 144, 'slnt' 0",
+                PixelClockFontPolicy.chargeVariationFor(
+                        PixelClockPresentationModel.Scene.LARGE, true, 500f, 200f, 100f, 100f,
+                        true));
+    }
+
+    @Test
+    public void chargeAnimationTriggersOnlyOnUnpluggedToPluggedTransitionAfterBaseline() {
+        assertFalse(PixelClockFontPolicy.shouldTriggerChargeAnimation(false, false, true));
+        assertFalse(PixelClockFontPolicy.shouldTriggerChargeAnimation(true, true, true));
+        assertFalse(PixelClockFontPolicy.shouldTriggerChargeAnimation(true, true, false));
+        assertTrue(PixelClockFontPolicy.shouldTriggerChargeAnimation(true, false, true));
+    }
+
+    @Test
     public void informationVariationKeepsDefaultTextSquareButAllowsRoundedDateWeather() {
         assertEquals("'wght' 500, 'wdth' 100, 'ROND' 0, 'GRAD' 0, 'opsz' 18",
                 PixelClockFontPolicy.informationVariation(500, false));

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertEquals;
 
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import org.junit.Test;
 
@@ -53,6 +54,16 @@ public final class PixelClockSizeTransitionLayerTest {
                 "weatherIconView").getType());
         assertEquals(ImageView.class, declaredField(PixelClockSizeTransitionLayer.class,
                 "contextualIconView").getType());
+    }
+
+    @Test
+    public void givesTwoLineContextualTitleItsOwnTransitionCloneTrack() {
+        assertEquals(TextView.class, declaredField(PixelClockSizeTransitionLayer.class,
+                "contextualTitleView").getType());
+        assertEquals(TextView.class, declaredField(
+                PixelClockSizeTransitionLayer.SceneSnapshot.class,
+                "contextualTitleText").getType());
+        assertFalse(PixelClockSizeTransitionLayer.SceneSnapshot.EMPTY.hasContextualTitle());
     }
 
     @Test

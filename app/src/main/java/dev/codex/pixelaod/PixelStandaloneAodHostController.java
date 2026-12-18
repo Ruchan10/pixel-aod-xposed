@@ -128,6 +128,46 @@ final class PixelStandaloneAodHostController {
         });
     }
 
+    static void ensureAmbientClockVisibleForPeek(String source) {
+        runOnMain(() -> {
+            if (PixelAodClockView.isPocketGuardActive()
+                    || PixelAodRuntimeState.isDirectGoneHandoffActive()) {
+                return;
+            }
+            for (StandaloneRecord record : HOSTS.snapshot()) {
+                if (record == null || record.host.getParent() != record.root
+                        || !PrimaryDisplayPolicy.isPrimary(record.root)) {
+                    continue;
+                }
+                Context context = record.root.getContext();
+                if (context == null || PixelAodRuntimeState.isDeviceInteractive(context)
+                        || !PixelAodClockView.shouldApplyModuleAodNow(context,
+                                source + "#standalone-peek")) {
+                    continue;
+                }
+                if (record.host.getVisibility() != View.VISIBLE) {
+                    record.host.setPrimaryVisible(true, source + "#standalone-peek");
+                    record.host.bringToFront();
+                }
+            }
+        });
+    }
+
+    static int peekForegroundBottomInWindow() {
+        StandaloneRecord best = null;
+        for (StandaloneRecord record : HOSTS.snapshot()) {
+            if (record == null || record.host.getParent() != record.root
+                    || !PrimaryDisplayPolicy.isPrimary(record.root)
+                    || record.host.getWidth() <= 0 || record.host.getHeight() <= 0) {
+                continue;
+            }
+            if (best == null || record.generation > best.generation) {
+                best = record;
+            }
+        }
+        return best != null ? best.host.peekForegroundBottomInWindow() : 0;
+    }
+
     static boolean drawAodIntoNativePeekSurface(
             Canvas canvas, View nativeSurface, String source) {
         if (canvas == null || nativeSurface == null) {

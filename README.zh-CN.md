@@ -30,6 +30,20 @@
 ./gradlew :app:assembleDebug
 ```
 
+## 待办计划（TODO）
+
+### P1 — Android 17 核心对齐
+- [x] **插电时钟字重呼吸动画**：插入充电器时触发原生 `400ms` 可变字重往返动画（`wght ±200`）。
+- [x] **双行明日天气大小时钟无缝过渡**：在 `PixelClockSizeTransitionLayer` 的 `LARGE ↔ SMALL` 切换层中克隆并动画化 `contextualTitleView`。
+- [x] **Smartspace 内联下一个闹钟**：在日期/天气行内联显示即将到来的闹钟图标与时间。
+- [x] **底部充电预计剩余充满时间**：在底部电量状态中接入预计充满时间与限充保护文案。
+
+### P2 — 细节完善与进阶特性
+- [ ] **锁屏 Smartspace 点击跳转**：锁屏点击日期、天气或明日天气预报可跳转对应日历/天气应用。
+- [ ] **分钟跳字逐位平滑位移动画**：时间数字宽度变化时实现原生逐位平滑滑动过渡。
+- [ ] **手电筒开启 Smartspace 提醒与锁屏机主签名**：在主渲染器中接入开启手电筒提示与系统 `OwnerInfo` 锁屏签名。
+- [ ] **AOD 实时活动胶囊（Live Updates）**：支持 Android 16/17 实时进度通知在时钟与通知图标行之间展示。
+
 ## 致谢
 
 - **COUI Expressive（COE）**，作者 [1-dot](https://github.com/1-dot)（[Telegram 群组](https://t.me/couiexpressive)）——本模块在 Pixel 时钟与屏下指纹（UDFPS）等实现上借鉴了 COUI Expressive 的思路与设计，特此感谢原作者 [1-dot](https://github.com/1-dot)。

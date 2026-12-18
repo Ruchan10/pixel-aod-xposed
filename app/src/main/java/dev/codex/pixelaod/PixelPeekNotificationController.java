@@ -2,10 +2,16 @@ package dev.codex.pixelaod;
 
 import android.animation.Animator;
 import android.app.Notification;
+import android.app.Person;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import android.text.Layout;
@@ -370,6 +376,7 @@ final class PixelPeekNotificationController {
             overlay.animate().cancel();
         }
         overlay.setAlpha(1f);
+        ActiveClockRendererController.ensureAmbientClockVisibleForPeek("PixelPeek#" + source);
         layoutOverlayToHost(host, overlay);
         ActiveClockRendererController.onPixelPeekOverlayChanged("PixelPeek#" + source);
         positionOverlayBelowAmbientContent(host, overlay, source + "#initial");
@@ -411,7 +418,8 @@ final class PixelPeekNotificationController {
         int[] hostLocation = new int[2];
         host.getLocationInWindow(hostLocation);
         int ambientBottomWindow = clockHost != null
-                ? clockHost.peekForegroundBottomInWindow() : 0;
+                ? clockHost.peekForegroundBottomInWindow()
+                : ActiveClockRendererController.peekForegroundBottomInWindow();
         float ambientBottomLocal = Math.max(0f, ambientBottomWindow - hostLocation[1]);
         float density = host.getResources().getDisplayMetrics().density;
         float top = PixelPeekGeometryPolicy.resolveCardTopPx(
@@ -459,6 +467,9 @@ final class PixelPeekNotificationController {
         state.bypassDefer = false;
         PixelPeekNotificationView overlay = state.overlay.get();
         removeOverlay(overlay);
+        if (!hasVisiblePixelPeekOverlay()) {
+            PixelAodHook.releaseDozeSuspendHoldAfterPeek("PixelPeek#" + source);
+        }
         state.powerSavingAodStarted = false;
         if (!hasActiveNativeNotificationWindow()) {
             PixelAodClockView.endPowerSavingNotificationAod("PixelPeek#" + source);
@@ -495,7 +506,8 @@ final class PixelPeekNotificationController {
             // non-avatar notifications, or the public conversation/large avatar when unredacted.
             Drawable icon = loadNotificationSmallIcon(nativeView, sbn);
             Notification notification = sbn.getNotification();
-            Drawable badgeIcon = loadSafeConversationOrLargeIcon(nativeView, notification, message);
+            Drawable badgeIcon = loadSafeConversationOrLargeIcon(
+                    nativeView, sbn, notification, message);
             long postTimeMillis = resolveNotificationTimestamp(sbn, notification);
             boolean alerting = isAlertingNotification(sbn, notification);
             int accentColor = notification != null ? notification.color : 0;
@@ -509,8 +521,45 @@ final class PixelPeekNotificationController {
         }
     }
 
+    static boolean isUnredactedVendorMessage(CharSequence vendorSafeMessage,
+            CharSequence rawExtraText, CharSequence rawBigText) {
+        if (vendorSafeMessage == null) {
+            return false;
+        }
+        String safeMsg = vendorSafeMessage.toString().trim();
+        if (safeMsg.isEmpty()) {
+            return false;
+        }
+        return matchesUnredactedText(safeMsg, rawExtraText)
+                || matchesUnredactedText(safeMsg, rawBigText);
+    }
+
+    private static boolean matchesUnredactedText(String safeMsg, CharSequence rawCandidate) {
+        if (rawCandidate == null) {
+            return false;
+        }
+        String raw = rawCandidate.toString().trim();
+        if (raw.isEmpty()) {
+            return false;
+        }
+        if (safeMsg.equals(raw)) {
+            return true;
+        }
+        String trimmedEllipsis = safeMsg;
+        if (trimmedEllipsis.endsWith("\u2026")) {
+            trimmedEllipsis = trimmedEllipsis.substring(0, trimmedEllipsis.length() - 1).trim();
+        } else if (trimmedEllipsis.endsWith("...")) {
+            trimmedEllipsis = trimmedEllipsis.substring(0, trimmedEllipsis.length() - 3).trim();
+        }
+        if (trimmedEllipsis.length() >= 4 && raw.startsWith(trimmedEllipsis)) {
+            return true;
+        }
+        return raw.length() >= 4 && safeMsg.endsWith(raw);
+    }
+
     private static Drawable loadSafeConversationOrLargeIcon(View nativeView,
-            Notification notification, CharSequence vendorSafeMessage) {
+            StatusBarNotification sbn, Notification notification,
+            CharSequence vendorSafeMessage) {
         if (nativeView == null || notification == null) {
             return null;
         }
@@ -518,25 +567,53 @@ final class PixelPeekNotificationController {
             if (notification.extras == null || vendorSafeMessage == null) {
                 return null;
             }
-            String safeMsg = vendorSafeMessage.toString().trim();
-            if (safeMsg.isEmpty()) {
-                return null;
-            }
             CharSequence rawText = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
-            String rawTrimmed = rawText != null ? rawText.toString().trim() : "";
+            CharSequence rawBigText = notification.extras.getCharSequence(
+                    Notification.EXTRA_BIG_TEXT);
             // Only load contact/large imagery when OPlus kept the body unredacted.
-            if (rawTrimmed.isEmpty() || !safeMsg.equals(rawTrimmed)) {
+            if (!isUnredactedVendorMessage(vendorSafeMessage, rawText, rawBigText)) {
                 return null;
             }
-            Icon largeIcon = notification.getLargeIcon();
-            if (largeIcon == null) {
+            Icon avatarIcon = notification.getLargeIcon();
+            if (avatarIcon == null) {
+                avatarIcon = extractMessagingSenderIcon(notification.extras);
+            }
+            if (avatarIcon == null) {
                 return null;
             }
-            Drawable loaded = largeIcon.loadDrawable(nativeView.getContext());
-            return cloneDrawable(loaded, nativeView);
+            Drawable loaded = loadIconWithPackageFallback(
+                    nativeView.getContext(), sbn != null ? sbn.getPackageName() : null, avatarIcon);
+            Drawable cloned = cloneDrawable(loaded, nativeView);
+            return isUsableDrawable(cloned) ? cloned : null;
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static Icon extractMessagingSenderIcon(Bundle extras) {
+        if (extras == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return null;
+        }
+        try {
+            Parcelable[] messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+            if (messages != null) {
+                for (int i = messages.length - 1; i >= 0; i--) {
+                    if (!(messages[i] instanceof Bundle)) {
+                        continue;
+                    }
+                    Bundle msg = (Bundle) messages[i];
+                    Parcelable personParcel = msg.getParcelable("sender_person");
+                    if (personParcel instanceof Person) {
+                        Icon personIcon = ((Person) personParcel).getIcon();
+                        if (personIcon != null) {
+                            return personIcon;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static long resolveNotificationTimestamp(StatusBarNotification sbn,
@@ -579,11 +656,53 @@ final class PixelPeekNotificationController {
         try {
             Drawable.ConstantState constantState = drawable.getConstantState();
             if (constantState != null) {
-                return constantState.newDrawable(nativeView.getResources()).mutate();
+                Drawable cloned = constantState.newDrawable();
+                if (cloned == null && nativeView != null) {
+                    cloned = constantState.newDrawable(nativeView.getResources());
+                }
+                if (cloned != null) {
+                    return cloned.mutate();
+                }
             }
         } catch (Throwable ignored) {
         }
+        return drawable.mutate();
+    }
+
+    private static Drawable loadIconWithPackageFallback(Context context, String packageName,
+            Icon icon) {
+        if (context == null || icon == null) {
+            return null;
+        }
+        Drawable drawable = null;
+        if (packageName != null && !packageName.isEmpty()) {
+            try {
+                Context pkgContext = context.createPackageContext(
+                        packageName, Context.CONTEXT_IGNORE_SECURITY);
+                drawable = icon.loadDrawable(pkgContext);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (drawable == null) {
+            try {
+                drawable = icon.loadDrawable(context);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
         return drawable;
+    }
+
+    private static boolean isUsableDrawable(Drawable drawable) {
+        if (drawable == null) {
+            return false;
+        }
+        if (drawable instanceof BitmapDrawable) {
+            Bitmap bitmap = ((BitmapDrawable) drawable).getBitmap();
+            return bitmap != null && !bitmap.isRecycled()
+                    && bitmap.getWidth() > 0 && bitmap.getHeight() > 0;
+        }
+        return true;
     }
 
     private static Drawable loadNotificationSmallIcon(View nativeView, StatusBarNotification sbn) {
@@ -594,28 +713,30 @@ final class PixelPeekNotificationController {
             Notification notification = sbn.getNotification();
             Icon smallIcon = notification != null ? notification.getSmallIcon() : null;
             if (smallIcon == null) {
-                PixelAodLog.log("Pixel peek notification smallIcon unavailable pkg="
+                PixelAodLog.i("Pixel peek notification smallIcon unavailable pkg="
                         + sbn.getPackageName() + " key=" + sbn.getKey());
                 return null;
             }
-            Drawable drawable = smallIcon.loadDrawable(nativeView.getContext());
-            if (drawable == null) {
-                PixelAodLog.log("Pixel peek notification smallIcon drawable missing pkg="
+            Drawable drawable = loadIconWithPackageFallback(
+                    nativeView.getContext(), sbn.getPackageName(), smallIcon);
+            if (!isUsableDrawable(drawable)) {
+                PixelAodLog.i("Pixel peek notification smallIcon drawable unusable pkg="
                         + sbn.getPackageName() + " key=" + sbn.getKey());
                 return null;
             }
             Drawable result = cloneDrawable(drawable, nativeView);
-            if (result == null) {
+            if (!isUsableDrawable(result)) {
                 return null;
             }
             // Keep the notification's native smallIcon artwork exactly as supplied. The Peek
             // card must not recolor it with Material/Monet accent, and must never substitute the
             // launcher/application icon from OPlus' mIncomingNotiPaint.mDrawable.
+            result.setAlpha(255);
             result.setTintList(null);
             result.clearColorFilter();
             PixelAodLog.log("Pixel peek icon source=notification-smallIcon tint=none pkg="
                     + sbn.getPackageName() + " key=" + sbn.getKey()
-                    + " iconType=" + (android.os.Build.VERSION.SDK_INT >= 28
+                    + " iconType=" + (Build.VERSION.SDK_INT >= 28
                             ? smallIcon.getType() : -1));
             return result;
         } catch (Throwable t) {
@@ -886,7 +1007,7 @@ final class PixelPeekNotificationController {
                         "updateReceiveNotification", StatusBarNotification.class);
                 updateMethod.invoke(nativeView, sbn);
                 if (state.powerSavingAodStarted) {
-                    PixelAodClockView.startPowerSavingNotificationAod(
+                    PixelAodClockView.extendPowerSavingNotificationAod(
                             context,
                             "PixelPeek#" + source + "#consecutive",
                             "key=" + sbn.getKey() + ",pkg=" + sbn.getPackageName());

@@ -44,6 +44,19 @@ final class ActiveClockRendererController {
         PixelStandaloneAodHostController.onPixelPeekOverlayChanged(source);
     }
 
+    static void ensureAmbientClockVisibleForPeek(String source) {
+        PixelClockPluginHostController.ensureAmbientClockVisibleForPeek(source);
+        PixelStandaloneAodHostController.ensureAmbientClockVisibleForPeek(source);
+    }
+
+    static int peekForegroundBottomInWindow() {
+        int pluginBottom = PixelClockPluginHostController.peekForegroundBottomInWindow();
+        if (pluginBottom > 0) {
+            return pluginBottom;
+        }
+        return PixelStandaloneAodHostController.peekForegroundBottomInWindow();
+    }
+
     static int desiredLockscreenNotificationTopInWindowPx() {
         return PixelClockPluginHostController.desiredLockscreenNotificationTopInWindowPx();
     }
