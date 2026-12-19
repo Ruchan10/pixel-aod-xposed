@@ -76,42 +76,42 @@ public class OplusFluidCapsuleLiveUpdateAdapterTest {
         PixelAodLiveUpdatePolicy.LiveUpdateData data =
                 OplusFluidCapsuleLiveUpdateAdapter.parseCapsuleTexts(
                         "268451943", Collections.singletonList("01:15"), "Timer", null, 1000L);
-        assertEquals("_Timer_", data.title);
-        assertEquals("_2m_", data.shortCriticalText);
+        assertEquals("Timer", data.title);
+        assertEquals("2m", data.shortCriticalText);
     }
 
     @Test
     public void extractServiceIdParsesAmpersandSeedlingCallbackIds() {
-        assertEquals("_268451943_", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
-                "_268451943&261057777956242_141#seedling_client_notification_"));
-        assertEquals("_268451943_", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
-                _"_CapsuleItemView(268451943&123#456)"));
-        assertEquals("_268451943_", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
-                "_268451943,meta_"));
+        assertEquals("268451943", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
+                "268451943&261057777956242_141#seedling_client_notification"));
+        assertEquals("268451943", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
+                "CapsuleItemView(268451943&123#456)"));
+        assertEquals("268451943", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
+                "268451943,meta"));
     }
 
     @Test
     public void extractJsonFromCallbackBytesHandlesDirectAndWrappedPayloads() {
-        String timerJson = "{\__"_timer_minute_\__":\__"_02_\__",\__"_timer_second_\__":\__"_58_\__"}";
-        String direct = "_prefix_\_u0000_" + timerJson + "__\_u0001suffix_";
+        String timerJson = "{\"timer_minute\":\"02\",\"timer_second\":\"58\"}";
+        String direct = "prefix\u0000" + timerJson + "\u0001suffix";
         assertEquals(timerJson, OplusFluidCapsuleLiveUpdateAdapter.extractJsonFromCallbackBytes(
                 direct.getBytes(StandardCharsets.UTF_8)));
 
-        String nestedWrapper = "{\__"_meta_\__":{\__"_id_\__":1},\__"_data_\__":" + timerJson + "}";
+        String nestedWrapper = "{\"meta\":{\"id\":1},\"data\":" + timerJson + "}";
         assertEquals(timerJson, OplusFluidCapsuleLiveUpdateAdapter.extractJsonFromCallbackBytes(
                 nestedWrapper.getBytes(StandardCharsets.UTF_8)));
 
         String reversedB64 = new StringBuilder(
                 Base64.getEncoder().encodeToString(timerJson.getBytes(StandardCharsets.UTF_8)))
                 .reverse().toString();
-        String wrapped = _"_header,yyy##" + reversedB64 + _"_xxx[sdk:123]";
+        String wrapped = "header,yyy##" + reversedB64 + "xxx[sdk:123]";
         assertEquals(timerJson, OplusFluidCapsuleLiveUpdateAdapter.extractJsonFromCallbackBytes(
                 wrapped.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test
     public void decodeReversedBase64PayloadRecoversJson() {
-        String json = "{\__"_timer_minute_\__":\__"_04_\__",\__"_timer_second_\__":\__"_12_\__"}";
+        String json = "{\"timer_minute\":\"04\",\"timer_second\":\"12\"}";
         String reversed = new StringBuilder(
                 Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8)))
                 .reverse().toString();

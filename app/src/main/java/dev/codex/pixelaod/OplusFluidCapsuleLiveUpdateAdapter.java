@@ -394,7 +394,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     private static void hookChannelServerProvider() {
         try {
-            ModernHookBridge.hookAfter(ContentProvider.class, "_call_", param -> {
+            ModernHookBridge.hookAfter(ContentProvider.class, "call", param -> {
                 if (param.args == null || param.args.length < 4) {
                     return;
                 }
@@ -405,16 +405,16 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 if (!METHOD_CALLBACK.equals(method) && !METHOD_BATCH_CALLBACK.equals(method)) {
                     return;
                 }
-                String authority = param.args[0] instanceof String ? (String) param.args[0] : "__";
+                String authority = param.args[0] instanceof String ? (String) param.args[0] : "";
                 if (!authority.contains(CARD_PROVIDER_AUTHORITY_MARKER)) {
                     return;
                 }
-                String clientName = param.args[2] instanceof String ? (String) param.args[2] : "__";
+                String clientName = param.args[2] instanceof String ? (String) param.args[2] : "";
                 handleCardServerCallback(authority, method, clientName, (Bundle) param.args[3]);
             }, String.class, String.class, String.class, Bundle.class);
-            PixelAodLog.i("_hooked ContentProvider.call for Fluid Cloud card callbacks_");
+            PixelAodLog.i("hooked ContentProvider.call for Fluid Cloud card callbacks");
         } catch (Throwable t) {
-            PixelAodLog.log("_skipped ContentProvider.call hook_", t);
+            PixelAodLog.log("skipped ContentProvider.call hook", t);
         }
     }
 
@@ -424,8 +424,8 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
         if (data == null || data.length == 0) {
             return;
         }
-        String firstRawId = "__";
-        String serviceId = "__";
+        String firstRawId = "";
+        String serviceId = "";
         boolean sawAnyId = false;
         boolean allNotificationCapsules = true;
         if (METHOD_BATCH_CALLBACK.equals(method)) {
@@ -467,13 +467,13 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
         if (CALLBACK_DIAG_LOG_COUNT.getAndIncrement() < MAX_CALLBACK_DIAG_LOGS) {
             String idPreview = firstRawId.length() > 64 ? firstRawId.substring(0, 64) : firstRawId;
             String preview = sanitizeLogPreview(json.isEmpty() ? decodePrintableUtf8(data) : json);
-            PixelAodLog.i("_fluid callback authority=_" + authority
-                    + " method=_"_ + method
-                    + " client=_"_ + clientName
-                    + " id=_"_ + idPreview
-                    + " bytes=_"_ + data.length
-                    + " jsonLen=_"_ + json.length()
-                    + " preview=_"_ + preview);
+            PixelAodLog.i("fluid callback authority=" + authority
+                    + " method=" + method
+                    + " client=" + clientName
+                    + " id=" + idPreview
+                    + " bytes=" + data.length
+                    + " jsonLen=" + json.length()
+                    + " preview=" + preview);
         }
         if (sawAnyId && allNotificationCapsules) {
             return;
@@ -492,22 +492,22 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             if (!removedId.isEmpty()) {
                 synchronized (LOCK) {
                     if (removedId.equals(lastSeedlingServiceId)) {
-                        lastSeedlingServiceId = "__";
-                        lastSeedlingTitle = "__";
-                        lastSeedlingSubtitle = "__";
-                        lastSeedlingChip = "__";
+                        lastSeedlingServiceId = "";
+                        lastSeedlingTitle = "";
+                        lastSeedlingSubtitle = "";
+                        lastSeedlingChip = "";
                         lastSeedlingPaused = false;
                         lastSeedlingUpdatedAtMs = 0L;
                     }
                 }
             }
         }
-        scheduleSemanticCheck("_fluid-remove_");
+        scheduleSemanticCheck("fluid-remove");
     }
 
     static String extractJsonFromCallbackBytes(byte[] rawBytes) {
         if (rawBytes == null || rawBytes.length == 0) {
-            return "__";
+            return "";
         }
         String utf8 = new String(rawBytes, StandardCharsets.UTF_8);
         String direct = findBestLiveUpdateJson(utf8);
@@ -520,7 +520,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             int end = start;
             while (end < utf8.length()) {
                 char ch = utf8.charAt(end);
-                if (utf8.startsWith("_xxx_", end)) {
+                if (utf8.startsWith("xxx", end)) {
                     break;
                 }
                 boolean b64Char = (ch >= 'A' && ch <= 'Z')
@@ -541,23 +541,23 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             }
             markerIdx = utf8.indexOf(REVERSED_B64_MARKER, start);
         }
-        return "__";
+        return "";
     }
 
     static String decodeReversedBase64Payload(String encoded) {
         if (encoded == null || encoded.isEmpty()) {
-            return "__";
+            return "";
         }
         StringBuilder reversed = new StringBuilder(encoded.length());
         for (int i = encoded.length() - 1; i >= 0; i--) {
             char ch = encoded.charAt(i);
-            if (ch == ' ' || ch == '_\_n' || ch == '_\_r' || ch == '_\_t') {
+            if (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t') {
                 continue;
             }
             reversed.append(ch);
         }
         if (reversed.length() < 4) {
-            return "__";
+            return "";
         }
         String candidate = reversed.toString();
         try {
@@ -566,16 +566,16 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             try {
                 return new String(Base64.getUrlDecoder().decode(candidate), StandardCharsets.UTF_8);
             } catch (IllegalArgumentException ignored2) {
-                return "__";
+                return "";
             }
         }
     }
 
     private static String findBestLiveUpdateJson(String text) {
         if (text == null || text.isEmpty()) {
-            return "__";
+            return "";
         }
-        String best = "__";
+        String best = "";
         int bestScore = 0;
         for (int i = 0; i < text.length(); i++) {
             if (text.charAt(i) != '{') {
@@ -605,7 +605,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             if (inString) {
                 if (escape) {
                     escape = false;
-                } else if (ch == '\__\') {
+                } else if (ch == '\\') {
                     escape = true;
                 } else if (ch == '"') {
                     inString = false;
@@ -628,21 +628,21 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     private static int scoreLiveUpdateJson(String json) {
         int score = 0;
-        if (json.contains("__\__"_timer_minute_\__"__") || json.contains("__\__"_timer_hour_\__"__")
-                || json.contains("__\__"_timer_second_\__"__")) {
+        if (json.contains("\"timer_minute\"") || json.contains("\"timer_hour\"")
+                || json.contains("\"timer_second\"")) {
             score += 10;
         }
-        if (json.contains("__\__"_timer_capsule_play_\__"__") || json.contains("__\__"_timer_operate_checked_\__"__")
-                || json.contains("__\__"_timer_status_desc_\__"__")) {
+        if (json.contains("\"timer_capsule_play\"") || json.contains("\"timer_operate_checked\"")
+                || json.contains("\"timer_status_desc\"")) {
             score += 8;
         }
-        if (json.contains("__\__"_capsule_title_\__"__") || json.contains("__\__"_capsule_text_\__"__")
-                || json.contains("__\__"_capsule_content_\__"__") || json.contains("__\__"_capsule_card_str_\__"__")) {
+        if (json.contains("\"capsule_title\"") || json.contains("\"capsule_text\"")
+                || json.contains("\"capsule_content\"") || json.contains("\"capsule_card_str\"")) {
             score += 6;
         }
-        if (json.contains("__\__"_subTitle_\__"__") || json.contains("__\__"_subtitle_\__"__")
-                || json.contains("__\__"_main_title_\__"__") || json.contains("__\__"_title_\__"__")
-                || json.contains("__\__"_status_text_\__"__")) {
+        if (json.contains("\"subTitle\"") || json.contains("\"subtitle\"")
+                || json.contains("\"main_title\"") || json.contains("\"title\"")
+                || json.contains("\"status_text\"")) {
             score += 2;
         }
         return score;
@@ -655,7 +655,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             char ch = raw.charAt(i);
             if (ch >= 0x20 && ch <= 0x7e) {
                 out.append(ch);
-            } else if (ch == '_\_n' || ch == '_\_r' || ch == '_\_t') {
+            } else if (ch == '\n' || ch == '\r' || ch == '\t') {
                 out.append(' ');
             } else if (out.length() == 0 || out.charAt(out.length() - 1) != '.') {
                 out.append('.');
@@ -666,9 +666,9 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     private static String sanitizeLogPreview(String raw) {
         if (raw == null || raw.isEmpty()) {
-            return "__";
+            return "";
         }
-        String flat = raw.replace('_\_n', ' ').replace('_\_r', ' ').replace('_\_t', ' ').trim();
+        String flat = raw.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
         return flat.length() > 160 ? flat.substring(0, 160) : flat;
     }
 
