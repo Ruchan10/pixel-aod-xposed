@@ -102,6 +102,21 @@ final class ContextualAtAGlanceSelector {
             boolean allowWeatherAlerts, boolean sensitiveContentHidden,
             boolean contextualPresentationAllowed, String genericAlertLabel, String tomorrowLabel,
             ForecastStrings forecastStrings, String forecastStartTime, String forecastEndTime) {
+        return select(snapshot, calendarText, weatherAlertsEnabled, calendarEnabled,
+                forecastEnabled, stateStore, nowMillis, zoneId, surfaceEntryId, nextSurfaceEntry,
+                surfaceVisible, allowWeatherAlerts, sensitiveContentHidden,
+                contextualPresentationAllowed, genericAlertLabel, tomorrowLabel, forecastStrings,
+                forecastStartTime, forecastEndTime, ContextualAtAGlanceCard.none());
+    }
+
+    static Selection select(BreezyWeatherSnapshot snapshot, String calendarText,
+            boolean weatherAlertsEnabled, boolean calendarEnabled, boolean forecastEnabled,
+            ContextualAtAGlanceStateStore stateStore, long nowMillis, ZoneId zoneId,
+            long surfaceEntryId, boolean nextSurfaceEntry, boolean surfaceVisible,
+            boolean allowWeatherAlerts, boolean sensitiveContentHidden,
+            boolean contextualPresentationAllowed, String genericAlertLabel, String tomorrowLabel,
+            ForecastStrings forecastStrings, String forecastStartTime, String forecastEndTime,
+            ContextualAtAGlanceCard flashlightCard) {
         BreezyWeatherSnapshot safeSnapshot = snapshot != null
                 ? snapshot : BreezyWeatherSnapshot.empty();
         ContextualAtAGlanceStateStore store = stateStore != null
@@ -114,6 +129,12 @@ final class ContextualAtAGlanceSelector {
         List<ContextualTarget> candidates = new ArrayList<>(6);
         candidates.addAll(NativeSmartspaceContextualAdapter.currentTargets(
                 contextualPresentationAllowed, sensitiveContentHidden));
+
+        if (flashlightCard != null && flashlightCard.isVisible()
+                && flashlightCard.kind == ContextualAtAGlanceCard.Kind.FLASHLIGHT) {
+            candidates.add(ContextualTarget.moduleFlashlight(
+                    flashlightCard, contextualPresentationAllowed));
+        }
 
         BreezyWeatherAlert alert = weatherAlertsEnabled && allowWeatherAlerts
                 ? store.select(safeSnapshot.activeAlerts, safeSnapshot, nowMillis, surfaceEntryId,

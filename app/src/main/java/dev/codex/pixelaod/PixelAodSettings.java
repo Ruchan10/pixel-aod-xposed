@@ -43,6 +43,12 @@ public final class PixelAodSettings {
     public static final String KEY_CALENDAR_EVENTS = PixelAodSettingsSchema.KEY_CALENDAR_EVENTS;
     public static final String KEY_CALENDAR_ICON_PACKAGE =
             PixelAodSettingsSchema.KEY_CALENDAR_ICON_PACKAGE;
+    public static final String KEY_SMARTSPACE_TAP_ACTIONS =
+            PixelAodSettingsSchema.KEY_SMARTSPACE_TAP_ACTIONS;
+    public static final String KEY_FLASHLIGHT_SMARTSPACE =
+            PixelAodSettingsSchema.KEY_FLASHLIGHT_SMARTSPACE;
+    public static final String KEY_AOD_LIVE_UPDATES =
+            PixelAodSettingsSchema.KEY_AOD_LIVE_UPDATES;
     public static final String KEY_NOTIFICATION_ICONS =
             PixelAodSettingsSchema.KEY_NOTIFICATION_ICONS;
     public static final String KEY_NOTIFICATION_OVERFLOW_STYLE =

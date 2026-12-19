@@ -24,27 +24,42 @@ public final class PixelClockPresentationModel {
         public enum Kind {
             NONE,
             NOTIFICATIONS,
+            LIVE_UPDATE,
             MEDIA
         }
 
         private final Kind kind;
         private final int notificationIconCount;
+        private final boolean hasLiveUpdate;
 
         public AodContent(Kind kind, int notificationIconCount) {
+            this(kind, notificationIconCount, kind == Kind.LIVE_UPDATE);
+        }
+
+        public AodContent(Kind kind, int notificationIconCount, boolean hasLiveUpdate) {
             this.kind = kind == null ? Kind.NONE : kind;
             this.notificationIconCount = Math.max(0, notificationIconCount);
+            this.hasLiveUpdate = hasLiveUpdate || this.kind == Kind.LIVE_UPDATE;
         }
 
         public static AodContent none() {
-            return new AodContent(Kind.NONE, 0);
+            return new AodContent(Kind.NONE, 0, false);
         }
 
         public static AodContent notifications(int notificationIconCount) {
-            return new AodContent(Kind.NOTIFICATIONS, notificationIconCount);
+            return new AodContent(Kind.NOTIFICATIONS, notificationIconCount, false);
+        }
+
+        public static AodContent liveUpdate(int notificationIconCount) {
+            return new AodContent(Kind.LIVE_UPDATE, notificationIconCount, true);
         }
 
         public static AodContent media(int notificationIconCount) {
-            return new AodContent(Kind.MEDIA, notificationIconCount);
+            return new AodContent(Kind.MEDIA, notificationIconCount, false);
+        }
+
+        public static AodContent media(int notificationIconCount, boolean hasLiveUpdate) {
+            return new AodContent(Kind.MEDIA, notificationIconCount, hasLiveUpdate);
         }
 
         public Kind kind() {
@@ -53,6 +68,10 @@ public final class PixelClockPresentationModel {
 
         public int notificationIconCount() {
             return notificationIconCount;
+        }
+
+        public boolean hasLiveUpdate() {
+            return hasLiveUpdate;
         }
     }
 

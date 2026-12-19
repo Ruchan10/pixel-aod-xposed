@@ -21,6 +21,8 @@ final class PixelAodSurfaceHookInstaller {
 
     static void installShadeAndLockscreen(Context context, ClassLoader classLoader) {
         PixelAodHook.hookShadeWindowView(context, classLoader);
+        PixelAodHook.hookActivityStarter(classLoader);
+        OplusFluidCapsuleLiveUpdateAdapter.install(context, classLoader);
         PixelAodHook.hookLockscreenClockProbe(classLoader);
         LockscreenStackPositionController.install(classLoader);
         PixelLockIconController.install(classLoader);

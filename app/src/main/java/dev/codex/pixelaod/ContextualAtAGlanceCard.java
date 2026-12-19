@@ -8,6 +8,7 @@ final class ContextualAtAGlanceCard {
     enum Kind {
         NONE,
         NATIVE_SMARTSPACE,
+        FLASHLIGHT,
         WEATHER_ALERT,
         CALENDAR_EVENT,
         WEATHER_FORECAST
@@ -15,6 +16,7 @@ final class ContextualAtAGlanceCard {
 
     enum IconKind {
         NONE,
+        FLASHLIGHT,
         WEATHER_ALERT,
         CALENDAR,
         WEATHER_FORECAST
@@ -69,6 +71,17 @@ final class ContextualAtAGlanceCard {
         return new ContextualAtAGlanceCard(Kind.NATIVE_SMARTSPACE, IconKind.NONE,
                 key, normalized, "", BreezyWeatherForecast.UNKNOWN_WEATHER_CODE,
                 0, alpha, false);
+    }
+
+    static ContextualAtAGlanceCard flashlight(String title, String subtitle, float alpha) {
+        String normalizedTitle = PixelAodRenderModel.normalizeAtAGlanceExtra(title);
+        if (normalizedTitle.isEmpty()) {
+            return none();
+        }
+        String normalizedSubtitle = subtitle != null ? subtitle.trim() : "";
+        return new ContextualAtAGlanceCard(Kind.FLASHLIGHT, IconKind.FLASHLIGHT,
+                PixelFlashlightSmartspacePolicy.IDENTITY, normalizedTitle, normalizedSubtitle,
+                BreezyWeatherForecast.UNKNOWN_WEATHER_CODE, 0, alpha, false);
     }
 
     static ContextualAtAGlanceCard calendar(String text, float alpha) {

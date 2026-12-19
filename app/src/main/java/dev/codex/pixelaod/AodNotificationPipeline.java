@@ -35,11 +35,29 @@ final class AodNotificationPipeline {
         if (notifications == null || notifications.length == 0) {
             return EMPTY_NOTIFICATIONS;
         }
-        ArrayList<StatusBarNotification> list = new ArrayList<>(notifications.length);
+        ArrayList<StatusBarNotification> eligible = new ArrayList<>(notifications.length);
+        HashSet<String> groupKeysWithChildren = new HashSet<>();
         for (StatusBarNotification sbn : notifications) {
             if (isLockscreenVisibleNotification(context, sbn, rankings, lockscreenDecisions, trace)) {
-                list.add(sbn);
+                eligible.add(sbn);
+                Notification notification = sbn.getNotification();
+                if (notification != null && !isGroupSummaryFlags(notification.flags)) {
+                    String groupKey = sbn.getGroupKey();
+                    if (groupKey != null && !groupKey.isEmpty()) {
+                        groupKeysWithChildren.add(groupKey);
+                    }
+                }
             }
+        }
+        ArrayList<StatusBarNotification> list = new ArrayList<>(eligible.size());
+        for (StatusBarNotification sbn : eligible) {
+            Notification notification = sbn.getNotification();
+            if (notification != null && shouldSuppressGroupSummary(
+                    notification.flags, sbn.getGroupKey(), groupKeysWithChildren)) {
+                logFilteredNotification(sbn, "group-summary-with-visible-children", trace);
+                continue;
+            }
+            list.add(sbn);
         }
         return list.toArray(new StatusBarNotification[0]);
     }
@@ -177,6 +195,19 @@ final class AodNotificationPipeline {
         return sbn != null
                 && MODULE_PACKAGE.equals(sbn.getPackageName())
                 && TestNotificationReceiver.TEST_TAG.equals(sbn.getTag());
+    }
+
+    static boolean isGroupSummaryFlags(int flags) {
+        return (flags & NOTIFICATION_FLAG_GROUP_SUMMARY) != 0;
+    }
+
+    static boolean shouldSuppressGroupSummary(int flags, String groupKey,
+            java.util.Set<String> groupKeysWithChildren) {
+        return isGroupSummaryFlags(flags)
+                && groupKey != null
+                && !groupKey.isEmpty()
+                && groupKeysWithChildren != null
+                && groupKeysWithChildren.contains(groupKey);
     }
 
     static boolean isSyntheticAutogroupSummaryFlags(int flags) {
@@ -708,6 +739,24 @@ final class AodNotificationPipeline {
                 continue;
             }
             entries.add(sbn.getKey() + '#' + mediaCandidateContentHash(sbn));
+        }
+        Collections.sort(entries);
+        return TextUtils.join("|", entries);
+    }
+
+    static String liveUpdateCandidatesSignature(StatusBarNotification[] notifications) {
+        if (notifications == null || notifications.length == 0) {
+            return "";
+        }
+        ArrayList<String> entries = new ArrayList<>();
+        for (StatusBarNotification sbn : notifications) {
+            String fragment = PixelAodLiveUpdatePolicy.contentSignatureForCandidate(sbn);
+            if (!fragment.isEmpty()) {
+                entries.add(fragment);
+            }
+        }
+        if (entries.isEmpty()) {
+            return "";
         }
         Collections.sort(entries);
         return TextUtils.join("|", entries);

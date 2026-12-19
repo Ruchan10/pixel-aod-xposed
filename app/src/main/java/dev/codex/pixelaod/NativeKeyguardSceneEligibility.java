@@ -94,7 +94,29 @@ final class NativeKeyguardSceneEligibility {
         if (phase == Phase.FINISHED && to == Scene.GONE) {
             return true;
         }
-        return from == Scene.GONE && (to == Scene.DOZING || to == Scene.AOD);
+        return (from == Scene.GONE || from == Scene.OCCLUDED)
+                && (to == Scene.DOZING || to == Scene.AOD);
+    }
+
+    static boolean isOccludedToAmbientTransition(Scene from, Scene to, Phase phase) {
+        if (phase == null || phase == Phase.UNKNOWN || phase == Phase.CANCELED) {
+            return false;
+        }
+        return from == Scene.OCCLUDED && isAmbientScene(to);
+    }
+
+    static boolean allowsNonInteractiveOccludedAmbient(Snapshot scene, boolean deviceInteractive,
+            boolean aodClockRender) {
+        if (scene == null || deviceInteractive || !aodClockRender) {
+            return false;
+        }
+        if (scene.phase == Phase.FINISHED && scene.to == Scene.OCCLUDED) {
+            return true;
+        }
+        if (scene.phase == Phase.CANCELED && scene.from == Scene.OCCLUDED) {
+            return true;
+        }
+        return isOccludedToAmbientTransition(scene.from, scene.to, scene.phase);
     }
     static boolean becameIneligible(Boolean before, Boolean after) {
         return !Boolean.FALSE.equals(before) && Boolean.FALSE.equals(after);
@@ -212,6 +234,10 @@ final class NativeKeyguardSceneEligibility {
 
         boolean supportsNonLockscreenAodBypass() {
             return NativeKeyguardSceneEligibility.supportsNonLockscreenAodBypass(from, to, phase);
+        }
+
+        boolean isOccludedToAmbientTransition() {
+            return NativeKeyguardSceneEligibility.isOccludedToAmbientTransition(from, to, phase);
         }
 
         String describe() {

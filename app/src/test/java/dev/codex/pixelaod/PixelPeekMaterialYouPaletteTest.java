@@ -123,11 +123,41 @@ public final class PixelPeekMaterialYouPaletteTest {
                 "Hello world\u2026", "Hello world from Telegram", null));
         assertTrue(PixelPeekNotificationController.isUnredactedVendorMessage(
                 "Alice: See you soon", "See you soon", null));
+        assertTrue(PixelPeekNotificationController.isUnredactedVendorMessage(
+                "Alice: Hello world…", "Hello world from Telegram", null));
         assertFalse(PixelPeekNotificationController.isUnredactedVendorMessage(
                 "隐藏了敏感通知内容", "Actual private message", null));
         assertFalse(PixelPeekNotificationController.isUnredactedVendorMessage(
                 "1 new message", "Actual private message", null));
         assertFalse(PixelPeekNotificationController.isUnredactedVendorMessage(
                 "", "Actual private message", null));
+    }
+
+    @Test
+    public void nearBlackAndLowContrastAccentsFallBackAndTransparentColorIconsNeverGetWhiteBacking() {
+        PixelPeekMaterialYouPalette.CardColors darkCard =
+                PixelPeekMaterialYouPalette.resolveCardColors(
+                        true, 0xff2c3131, 0xff3b4a5a, 0xff465264);
+        PixelPeekMaterialYouPalette.CardColors lightCard =
+                PixelPeekMaterialYouPalette.resolveCardColors(
+                        false, 0xfff2f4f7, 0xff4b6078, 0xffdce6f2);
+
+        assertTrue(PixelPeekMaterialYouPalette.isNearBlackAchromatic(0xff101010));
+        assertFalse(PixelPeekMaterialYouPalette.isUsableAccentForCard(0xff101010, darkCard));
+        assertFalse(PixelPeekMaterialYouPalette.isUsableAccentForCard(0xff2a3232, darkCard));
+        assertEquals(darkCard.avatarFallbackBackground,
+                PixelPeekMaterialYouPalette.resolveAvatarFallbackBackground(0xff101010, darkCard));
+        // Gemini/Google colorful transparent emblems render directly with NO white circle backing.
+        assertEquals(PixelPeekMaterialYouPalette.TRANSPARENT_ICON_NO_BACKING,
+                PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(0.25f, darkCard));
+        assertEquals(PixelPeekMaterialYouPalette.TRANSPARENT_ICON_NO_BACKING,
+                PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(0.45f, darkCard));
+        assertEquals(PixelPeekMaterialYouPalette.TRANSPARENT_ICON_NO_BACKING,
+                PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(0.85f, darkCard));
+        assertEquals(PixelPeekMaterialYouPalette.TRANSPARENT_ICON_NO_BACKING,
+                PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(0.25f, lightCard));
+        // Only an extremely dark emblem on a dark card gets a subtle dark tonal surface, never white.
+        assertEquals(darkCard.avatarFallbackBackground,
+                PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(0.04f, darkCard));
     }
 }

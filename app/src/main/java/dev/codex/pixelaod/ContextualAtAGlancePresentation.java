@@ -16,8 +16,10 @@ import java.util.WeakHashMap;
 
 /** Renders the one-line contextual card into the stable calendar-row geometry. */
 final class ContextualAtAGlancePresentation {
-    private static final long REPLACEMENT_HALF_FADE_MILLIS =
-            ContextualAtAGlanceCard.REPLACEMENT_CROSSFADE_MILLIS / 2L;
+    private static final long REPLACEMENT_HALF_FADE_MILLIS = 140L;
+    private static final long ENTER_LEAVE_SMOOTH_FADE_MILLIS = 220L;
+    private static final android.view.animation.PathInterpolator FADE_INTERPOLATOR =
+            new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
     private static final Map<LinearLayout, ContextualAtAGlanceCard> DISPLAYED_CARDS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -77,8 +79,14 @@ final class ContextualAtAGlancePresentation {
                 ? next : ContextualAtAGlanceCard.none();
         ContextualAtAGlanceCard previous = current(row);
         ensureDisplayedCard(row, previous);
-        if (previous.sameContent(safe)) {
+        ContextualAtAGlanceCard currentlyDisplayed = displayed(row);
+        boolean tagMatches = previous.sameContent(safe);
+        boolean displayedMatches = currentlyDisplayed.sameContent(safe);
+        if (tagMatches && displayedMatches) {
             return false;
+        }
+        if (tagMatches && !displayedMatches) {
+            animate = false;
         }
 
         boolean hadCard = previous.isVisible();
@@ -158,18 +166,19 @@ final class ContextualAtAGlancePresentation {
         if (!hadCard && hasCard) {
             applyContent.run();
             row.setAlpha(0f);
-            row.animate().alpha(1f).setDuration(ContextualAtAGlanceCard.ENTER_LEAVE_FADE_MILLIS)
-                    .start();
+            row.animate().alpha(1f).setDuration(ENTER_LEAVE_SMOOTH_FADE_MILLIS)
+                    .setInterpolator(FADE_INTERPOLATOR).start();
         } else if (hadCard && !hasCard) {
-            row.animate().alpha(0f).setDuration(ContextualAtAGlanceCard.ENTER_LEAVE_FADE_MILLIS)
-                    .withEndAction(applyContent).start();
+            row.animate().alpha(0f).setDuration(ENTER_LEAVE_SMOOTH_FADE_MILLIS)
+                    .setInterpolator(FADE_INTERPOLATOR).withEndAction(applyContent).start();
         } else {
             row.animate().alpha(0f).setDuration(REPLACEMENT_HALF_FADE_MILLIS)
+                    .setInterpolator(FADE_INTERPOLATOR)
                     .withEndAction(() -> {
                         applyContent.run();
                         row.setAlpha(0f);
                         row.animate().alpha(1f).setDuration(REPLACEMENT_HALF_FADE_MILLIS)
-                                .start();
+                                .setInterpolator(FADE_INTERPOLATOR).start();
                     }).start();
         }
         PixelAodLog.log("updated contextual card kind=" + safe.kind

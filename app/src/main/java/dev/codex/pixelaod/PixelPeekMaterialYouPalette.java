@@ -18,8 +18,12 @@ final class PixelPeekMaterialYouPalette {
     private static final int LIGHT_SURFACE_MAX_CHANNEL = 138;
     static final int LIGHT_ICON_ON_DARK_BG = 0xffffffff;
     static final int DARK_ICON_ON_LIGHT_BG = 0xff1c1f24;
+    static final int TRANSPARENT_ICON_NO_BACKING = 0;
+    private static final float VERY_DARK_COLOR_ICON_LUMINANCE_THRESHOLD = 0.08f;
+    private static final float DARK_CARD_LUMINANCE_THRESHOLD = 0.10f;
     private static final float LIGHT_ACCENT_LUMINANCE_THRESHOLD = 0.45f;
     private static final float MIN_ICON_CONTRAST_RATIO = 3.0f;
+    private static final float MIN_ACCENT_CARD_CONTRAST_RATIO = 1.35f;
 
     static final class CardColors {
         final int cardBackground;
@@ -129,8 +133,33 @@ final class PixelPeekMaterialYouPalette {
         return min >= 235 && (max - min) <= 20;
     }
 
+    static boolean isNearBlackAchromatic(int color) {
+        int r = red(color);
+        int g = green(color);
+        int b = blue(color);
+        int min = Math.min(r, Math.min(g, b));
+        int max = Math.max(r, Math.max(g, b));
+        return max <= 40 && (max - min) <= 20;
+    }
+
+    static boolean isUsableAccentForCard(int accentColor, CardColors colors) {
+        if ((accentColor & 0x00ffffff) == 0
+                || isNearWhiteAchromatic(accentColor)
+                || isNearBlackAchromatic(accentColor)) {
+            return false;
+        }
+        if (colors != null) {
+            int opaqueAccent = 0xff000000 | (accentColor & 0x00ffffff);
+            if (contrastRatio(opaqueAccent, colors.cardBackground)
+                    < MIN_ACCENT_CARD_CONTRAST_RATIO) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static int resolveAvatarFallbackBackground(int accentColor, CardColors colors) {
-        if ((accentColor & 0x00ffffff) != 0 && !isNearWhiteAchromatic(accentColor)) {
+        if (isUsableAccentForCard(accentColor, colors)) {
             return 0xff000000 | (accentColor & 0x00ffffff);
         }
         return colors != null ? colors.avatarFallbackBackground : FALLBACK_DARK_ACCENT;
@@ -138,7 +167,7 @@ final class PixelPeekMaterialYouPalette {
 
     static int resolveAvatarFallbackIconTint(int accentColor, CardColors colors) {
         int bgColor = resolveAvatarFallbackBackground(accentColor, colors);
-        if ((accentColor & 0x00ffffff) != 0 && !isNearWhiteAchromatic(accentColor)) {
+        if (isUsableAccentForCard(accentColor, colors)) {
             return relativeLuminance(bgColor) >= LIGHT_ACCENT_LUMINANCE_THRESHOLD
                     ? DARK_ICON_ON_LIGHT_BG
                     : LIGHT_ICON_ON_DARK_BG;
@@ -150,6 +179,18 @@ final class PixelPeekMaterialYouPalette {
         return relativeLuminance(bgColor) >= LIGHT_ACCENT_LUMINANCE_THRESHOLD
                 ? DARK_ICON_ON_LIGHT_BG
                 : LIGHT_ICON_ON_DARK_BG;
+    }
+
+    static int resolveTransparentColorIconBacking(float meanIconLuminance, CardColors colors) {
+        // Transparent colorful emblems (e.g. Gemini sparkle, Google colorful notification icons)
+        // render directly on the card surface with no white backing disc. Only an extremely dark
+        // emblem on a dark card gets a subtle dark tonal surface container (never bright white).
+        if (colors != null
+                && meanIconLuminance < VERY_DARK_COLOR_ICON_LUMINANCE_THRESHOLD
+                && relativeLuminance(colors.cardBackground) < DARK_CARD_LUMINANCE_THRESHOLD) {
+            return colors.avatarFallbackBackground;
+        }
+        return TRANSPARENT_ICON_NO_BACKING;
     }
 
     static float relativeLuminance(int color) {

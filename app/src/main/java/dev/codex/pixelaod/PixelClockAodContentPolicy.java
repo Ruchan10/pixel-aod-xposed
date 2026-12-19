@@ -12,9 +12,17 @@ final class PixelClockAodContentPolicy {
 
     static PixelClockPresentationModel.AodContent fromSemanticState(
             boolean hasDisplayableMedia, int notificationIconCount) {
+        return fromSemanticState(hasDisplayableMedia, notificationIconCount, false);
+    }
+
+    static PixelClockPresentationModel.AodContent fromSemanticState(
+            boolean hasDisplayableMedia, int notificationIconCount, boolean hasLiveUpdate) {
         int count = Math.max(0, notificationIconCount);
         if (hasDisplayableMedia) {
-            return PixelClockPresentationModel.AodContent.media(count);
+            return PixelClockPresentationModel.AodContent.media(count, hasLiveUpdate);
+        }
+        if (hasLiveUpdate) {
+            return PixelClockPresentationModel.AodContent.liveUpdate(count);
         }
         if (count > 0) {
             return PixelClockPresentationModel.AodContent.notifications(count);

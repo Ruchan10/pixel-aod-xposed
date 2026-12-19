@@ -144,4 +144,32 @@ public final class NativeKeyguardSceneEligibilityTest {
         assertFalse(gate.observe("GONE", "OCCLUDED", 0.2f,
                 "RUNNING", "owner", "occluded").supportsNonLockscreenAodBypass());
     }
+
+    @Test
+    public void occludedToAmbientAllowsNonInteractiveAodWhileInteractiveCallStaysSuppressed() {
+        NativeKeyguardSceneEligibility gate = new NativeKeyguardSceneEligibility();
+
+        NativeKeyguardSceneEligibility.Snapshot occludedFinished = gate.observe(
+                "LOCKSCREEN", "OCCLUDED", 1.0f, "FINISHED", "owner", "in-call");
+        assertFalse(NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                occludedFinished, true, true));
+        assertFalse(NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                occludedFinished, false, false));
+        assertTrue(NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                occludedFinished, false, true));
+
+        NativeKeyguardSceneEligibility.Snapshot occludedToDozing = gate.observe(
+                "OCCLUDED", "DOZING", 0.3f, "RUNNING", "owner", "in-call-sleep");
+        assertTrue(occludedToDozing.supportsNonLockscreenAodBypass());
+        assertTrue(occludedToDozing.isOccludedToAmbientTransition());
+        assertTrue(NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                occludedToDozing, false, true));
+        assertFalse(NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                occludedToDozing, true, true));
+
+        NativeKeyguardSceneEligibility.Snapshot occludedToAod = gate.observe(
+                "OCCLUDED", "AOD", 0.5f, "RUNNING", "owner", "in-call-aod");
+        assertTrue(occludedToAod.supportsNonLockscreenAodBypass());
+        assertTrue(occludedToAod.isOccludedToAmbientTransition());
+    }
 }

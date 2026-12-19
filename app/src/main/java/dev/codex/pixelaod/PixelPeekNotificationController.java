@@ -491,6 +491,17 @@ final class PixelPeekNotificationController {
         }
     }
 
+    private static final class ClassifiedDrawable {
+        final Drawable drawable;
+        final PixelPeekIconClassifier.Classification classification;
+
+        ClassifiedDrawable(Drawable drawable,
+                PixelPeekIconClassifier.Classification classification) {
+            this.drawable = drawable;
+            this.classification = classification;
+        }
+    }
+
     private static PixelPeekNotificationContent contentFromVendorPaint(View nativeView,
             StatusBarNotification sbn) {
         try {
@@ -501,19 +512,27 @@ final class PixelPeekNotificationController {
             CharSequence appName = text(readField(paint, "mHeaderLayout"));
             CharSequence title = text(readField(paint, "mTitleLayout"));
             CharSequence message = text(readField(paint, "mMessageLayout"));
-            // OPlus' mIncomingNotiPaint.mDrawable is deliberately the launcher/application icon.
-            // Pixel ambient notifications use the notification's own monochrome smallIcon for
-            // non-avatar notifications, or the public conversation/large avatar when unredacted.
-            Drawable icon = loadNotificationSmallIcon(nativeView, sbn);
+            ClassifiedDrawable appIconInfo = loadNotificationSmallIconClassified(
+                    nativeView, sbn, paint);
             Notification notification = sbn.getNotification();
-            Drawable badgeIcon = loadSafeConversationOrLargeIcon(
+            ClassifiedDrawable badgeIconInfo = loadSafeConversationOrLargeIconClassified(
                     nativeView, sbn, notification, message);
             long postTimeMillis = resolveNotificationTimestamp(sbn, notification);
             boolean alerting = isAlertingNotification(sbn, notification);
             int accentColor = notification != null ? notification.color : 0;
+            PixelAodLog.i("Pixel peek icon pipeline pkg=" + sbn.getPackageName()
+                    + " appMode=" + (appIconInfo != null && appIconInfo.classification != null
+                            ? appIconInfo.classification.mode : "NONE")
+                    + " badgeMode=" + (badgeIconInfo != null && badgeIconInfo.classification != null
+                            ? badgeIconInfo.classification.mode : "NONE")
+                    + " accent=#" + String.format(java.util.Locale.US, "%06X", accentColor & 0x00ffffff));
             return new PixelPeekNotificationContent(sbn.getKey(), sbn.getPackageName(),
-                    appName, title, message, icon, badgeIcon, postTimeMillis, alerting,
-                    accentColor);
+                    appName, title, message,
+                    appIconInfo != null ? appIconInfo.drawable : null,
+                    badgeIconInfo != null ? badgeIconInfo.drawable : null,
+                    appIconInfo != null ? appIconInfo.classification : null,
+                    badgeIconInfo != null ? badgeIconInfo.classification : null,
+                    postTimeMillis, alerting, accentColor);
         } catch (Throwable t) {
             PixelAodLog.log("failed to copy vendor-safe Pixel peek content pkg="
                     + sbn.getPackageName(), t);
@@ -554,10 +573,20 @@ final class PixelPeekNotificationController {
         if (trimmedEllipsis.length() >= 4 && raw.startsWith(trimmedEllipsis)) {
             return true;
         }
+        int colonIdx = trimmedEllipsis.indexOf(':');
+        if (colonIdx < 0) {
+            colonIdx = trimmedEllipsis.indexOf('：');
+        }
+        if (colonIdx >= 0 && colonIdx + 1 < trimmedEllipsis.length()) {
+            String afterColon = trimmedEllipsis.substring(colonIdx + 1).trim();
+            if (afterColon.length() >= 4 && raw.startsWith(afterColon)) {
+                return true;
+            }
+        }
         return raw.length() >= 4 && safeMsg.endsWith(raw);
     }
 
-    private static Drawable loadSafeConversationOrLargeIcon(View nativeView,
+    private static ClassifiedDrawable loadSafeConversationOrLargeIconClassified(View nativeView,
             StatusBarNotification sbn, Notification notification,
             CharSequence vendorSafeMessage) {
         if (nativeView == null || notification == null) {
@@ -581,10 +610,16 @@ final class PixelPeekNotificationController {
             if (avatarIcon == null) {
                 return null;
             }
-            Drawable loaded = loadIconWithPackageFallback(
-                    nativeView.getContext(), sbn != null ? sbn.getPackageName() : null, avatarIcon);
-            Drawable cloned = cloneDrawable(loaded, nativeView);
-            return isUsableDrawable(cloned) ? cloned : null;
+            Drawable loaded = loadIconSoftwareNormalized(nativeView, sbn, avatarIcon);
+            if (!isUsableDrawable(loaded)) {
+                return null;
+            }
+            PixelPeekIconClassifier.Classification classification =
+                    PixelPeekIconClassifier.classifyDrawable(loaded);
+            if (classification.mode == PixelPeekIconClassifier.Mode.BLANK) {
+                return null;
+            }
+            return new ClassifiedDrawable(loaded, classification);
         } catch (Throwable ignored) {
             return null;
         }
@@ -648,49 +683,129 @@ final class PixelPeekNotificationController {
         return value instanceof Layout ? PixelPeekNotificationContent.textFromLayout(value) : "";
     }
 
-    private static Drawable cloneDrawable(Object value, View nativeView) {
+    private static Drawable cloneDrawableWithResources(Object value,
+            android.content.res.Resources preferredResources,
+            android.content.res.Resources fallbackResources) {
         if (!(value instanceof Drawable)) {
             return null;
         }
         Drawable drawable = (Drawable) value;
+        Drawable cloned = null;
         try {
             Drawable.ConstantState constantState = drawable.getConstantState();
             if (constantState != null) {
-                Drawable cloned = constantState.newDrawable();
-                if (cloned == null && nativeView != null) {
-                    cloned = constantState.newDrawable(nativeView.getResources());
+                if (preferredResources != null) {
+                    cloned = constantState.newDrawable(preferredResources);
                 }
-                if (cloned != null) {
-                    return cloned.mutate();
+                if (cloned == null) {
+                    cloned = constantState.newDrawable();
+                }
+                if (cloned == null && fallbackResources != null) {
+                    cloned = constantState.newDrawable(fallbackResources);
                 }
             }
         } catch (Throwable ignored) {
         }
-        return drawable.mutate();
+        Drawable result = (cloned != null ? cloned : drawable).mutate();
+        android.content.res.Resources res = preferredResources != null
+                ? preferredResources : fallbackResources;
+        return PixelPeekIconClassifier.ensureSoftwareDrawable(result, res);
     }
 
-    private static Drawable loadIconWithPackageFallback(Context context, String packageName,
+    private static Context createUserPackageContext(Context context, String packageName,
+            android.os.UserHandle userHandle) {
+        if (context == null || packageName == null || packageName.isEmpty()) {
+            return null;
+        }
+        if (userHandle != null) {
+            try {
+                Method asUser = Context.class.getMethod("createPackageContextAsUser",
+                        String.class, int.class, android.os.UserHandle.class);
+                Object result = asUser.invoke(context, packageName,
+                        Context.CONTEXT_IGNORE_SECURITY, userHandle);
+                if (result instanceof Context) {
+                    return (Context) result;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            return context.createPackageContext(packageName, Context.CONTEXT_IGNORE_SECURITY);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String iconResPackageOrNull(Icon icon) {
+        if (icon == null || Build.VERSION.SDK_INT < 28) {
+            return null;
+        }
+        try {
+            if (icon.getType() == Icon.TYPE_RESOURCE) {
+                String pkg = icon.getResPackage();
+                if (pkg != null && !pkg.isEmpty()) {
+                    return pkg;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Drawable loadIconSoftwareNormalized(View nativeView, StatusBarNotification sbn,
             Icon icon) {
+        Context context = nativeView != null ? nativeView.getContext() : null;
         if (context == null || icon == null) {
             return null;
         }
-        Drawable drawable = null;
-        if (packageName != null && !packageName.isEmpty()) {
+        android.os.UserHandle user = sbn != null ? sbn.getUser() : null;
+        String sbnPkg = sbn != null ? sbn.getPackageName() : null;
+        String resPkg = iconResPackageOrNull(icon);
+        String[] candidatePkgs = resPkg != null && !resPkg.equals(sbnPkg)
+                ? new String[] {resPkg, sbnPkg}
+                : new String[] {sbnPkg};
+        Drawable loaded = null;
+        android.content.res.Resources loadedResources = null;
+        for (String pkg : candidatePkgs) {
+            if (pkg == null || pkg.isEmpty()) {
+                continue;
+            }
+            Context pkgContext = createUserPackageContext(context, pkg, user);
+            if (pkgContext == null) {
+                continue;
+            }
             try {
-                Context pkgContext = context.createPackageContext(
-                        packageName, Context.CONTEXT_IGNORE_SECURITY);
-                drawable = icon.loadDrawable(pkgContext);
+                Drawable candidate = icon.loadDrawable(pkgContext);
+                if (isUsableDrawable(candidate)) {
+                    loaded = candidate;
+                    loadedResources = pkgContext.getResources();
+                    break;
+                }
             } catch (Throwable ignored) {
             }
         }
-        if (drawable == null) {
+        if (loaded == null) {
             try {
-                drawable = icon.loadDrawable(context);
+                Drawable candidate = icon.loadDrawable(context);
+                if (isUsableDrawable(candidate)) {
+                    loaded = candidate;
+                    loadedResources = context.getResources();
+                }
             } catch (Throwable ignored) {
-                return null;
             }
         }
-        return drawable;
+        if (!isUsableDrawable(loaded)) {
+            return null;
+        }
+        Drawable normalized = cloneDrawableWithResources(
+                loaded, loadedResources, nativeView.getResources());
+        if (!isUsableDrawable(normalized)) {
+            return null;
+        }
+        normalized.setAlpha(255);
+        normalized.setTintList(null);
+        normalized.clearColorFilter();
+        return normalized;
     }
 
     private static boolean isUsableDrawable(Drawable drawable) {
@@ -705,40 +820,83 @@ final class PixelPeekNotificationController {
         return true;
     }
 
-    private static Drawable loadNotificationSmallIcon(View nativeView, StatusBarNotification sbn) {
+    private static ClassifiedDrawable loadNotificationSmallIconClassified(View nativeView,
+            StatusBarNotification sbn, Object vendorPaint) {
         if (nativeView == null || sbn == null) {
             return null;
         }
         try {
             Notification notification = sbn.getNotification();
             Icon smallIcon = notification != null ? notification.getSmallIcon() : null;
-            if (smallIcon == null) {
-                PixelAodLog.i("Pixel peek notification smallIcon unavailable pkg="
-                        + sbn.getPackageName() + " key=" + sbn.getKey());
-                return null;
+            if (smallIcon != null) {
+                Drawable loaded = loadIconSoftwareNormalized(nativeView, sbn, smallIcon);
+                if (isUsableDrawable(loaded)) {
+                    PixelPeekIconClassifier.Classification classification =
+                            PixelPeekIconClassifier.classifyDrawable(loaded);
+                    if (classification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+                        PixelAodLog.log("Pixel peek icon source=notification-smallIcon mode="
+                                + classification.mode + " pkg=" + sbn.getPackageName()
+                                + " key=" + sbn.getKey());
+                        return new ClassifiedDrawable(loaded, classification);
+                    }
+                }
             }
-            Drawable drawable = loadIconWithPackageFallback(
-                    nativeView.getContext(), sbn.getPackageName(), smallIcon);
-            if (!isUsableDrawable(drawable)) {
-                PixelAodLog.i("Pixel peek notification smallIcon drawable unusable pkg="
-                        + sbn.getPackageName() + " key=" + sbn.getKey());
-                return null;
+            Icon externalIcon = PixelAodClockView.getExternalStatusBarIcon(sbn.getKey());
+            if (externalIcon != null) {
+                Drawable extDrawable = loadIconSoftwareNormalized(nativeView, sbn, externalIcon);
+                if (isUsableDrawable(extDrawable)) {
+                    PixelPeekIconClassifier.Classification classification =
+                            PixelPeekIconClassifier.classifyDrawable(extDrawable);
+                    if (classification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+                        PixelAodLog.log("Pixel peek icon source=external-statusbar mode="
+                                + classification.mode + " pkg=" + sbn.getPackageName());
+                        return new ClassifiedDrawable(extDrawable, classification);
+                    }
+                }
             }
-            Drawable result = cloneDrawable(drawable, nativeView);
-            if (!isUsableDrawable(result)) {
-                return null;
+            Context context = nativeView.getContext();
+            String pkg = sbn.getPackageName();
+            if (context != null && pkg != null && !pkg.isEmpty()) {
+                try {
+                    android.content.pm.PackageManager pm = context.getPackageManager();
+                    if (pm != null) {
+                        Drawable appIcon = pm.getApplicationIcon(pkg);
+                        Drawable normalized = cloneDrawableWithResources(
+                                appIcon, null, nativeView.getResources());
+                        if (isUsableDrawable(normalized)) {
+                            normalized.setAlpha(255);
+                            normalized.setTintList(null);
+                            normalized.clearColorFilter();
+                            PixelPeekIconClassifier.Classification classification =
+                                    PixelPeekIconClassifier.classifyDrawable(normalized);
+                            if (classification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+                                PixelAodLog.log("Pixel peek icon source=package-app-icon mode="
+                                        + classification.mode + " pkg=" + pkg);
+                                return new ClassifiedDrawable(normalized, classification);
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
             }
-            // Keep the notification's native smallIcon artwork exactly as supplied. The Peek
-            // card must not recolor it with Material/Monet accent, and must never substitute the
-            // launcher/application icon from OPlus' mIncomingNotiPaint.mDrawable.
-            result.setAlpha(255);
-            result.setTintList(null);
-            result.clearColorFilter();
-            PixelAodLog.log("Pixel peek icon source=notification-smallIcon tint=none pkg="
-                    + sbn.getPackageName() + " key=" + sbn.getKey()
-                    + " iconType=" + (Build.VERSION.SDK_INT >= 28
-                            ? smallIcon.getType() : -1));
-            return result;
+            if (vendorPaint != null) {
+                Object vendorDrawable = readFieldOrNull(vendorPaint, "mDrawable");
+                Drawable normalized = cloneDrawableWithResources(
+                        vendorDrawable, null, nativeView.getResources());
+                if (isUsableDrawable(normalized)) {
+                    normalized.setAlpha(255);
+                    normalized.setTintList(null);
+                    normalized.clearColorFilter();
+                    PixelPeekIconClassifier.Classification classification =
+                            PixelPeekIconClassifier.classifyDrawable(normalized);
+                    if (classification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+                        PixelAodLog.log("Pixel peek icon source=vendor-paint mode="
+                                + classification.mode + " pkg=" + sbn.getPackageName());
+                        return new ClassifiedDrawable(normalized, classification);
+                    }
+                }
+            }
+            return null;
         } catch (Throwable t) {
             PixelAodLog.log("failed to load Pixel peek notification smallIcon pkg="
                     + sbn.getPackageName(), t);

@@ -12,6 +12,7 @@ final class ContextualTarget {
         NATIVE_AMBIENT_INDICATION(600),
         NATIVE_SMARTSPACE(500),
         LIVE_UPDATE(450),
+        MODULE_FLASHLIGHT(350),
         MODULE_WEATHER_ALERT(300),
         MODULE_CALENDAR(200),
         MODULE_WEATHER_FORECAST(100);
@@ -65,6 +66,13 @@ final class ContextualTarget {
         this.suppressionEligible = suppressionEligible;
         this.presentationEligible = presentationEligible;
         this.visualBudgetUnits = Math.max(1, visualBudgetUnits);
+    }
+
+    static ContextualTarget moduleFlashlight(ContextualAtAGlanceCard card,
+            boolean suppressionEligible) {
+        return new ContextualTarget(Source.MODULE_FLASHLIGHT, Urgency.HIGH,
+                card != null ? card.identity : null, card, 0L, 0L,
+                true, true, suppressionEligible, true, CONTEXTUAL_ROW_COST);
     }
 
     static ContextualTarget moduleWeatherAlert(ContextualAtAGlanceCard card,

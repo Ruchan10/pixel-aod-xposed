@@ -1901,6 +1901,10 @@ final class PixelLockscreenClockView extends FrameLayout {
 
     /** Forecast keeps its compact auxiliary geometry in both clock sizes to avoid text reflow. */
     private int contextualTextSizeDp(ContextualAtAGlanceCard card) {
+        if (card != null && card.kind == ContextualAtAGlanceCard.Kind.FLASHLIGHT) {
+            return PixelFlashlightSmartspacePolicy.textSizeDp(
+                    card.hasSubtitle(), LARGE_INFO_TEXT_DP);
+        }
         if (card != null && card.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST) {
             return COMPACT_AUXILIARY_INFO_TEXT_DP;
         }

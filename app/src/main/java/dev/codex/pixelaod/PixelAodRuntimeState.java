@@ -83,6 +83,10 @@ final class PixelAodRuntimeState {
         return PixelAodHook.consumableVendorDozeTransitionAmbientFractionOrNull();
     }
 
+    static NativeKeyguardSceneEligibility.Snapshot nativeKeyguardSceneSnapshot() {
+        return PixelAodHook.nativeKeyguardSceneSnapshot();
+    }
+
     static boolean nativeKeyguardSceneAllowsPresentation() {
         return PixelAodHook.nativeKeyguardSceneAllowsPresentation();
     }
@@ -90,6 +94,7 @@ final class PixelAodRuntimeState {
     static boolean nativeKeyguardSceneSupportsNonLockscreenAodBypass() {
         return PixelAodHook.nativeKeyguardSceneSupportsNonLockscreenAodBypass();
     }
+
     static boolean nativeKeyguardSceneUsesPixelHostVisibility() {
         return PixelAodHook.nativeKeyguardSceneUsesPixelHostVisibility();
     }

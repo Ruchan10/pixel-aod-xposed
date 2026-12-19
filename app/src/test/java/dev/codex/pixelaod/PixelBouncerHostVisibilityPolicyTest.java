@@ -143,4 +143,20 @@ public final class PixelBouncerHostVisibilityPolicyTest {
         assertFalse(PixelBouncerHostVisibilityPolicy.nativeHostOwns(gate.observe(
                 "PRIMARY_BOUNCER", "OCCLUDED", 0.2f, "RUNNING", "owner", "cross-transient")));
     }
+
+    @Test
+    public void occludedToDozingEdgeAndAmbientYieldSupportInCallAod() {
+        NativeKeyguardSceneEligibility gate = new NativeKeyguardSceneEligibility();
+        NativeKeyguardSceneEligibility.Snapshot started = gate.observe(
+                "OCCLUDED", "DOZING", 0.0f, "STARTED", "owner", "call-sleep-start");
+        NativeKeyguardSceneEligibility.Snapshot finishedOccluded = gate.observe(
+                "LOCKSCREEN", "OCCLUDED", 1.0f, "FINISHED", "owner", "call-active");
+
+        assertTrue(PixelBouncerHostVisibilityPolicy.nativeHostOwnsNonLockscreenAodEntryEdge(
+                started, true, false));
+        assertTrue(PixelBouncerHostVisibilityPolicy.shouldYieldNativeHostForOccludedAmbient(
+                finishedOccluded, false, true));
+        assertFalse(PixelBouncerHostVisibilityPolicy.shouldYieldNativeHostForOccludedAmbient(
+                finishedOccluded, true, true));
+    }
 }

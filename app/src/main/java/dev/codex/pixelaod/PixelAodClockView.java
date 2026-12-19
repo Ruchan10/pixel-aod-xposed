@@ -988,13 +988,22 @@ public final class PixelAodClockView extends FrameLayout {
                 PixelAodRuntimeState.vendorAmbientSuppressionSnapshot();
         boolean contextualPresentationAllowed = vendorSuppression == null
                 || !vendorSuppression.contextualPresentationDenied();
+        boolean flashlightSmartspaceEnabled = PixelAodSettings.getBoolean(resolved,
+                PixelAodSettings.KEY_FLASHLIGHT_SMARTSPACE, true);
+        String flashlightTitle = moduleString(resolved, R.string.flashlight_smartspace_title,
+                PixelFlashlightSmartspacePolicy.DEFAULT_TITLE);
+        String flashlightSubtitle = moduleString(resolved, R.string.flashlight_smartspace_subtitle,
+                PixelFlashlightSmartspacePolicy.DEFAULT_SUBTITLE);
+        ContextualAtAGlanceCard flashlightCard = PixelFlashlightSmartspacePolicy.buildCard(
+                torchActive, flashlightSmartspaceEnabled, !allowWeatherForecast,
+                flashlightTitle, flashlightSubtitle);
         ContextualAtAGlanceSelector.Selection selection = ContextualAtAGlanceSelector.select(
                 snapshot, calendar, alertsEnabled, calendarEnabled, forecastEnabled,
                 contextualStateStore, nowMillis, zoneId,
                 surfaceEntryId, nextSurfaceEntry, surfaceVisible, allowWeatherAlerts,
                 ContextualAtAGlancePrivacy.isSensitiveContentHidden(resolved),
                 contextualPresentationAllowed, genericAlert, tomorrow, forecastStrings,
-                forecastStartTime, forecastEndTime);
+                forecastStartTime, forecastEndTime, flashlightCard);
         String selectedSource = selection.target != null
                 ? selection.target.source.name() : "NONE";
         String contextualSuppression = vendorSuppression != null
@@ -1032,6 +1041,9 @@ public final class PixelAodClockView extends FrameLayout {
     static Drawable contextualCardIcon(Context context, ContextualAtAGlanceCard card, int color) {
         if (card == null || !card.isVisible()) {
             return null;
+        }
+        if (card.kind == ContextualAtAGlanceCard.Kind.FLASHLIGHT) {
+            return PixelFlashlightSmartspacePolicy.createDrawable(color);
         }
         if (card.kind == ContextualAtAGlanceCard.Kind.WEATHER_ALERT) {
             switch (WeatherAlertVisuals.iconLevel(card.alertSeverity)) {
@@ -1088,13 +1100,22 @@ public final class PixelAodClockView extends FrameLayout {
         }
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> MODULE_STRING_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private static String moduleString(Context context, int resourceId, String fallback) {
         if (context != null) {
+            java.util.Locale resolvedLocale =
+                    SystemPresentationLocalePolicy.resolveLocale(context);
+            String localeTag = resolvedLocale != null ? resolvedLocale.toLanguageTag() : "default";
+            String cacheKey = localeTag + ":" + resourceId;
+            String cached = MODULE_STRING_CACHE.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
             try {
                 Context moduleContext = context.createPackageContext(MODULE_PACKAGE,
                         Context.CONTEXT_IGNORE_SECURITY);
-                java.util.Locale resolvedLocale =
-                        SystemPresentationLocalePolicy.resolveLocale(context);
                 if (resolvedLocale != null) {
                     android.content.res.Configuration config =
                             new android.content.res.Configuration(
@@ -1102,7 +1123,11 @@ public final class PixelAodClockView extends FrameLayout {
                     config.setLocale(resolvedLocale);
                     moduleContext = moduleContext.createConfigurationContext(config);
                 }
-                return moduleContext.getString(resourceId);
+                String value = moduleContext.getString(resourceId);
+                if (value != null) {
+                    MODULE_STRING_CACHE.put(cacheKey, value);
+                    return value;
+                }
             } catch (Throwable ignored) {
                 // Use the English fallback when SystemUI cannot resolve module resources.
             }
@@ -1191,7 +1216,8 @@ public final class PixelAodClockView extends FrameLayout {
             lastMediaCandidatesSignature = mediaCandidatesSignatureLocked();
             signature = AodNotificationPipeline.notificationSignature(rawNotifications) + "|"
                     + AodNotificationPipeline.notificationSignature(activeNotifications) + "|media="
-                    + lastMediaCandidatesSignature;
+                    + lastMediaCandidatesSignature + "|live="
+                    + AodNotificationPipeline.liveUpdateCandidatesSignature(rawNotifications);
             // This snapshot was built from the latest per-entry visibility map, so any pending
             // coalesced visibility refresh has already been consumed even if the visual signature
             // did not change.
@@ -5984,6 +6010,23 @@ public final class PixelAodClockView extends FrameLayout {
         return list;
     }
 
+    private static List<StatusBarNotification> currentRawNotifications() {
+        StatusBarNotification[] snapshot;
+        synchronized (PixelAodClockView.class) {
+            snapshot = rawNotifications;
+        }
+        ArrayList<StatusBarNotification> list = new ArrayList<>();
+        if (snapshot == null) {
+            return list;
+        }
+        for (StatusBarNotification sbn : snapshot) {
+            if (sbn != null && sbn.getNotification() != null) {
+                list.add(sbn);
+            }
+        }
+        return list;
+    }
+
     /**
      * Returns the same filtered, deduplicated notification glyph data used by the existing AOD
      * semantic adapter, without creating or querying a module clock view.
@@ -6031,6 +6074,33 @@ public final class PixelAodClockView extends FrameLayout {
         return new ArrayList<>(loadedIcons);
     }
 
+    static PixelAodLiveUpdatePolicy.LiveUpdateData currentPixelLiveUpdate(Context context) {
+        if (context == null) {
+            return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
+        }
+        boolean enabled = PixelAodSettings.getBoolean(context,
+                PixelAodSettings.KEY_AOD_LIVE_UPDATES, true);
+        if (!enabled) {
+            return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
+        }
+        List<StatusBarNotification> notifications = currentRawNotifications();
+        boolean sensitiveHidden = ContextualAtAGlancePrivacy.isSensitiveContentHidden(context);
+        ArrayList<PixelAodLiveUpdatePolicy.LiveUpdateData> candidates = new ArrayList<>();
+        for (StatusBarNotification sbn : notifications) {
+            PixelAodLiveUpdatePolicy.LiveUpdateData item =
+                    PixelAodLiveUpdatePolicy.extractFromNotification(context, sbn, sensitiveHidden);
+            if (item != null && item.hasDisplayableText()) {
+                candidates.add(item);
+            }
+        }
+        PixelAodLiveUpdatePolicy.LiveUpdateData fluidItem =
+                OplusFluidCapsuleLiveUpdateAdapter.currentLiveUpdate(context);
+        if (fluidItem != null && fluidItem.hasDisplayableText()) {
+            candidates.add(fluidItem);
+        }
+        return PixelAodLiveUpdatePolicy.selectBest(candidates, true);
+    }
+
     /**
      * Non-media notifications that should force the compact clock on AOD.
      * Media alone keeps the large AOD clock (module media row).
@@ -6048,7 +6118,7 @@ public final class PixelAodClockView extends FrameLayout {
                 }
             }
         }
-        return false;
+        return appContext != null && currentPixelLiveUpdate(appContext).hasDisplayableText();
     }
 
     /**
@@ -6345,6 +6415,29 @@ public final class PixelAodClockView extends FrameLayout {
                 mutated.setTint(resolveMaterialInfoColor(context));
                 mutated.setTintMode(PorterDuff.Mode.SRC_IN);
                 logNotificationIconChoice(sbn.getPackageName(), "system-smallIcon");
+                return mutated;
+            }
+            PixelPeekIconClassifier.Classification smallIconClass =
+                    PixelPeekIconClassifier.classifyDrawable(drawable);
+            if (!tinyForeground && smallIconClass.isAchromaticMultiTone()) {
+                Drawable mask = PixelPeekIconClassifier.extractAodLuminanceMask(
+                        context.getResources(), drawable);
+                if (mask != null) {
+                    Drawable mutated = mask.mutate();
+                    mutated.setTint(resolveMaterialInfoColor(context));
+                    mutated.setTintMode(PorterDuff.Mode.SRC_IN);
+                    logNotificationIconChoice(sbn.getPackageName(),
+                            "notification-smallIcon-achromatic-mask");
+                    return mutated;
+                }
+            }
+            if (!filledMask && !tinyForeground && smallIconClass.shouldPreserveOriginalColorOnAod()) {
+                Drawable mutated = drawable.mutate();
+                mutated.setAlpha(255);
+                mutated.setTintList(null);
+                mutated.clearColorFilter();
+                logNotificationIconChoice(sbn.getPackageName(),
+                        "notification-smallIcon-original-color");
                 return mutated;
             }
             Icon externalIcon = getExternalStatusBarIcon(sbn.getKey());
@@ -7516,6 +7609,10 @@ public final class PixelAodClockView extends FrameLayout {
 
     /** Forecast stays at the compact auxiliary size while either clock size is active. */
     private int contextualTextSizeDp(ContextualAtAGlanceCard card) {
+        if (card != null && card.kind == ContextualAtAGlanceCard.Kind.FLASHLIGHT) {
+            return PixelFlashlightSmartspacePolicy.textSizeDp(
+                    card.hasSubtitle(), LARGE_INFO_TEXT_DP);
+        }
         if (card != null && card.kind == ContextualAtAGlanceCard.Kind.WEATHER_FORECAST) {
             return COMPACT_AUXILIARY_INFO_TEXT_DP;
         }
@@ -8790,8 +8887,23 @@ public final class PixelAodClockView extends FrameLayout {
 
     private void updateCalendarRowStyle(int textSizeDp) {
         calendarView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
-        ContextualAtAGlanceCalendarIcon.applyGeometry(calendarIconView, getContext(), textSizeDp,
-                usingCalendarApplicationIcon);
+        ContextualAtAGlanceCard currentCard = ContextualAtAGlancePresentation.current(calendarRow);
+        if (currentCard != null && currentCard.kind == ContextualAtAGlanceCard.Kind.FLASHLIGHT) {
+            int iconDp = PixelFlashlightSmartspacePolicy.iconSizeDp(currentCard.hasSubtitle());
+            int marginEndDp = PixelFlashlightSmartspacePolicy.iconEndMarginDp(
+                    currentCard.hasSubtitle());
+            ContextualAtAGlanceCalendarIcon.applyGeometryPx(
+                    calendarIconView, dp(iconDp), false);
+            ViewGroup.LayoutParams rawParams = calendarIconView.getLayoutParams();
+            if (rawParams instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) rawParams;
+                params.setMarginEnd(dp(marginEndDp));
+                calendarIconView.setLayoutParams(params);
+            }
+        } else {
+            ContextualAtAGlanceCalendarIcon.applyGeometry(calendarIconView, getContext(),
+                    textSizeDp, usingCalendarApplicationIcon);
+        }
         FrameLayout.LayoutParams rowParams =
                 (FrameLayout.LayoutParams) calendarRow.getLayoutParams();
         ContextualAtAGlanceCalendarIcon.applyRowMargins(rowParams, getContext(), INFO_EDGE_DP,

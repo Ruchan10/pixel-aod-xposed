@@ -132,6 +132,10 @@ final class PixelAodContentState {
         return PixelAodClockView.currentPixelNotificationIcons(context);
     }
 
+    static PixelAodLiveUpdatePolicy.LiveUpdateData currentPixelLiveUpdate(Context context) {
+        return PixelAodClockView.currentPixelLiveUpdate(context);
+    }
+
     static void resetSelectedUserContentState(String source) {
         PixelAodClockView.resetSelectedUserContentState(source);
     }

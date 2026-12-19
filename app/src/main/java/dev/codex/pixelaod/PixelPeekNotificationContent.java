@@ -14,6 +14,8 @@ final class PixelPeekNotificationContent {
     final CharSequence message;
     final Drawable appIcon;
     final Drawable badgeIcon;
+    final PixelPeekIconClassifier.Classification appIconClassification;
+    final PixelPeekIconClassifier.Classification badgeIconClassification;
     final long postTimeMillis;
     final boolean alerting;
     final int accentColor;
@@ -26,6 +28,15 @@ final class PixelPeekNotificationContent {
     PixelPeekNotificationContent(String notificationKey, String packageName, CharSequence appName,
             CharSequence title, CharSequence message, Drawable appIcon, Drawable badgeIcon,
             long postTimeMillis, boolean alerting, int accentColor) {
+        this(notificationKey, packageName, appName, title, message, appIcon, badgeIcon,
+                null, null, postTimeMillis, alerting, accentColor);
+    }
+
+    PixelPeekNotificationContent(String notificationKey, String packageName, CharSequence appName,
+            CharSequence title, CharSequence message, Drawable appIcon, Drawable badgeIcon,
+            PixelPeekIconClassifier.Classification appIconClassification,
+            PixelPeekIconClassifier.Classification badgeIconClassification,
+            long postTimeMillis, boolean alerting, int accentColor) {
         this.notificationKey = notificationKey;
         this.packageName = packageName;
         this.appName = clean(appName);
@@ -33,6 +44,8 @@ final class PixelPeekNotificationContent {
         this.message = clean(message);
         this.appIcon = appIcon;
         this.badgeIcon = badgeIcon;
+        this.appIconClassification = appIconClassification;
+        this.badgeIconClassification = badgeIconClassification;
         this.postTimeMillis = postTimeMillis;
         this.alerting = alerting;
         this.accentColor = accentColor;

@@ -603,10 +603,103 @@ final class PixelAodHook {
         }
     }
 
+    private static volatile boolean lastFlashlightNotificationPresent = false;
+
+    static boolean turnOffActiveTorch(Context context) {
+        return turnOffActiveTorch(context, null);
+    }
+
+    static boolean turnOffActiveTorch(Context context, ClassLoader classLoader) {
+        if (context == null) {
+            return false;
+        }
+        boolean controllerSuccess = tryTurnOffTorchViaFlashlightController(classLoader);
+        boolean cameraSuccess = false;
+        if (!controllerSuccess) {
+            try {
+                CameraManager cameraManager = context.getSystemService(CameraManager.class);
+                if (cameraManager != null) {
+                    java.util.ArrayList<String> targetIds = new java.util.ArrayList<>();
+                    synchronized (ACTIVE_TORCH_CAMERA_IDS) {
+                        for (String id : ACTIVE_TORCH_CAMERA_IDS) {
+                            if (!TextUtils.isEmpty(id) && !"default".equals(id)) {
+                                targetIds.add(id);
+                            }
+                        }
+                    }
+                    if (targetIds.isEmpty()) {
+                        String[] allCameraIds = cameraManager.getCameraIdList();
+                        if (allCameraIds != null) {
+                            for (String id : allCameraIds) {
+                                try {
+                                    android.hardware.camera2.CameraCharacteristics chars =
+                                            cameraManager.getCameraCharacteristics(id);
+                                    Boolean hasFlash = chars.get(
+                                            android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                                    if (Boolean.TRUE.equals(hasFlash)) {
+                                        targetIds.add(id);
+                                        break;
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        }
+                    }
+                    for (String id : targetIds) {
+                        try {
+                            cameraManager.setTorchMode(id, false);
+                            cameraSuccess = true;
+                        } catch (Throwable t) {
+                            PixelAodLog.log("failed to turn off torch cameraId=" + id, t);
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                PixelAodLog.log("failed to turn off active torch via CameraManager", t);
+            }
+        }
+        boolean anySuccess = controllerSuccess || cameraSuccess;
+        if (anySuccess) {
+            synchronized (ACTIVE_TORCH_CAMERA_IDS) {
+                ACTIVE_TORCH_CAMERA_IDS.clear();
+            }
+            PixelAodClockView.setTorchActive(false, "smartspace-tap-off");
+        }
+        PixelAodLog.i("turnOffActiveTorch controller=" + controllerSuccess
+                + " camera=" + cameraSuccess);
+        return anySuccess;
+    }
+
+    private static boolean tryTurnOffTorchViaFlashlightController(ClassLoader classLoader) {
+        ClassLoader loader = classLoader != null ? classLoader : PixelAodHook.class.getClassLoader();
+        if (loader == null) {
+            return false;
+        }
+        try {
+            Class<?> dependencyClass = Class.forName("com.android.systemui.Dependency", false, loader);
+            Class<?> controllerClass = Class.forName(
+                    "com.android.systemui.statusbar.policy.FlashlightController", false, loader);
+            java.lang.reflect.Method getMethod = dependencyClass.getMethod("get", Class.class);
+            Object controller = getMethod.invoke(null, controllerClass);
+            if (controller == null) {
+                return false;
+            }
+            java.lang.reflect.Method setMethod = controllerClass.getMethod(
+                    "setFlashlight", boolean.class);
+            setMethod.invoke(controller, false);
+            return true;
+        } catch (Throwable t) {
+            PixelAodLog.log("FlashlightController#setFlashlight(false) unavailable", t);
+            return false;
+        }
+    }
+
     private static void onTorchStateChanged(String source, String cameraId, boolean enabled) {
+        boolean previousTorchActive;
         boolean torchActive;
         String normalizedCameraId = TextUtils.isEmpty(cameraId) ? "default" : cameraId;
         synchronized (ACTIVE_TORCH_CAMERA_IDS) {
+            previousTorchActive = !ACTIVE_TORCH_CAMERA_IDS.isEmpty();
             if (enabled) {
                 ACTIVE_TORCH_CAMERA_IDS.add(normalizedCameraId);
             } else {
@@ -614,6 +707,7 @@ final class PixelAodHook {
             }
             torchActive = !ACTIVE_TORCH_CAMERA_IDS.isEmpty();
         }
+        lastFlashlightNotificationPresent = torchActive;
         PixelAodClockView.setTorchActive(torchActive, source);
         PixelAodLog.log("observed torch state source=" + source
                 + " cameraId=" + cameraId
@@ -621,6 +715,9 @@ final class PixelAodHook {
                 + " torchActive=" + torchActive
                 + " trace=" + PixelAodClockView.currentAodTraceId()
                 + " state={" + PixelAodClockView.describeAodState(systemUiContext) + "}");
+        if (torchActive == previousTorchActive) {
+            return;
+        }
         LIVE_ALERT_NOTIFICATION_REFRESH_BATCH.request(delayMillis -> {
             String refreshSource = "torch-state-" + (enabled ? "on" : "off")
                     + "#" + source + "#" + delayMillis + "ms";
@@ -664,6 +761,11 @@ final class PixelAodHook {
         if (!AodNotificationPipeline.isOosFlashlightLiveAlert(sbn)) {
             return;
         }
+        boolean nextPresent = !"removed".equals(action);
+        if (nextPresent == lastFlashlightNotificationPresent) {
+            return;
+        }
+        lastFlashlightNotificationPresent = nextPresent;
         scheduleLiveAlertNotificationRefresh(
                 "flashlight-notification-" + action + "#" + source,
                 "flashlight-notification-" + action);
@@ -1156,9 +1258,60 @@ final class PixelAodHook {
                             "NotificationShadeWindowView#onAttachedToWindow"));
                 }
             });
-            PixelAodLog.log("hooked " + SHADE_WINDOW_VIEW + " attach");
+            ModernHookBridge.hookAfter(shadeClass, "dispatchTouchEvent", param -> {
+                if (param.thisObject instanceof ViewGroup && param.args != null
+                        && param.args.length > 0
+                        && param.args[0] instanceof android.view.MotionEvent) {
+                    PixelSmartspaceTapCoordinator.onShadeDispatchTouchEvent(
+                            (ViewGroup) param.thisObject,
+                            (android.view.MotionEvent) param.args[0],
+                            classLoader);
+                }
+            }, android.view.MotionEvent.class);
+            PixelAodLog.log("hooked " + SHADE_WINDOW_VIEW + " attach and smartspace tap");
         } catch (Throwable t) {
             PixelAodLog.log("failed to hook " + SHADE_WINDOW_VIEW, t);
+        }
+    }
+
+    static void hookActivityStarter(ClassLoader classLoader) {
+        String[] candidates = new String[]{
+                "com.android.systemui.statusbar.phone.ActivityStarterImpl"
+        };
+        for (String className : candidates) {
+            try {
+                Class<?> starterClass = ModernHookBridge.findClass(className, classLoader);
+                int ctorHooks = 0;
+                for (java.lang.reflect.Constructor<?> constructor :
+                        starterClass.getDeclaredConstructors()) {
+                    ModernHookBridge.hookAfter(constructor, param -> {
+                        if (param.thisObject != null) {
+                            PixelSmartspaceTapCoordinator.registerActivityStarter(
+                                    param.thisObject, className + "#ctor");
+                        }
+                    });
+                    ctorHooks++;
+                }
+                int methodHooks = 0;
+                for (java.lang.reflect.Method method : starterClass.getDeclaredMethods()) {
+                    String name = method.getName();
+                    if ("postStartActivityDismissingKeyguard".equals(name)
+                            || "startActivity".equals(name)
+                            || "startPendingIntentDismissingKeyguard".equals(name)) {
+                        ModernHookBridge.hookBefore(method, param -> {
+                            if (param.thisObject != null) {
+                                PixelSmartspaceTapCoordinator.registerActivityStarter(
+                                        param.thisObject, className + "#" + name);
+                            }
+                        });
+                        methodHooks++;
+                    }
+                }
+                PixelAodLog.i("hooked ActivityStarter class=" + className
+                        + " ctors=" + ctorHooks + " methods=" + methodHooks);
+            } catch (Throwable t) {
+                PixelAodLog.log("failed to hook ActivityStarter class=" + className, t);
+            }
         }
     }
 
@@ -3631,6 +3784,10 @@ final class PixelAodHook {
         }
     }
 
+    static NativeKeyguardSceneEligibility.Snapshot nativeKeyguardSceneSnapshot() {
+        return NATIVE_KEYGUARD_SCENE_ELIGIBILITY.snapshot();
+    }
+
     static boolean nativeKeyguardSceneAllowsPresentation() {
         return NATIVE_KEYGUARD_SCENE_ELIGIBILITY.allowsPresentationFallbackTrue();
     }
@@ -3720,9 +3877,20 @@ final class PixelAodHook {
                 ActiveClockRendererController.repairFinishedAodToLockscreen(
                         source + "#native-aod-lockscreen-finished");
             }
+            boolean occludedAmbientTransition = after.isOccludedToAmbientTransition();
+            boolean nonInteractiveOccludedAmbient =
+                    NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                            after,
+                            PixelAodClockView.isDeviceInteractive(systemUiContext),
+                            occludedAmbientTransition || PixelAodClockView.isAodActive());
             if (NativeKeyguardSceneEligibility.becameIneligible(
-                    before.presentationAllowed, after.presentationAllowed)) {
+                    before.presentationAllowed, after.presentationAllowed)
+                    && !nonInteractiveOccludedAmbient) {
                 ActiveClockRendererController.suppressForNativeScene(source + "#ineligible");
+            }
+            if (occludedAmbientTransition
+                    && !PixelAodClockView.isDeviceInteractive(systemUiContext)) {
+                ActiveClockRendererController.refreshAll(source + "#occluded-ambient");
             }
             if (NativeKeyguardSceneEligibility.becameEligible(
                     before.presentationAllowed, after.presentationAllowed)) {
@@ -3856,12 +4024,21 @@ final class PixelAodHook {
                 return;
             }
             boolean showing = (Boolean) showingValue;
-            pendingSleepFromUnlocked = !showing;
+            boolean occluded = false;
+            try {
+                Object occludedValue = ModernHookBridge.getObjectField(mediator, "mOccluded");
+                if (occludedValue instanceof Boolean) {
+                    occluded = (Boolean) occludedValue;
+                }
+            } catch (Throwable ignored) {
+            }
+            pendingSleepFromUnlocked = !showing || occluded;
             pendingSleepOriginLatchedAt = SystemClock.uptimeMillis();
             pendingSleepOriginAuthoritative = true;
             PixelAodLog.log("pre-Keyguard sleep origin latched rendererMode=PRIMARY"
                     + " unlocked=" + pendingSleepFromUnlocked
                     + " keyguardShowing=" + showing
+                    + " occluded=" + occluded
                     + " binder=" + binderClass.getName());
             if (pendingSleepFromUnlocked) {
                 String source = "KeyguardService#onStartedGoingToSleep";
@@ -4515,6 +4692,7 @@ final class PixelAodHook {
                 return;
             }
             lastShadeHost = new WeakReference<>(host);
+            OplusFluidCapsuleLiveUpdateAdapter.observeHostRoot(host);
             boolean interactive = PixelAodClockView.isDeviceInteractive(context);
             boolean customizeNow = PixelAodClockView.shouldCustomizeAodNow(context);
             PixelAodLog.log("lockscreen host snapshot source=" + source
@@ -5502,7 +5680,10 @@ final class PixelAodHook {
                 return false;
             }
             if (view instanceof PixelAodClockView || view instanceof PixelLockscreenClockView
-                    || !view.isShown()) {
+                    || view instanceof PixelClockHostView
+                    || !view.isShown()
+                    || view.getWidth() <= 0 || view.getHeight() <= 0
+                    || !hasEffectiveViewAlpha(view, 0.1f)) {
                 return false;
             }
             String marker = markerFor(view).toLowerCase(Locale.US);
@@ -5519,6 +5700,23 @@ final class PixelAodHook {
             return true;
         });
         return found[0];
+    }
+
+    private static boolean hasEffectiveViewAlpha(View view, float minAlpha) {
+        float alpha = 1f;
+        View current = view;
+        while (current != null) {
+            if (current.getVisibility() != View.VISIBLE) {
+                return false;
+            }
+            alpha *= current.getAlpha();
+            if (alpha < minAlpha) {
+                return false;
+            }
+            android.view.ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return true;
     }
 
     private static boolean hasVisibleShadeDismissButton(ViewGroup root) {

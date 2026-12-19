@@ -625,6 +625,26 @@ final class PixelClockPluginHostController {
         });
     }
 
+    private static boolean isAodRenderState(RenderState state) {
+        return state != null && state.uiState != null
+                && (state.uiState == PixelClockPluginPresentationMapper.UI_STATE_AOD
+                        || state.uiState == PixelClockPluginPresentationMapper.UI_STATE_PANORAMIC_AOD);
+    }
+
+    private static boolean allowsNonInteractiveOccludedAmbient(Context context,
+            RenderState renderState) {
+        if (context == null) {
+            return false;
+        }
+        NativeKeyguardSceneEligibility.Snapshot scene =
+                PixelAodRuntimeState.nativeKeyguardSceneSnapshot();
+        boolean aodRender = isAodRenderState(renderState)
+                || PixelAodClockView.isAodActive()
+                || (scene != null && scene.isOccludedToAmbientTransition());
+        return NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                scene, PixelAodRuntimeState.isDeviceInteractive(context), aodRender);
+    }
+
     static void suppressForNativeScene(String source) {
         runOnMain(() -> {
             if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
@@ -637,6 +657,13 @@ final class PixelClockPluginHostController {
             int hidden = 0;
             for (HostRecord record : snapshotRecords()) {
                 if (record == null || record.host.getParent() != record.root) {
+                    continue;
+                }
+                if (allowsNonInteractiveOccludedAmbient(record.root.getContext(), null)) {
+                    PixelAodLog.i("skipped Pixel native-scene suppression for occluded ambient"
+                            + " rootId=" + identity(record.root)
+                            + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                            + " source=" + source);
                     continue;
                 }
                 suppressRecordForNativeScene(record, source);
@@ -714,6 +741,19 @@ final class PixelClockPluginHostController {
                     + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
                     + " source=" + source);
         });
+    }
+
+    static PixelSmartspaceTapPolicy.Target hitTestLockscreenSmartspace(float rawX, float rawY) {
+        for (HostRecord record : snapshotRecords()) {
+            if (record != null && record.host != null && record.host.getParent() == record.root) {
+                PixelSmartspaceTapPolicy.Target target =
+                        record.host.hitTestLockscreenSmartspace(rawX, rawY);
+                if (target != PixelSmartspaceTapPolicy.Target.NONE) {
+                    return target;
+                }
+            }
+        }
+        return PixelSmartspaceTapPolicy.Target.NONE;
     }
 
     static void refreshSemanticData(String source) {
@@ -1042,7 +1082,11 @@ final class PixelClockPluginHostController {
             synchronized (HOSTS) {
                 existing = HOSTS.get(root);
             }
-            if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+            RenderState probeState = readRenderState(plugin, renderDriven);
+            boolean occludedAmbientAllowed =
+                    allowsNonInteractiveOccludedAmbient(root.getContext(), probeState);
+            if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()
+                    && !occludedAmbientAllowed) {
                 synchronized (PENDING_PLUGINS) {
                     PENDING_PLUGINS.add(plugin);
                 }
@@ -1052,7 +1096,7 @@ final class PixelClockPluginHostController {
                         + " source=" + source);
                 return;
             }
-            if (!nativeSceneAllowsRecord(existing)) {
+            if (!nativeSceneAllowsRecord(existing) && !occludedAmbientAllowed) {
                 synchronized (PENDING_PLUGINS) {
                     PENDING_PLUGINS.add(plugin);
                 }
@@ -1064,6 +1108,12 @@ final class PixelClockPluginHostController {
                         + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
                         + " source=" + source);
                 return;
+            }
+            if (occludedAmbientAllowed) {
+                PixelAodLog.i("Pixel occluded ambient bypassed native-scene attach gate"
+                        + " rootId=" + identity(root)
+                        + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                        + " source=" + source);
             }
             if (!PixelAodRuntimeState.nativeKeyguardSceneAllowsPresentation()
                     && existing != null && existing.nonLockscreenAodSceneGateBypass) {
@@ -1096,7 +1146,7 @@ final class PixelClockPluginHostController {
         }
         if (existing != null && existing.host.getParent() == root) {
             existing.plugin = new WeakReference<>(plugin);
-            existing.host.setPrimaryVisible(true, source + "#reuse");
+            existing.host.setPrimaryVisible(true, source + "#reuse", false);
             existing.host.bringToFront();
             return existing;
         }
@@ -1112,13 +1162,16 @@ final class PixelClockPluginHostController {
                 return null;
             }
             host = new PixelClockHostView(context, hookClassLoader);
+            host.setSystemManagedBurnInAllowed(false);
             host.setTag(HOST_TAG);
             root.setClipChildren(false);
             root.setClipToPadding(false);
             root.addView(host, root.getChildCount(), new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            host.setSystemManagedBurnInAllowed(false);
         }
-        host.setPrimaryVisible(true, source + "#attach");
+        host.setPrimaryVisible(true, source + "#attach", false);
         host.bringToFront();
         HostRecord record = new HostRecord(root, host, plugin, nextGeneration());
         // This owner is part of the view tree, not a process-global GC root.
@@ -1168,7 +1221,10 @@ final class PixelClockPluginHostController {
             return;
         }
 
-        if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()) {
+        boolean occludedAmbientAllowed =
+                allowsNonInteractiveOccludedAmbient(context, renderState);
+        if (PixelAodRuntimeState.nativeKeyguardSceneUsesPixelHostVisibility()
+                && !occludedAmbientAllowed) {
             PixelAodLog.log("skipped ClockPlugin sync reason=native-bouncer-host-visibility"
                     + " rendererMode=PRIMARY"
                     + " rootId=" + identity(record.root)
@@ -1177,7 +1233,7 @@ final class PixelClockPluginHostController {
                     + " source=" + source);
             return;
         }
-        if (!nativeSceneAllowsRecord(record)) {
+        if (!nativeSceneAllowsRecord(record) && !occludedAmbientAllowed) {
             suppressRecordForNativeScene(record, source + "#render-block");
             PixelAodLog.log("blocked stale ClockPlugin render reason=native-scene-ineligible"
                     + " rendererMode=PRIMARY"
@@ -1186,6 +1242,14 @@ final class PixelClockPluginHostController {
                     + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
                     + " source=" + source);
             return;
+        }
+        if (occludedAmbientAllowed) {
+            PixelAodLog.log("Pixel occluded ambient bypassed native-scene render gate"
+                    + " rendererMode=PRIMARY"
+                    + " rootId=" + identity(record.root)
+                    + " uiState=" + renderState.uiState
+                    + " scene={" + PixelAodRuntimeState.describeNativeKeyguardSceneEligibility() + "}"
+                    + " source=" + source);
         }
         if (!PixelAodRuntimeState.nativeKeyguardSceneAllowsPresentation()
                 && record.nonLockscreenAodSceneGateBypass) {
@@ -1198,7 +1262,7 @@ final class PixelClockPluginHostController {
         }
 
         PixelClockSemanticAdapter.Snapshot semantic = PixelClockSemanticAdapter.snapshot(context);
-        applySemanticData(record, semantic, source + "#semantic");
+        applySemanticData(record, semantic, source + "#semantic", false);
         PixelClockPresentationModel.AodContent content = semantic != null
                 ? semantic.content : DEFAULT_AOD_CONTENT;
 
@@ -1302,7 +1366,7 @@ final class PixelClockPluginHostController {
         record.aodExitHandoffPending = false;
         restoreHostAncestors(record, source + "#visible");
         suppressNativeVisuals(record);
-        record.host.setPrimaryVisible(true, source + "#visible");
+        record.host.setPrimaryVisible(true, source + "#visible", false);
 
         // Reserve beginAodEntry for the screen-off-from-unlocked normalization path;
         // a real lockscreen -> AOD transition goes straight through setPresentation/present so
@@ -1344,13 +1408,20 @@ final class PixelClockPluginHostController {
 
     private static void applySemanticData(HostRecord record,
             PixelClockSemanticAdapter.Snapshot semantic, String source) {
+        applySemanticData(record, semantic, source, true);
+    }
+
+    private static void applySemanticData(HostRecord record,
+            PixelClockSemanticAdapter.Snapshot semantic, String source,
+            boolean refreshContextual) {
         if (record == null || record.host == null || semantic == null) {
             return;
         }
-        record.host.refreshInformationFromExistingAdapters(source);
+        record.host.refreshInformationFromExistingAdapters(source, refreshContextual);
         record.host.setNotificationIcons(semantic.notificationIcons);
         record.host.setMediaData(semantic.media.title, semantic.media.artist,
                 semantic.media.appIcon);
+        record.host.setLiveUpdate(semantic.liveUpdate);
         PixelAodLog.log("Pixel semantic snapshot rendererMode=PRIMARY"
                 + " rootId=" + identity(record.root)
                 + " hostGeneration=" + record.generation

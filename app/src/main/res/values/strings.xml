@@ -152,4 +152,26 @@
     <string name="action_download_update">下载更新</string>
     <string name="action_open_release">查看发布页</string>
     <string name="toast_open_link_failed">无法打开链接</string>
+    <string name="flashlight_smartspace_title">手电筒已开启</string>
+    <string name="flashlight_smartspace_subtitle">轻触即可关闭</string>
+    <string name="title_smartspace_tap_actions">锁屏速览点击交互</string>
+    <string name="desc_smartspace_tap_actions">点击锁屏日期、天气、闹钟或速览卡片时快速打开对应应用</string>
+    <string name="title_flashlight_smartspace">手电筒速览提醒</string>
+    <string name="desc_flashlight_smartspace">手电筒开启时在速览区显示提醒，锁屏轻触可直接关闭</string>
+    <string name="title_aod_live_updates">AOD 实时更新卡片</string>
+    <string name="desc_aod_live_updates">在熄屏显示展示正在进行的推广通知、导航、计时器等实时活动进度</string>
+    <string name="title_test_notifications">测试通知（Peek 与 AOD 图标）</string>
+    <string name="desc_test_notifications">延迟 5 秒发送各类模拟通知，便于锁屏后测试 Peek 与 AOD 图标效果</string>
+    <string name="dialog_test_notifications_title">发送测试通知（5 秒后触发）</string>
+    <string name="test_notif_monochrome">单色轮廓图标</string>
+    <string name="test_notif_color_transparent">彩色透明图标</string>
+    <string name="test_notif_full_bleed">铺满实心彩色图标</string>
+    <string name="test_notif_avatar_messaging">圆形头像会话通知</string>
+    <string name="test_notif_dark_outline">黑底白边图标</string>
+    <string name="test_notif_live_timer">实时更新（计时器）</string>
+    <string name="test_notif_live_progress">实时更新（进度条）</string>
+    <string name="test_notif_clear_all">清除全部测试通知</string>
+    <string name="toast_test_notif_scheduled">已安排「%1$s」，将在 5 秒后发送，请立即锁屏测试</string>
+    <string name="toast_test_notif_cleared">已清除全部测试通知</string>
+    <string name="toast_test_notif_permission">请先授予通知权限后再发送测试通知</string>
 </resources>

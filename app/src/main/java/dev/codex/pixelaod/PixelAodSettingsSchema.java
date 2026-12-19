@@ -28,6 +28,9 @@ public final class PixelAodSettingsSchema {
     public static final String WEATHER_ICON_PACK_BUILTIN_GOOGLE = "builtin:google";
     public static final String KEY_CALENDAR_EVENTS = "calendar_events";
     public static final String KEY_CALENDAR_ICON_PACKAGE = "calendar_icon_package";
+    public static final String KEY_SMARTSPACE_TAP_ACTIONS = "smartspace_tap_actions";
+    public static final String KEY_FLASHLIGHT_SMARTSPACE = "flashlight_smartspace";
+    public static final String KEY_AOD_LIVE_UPDATES = "aod_live_updates";
     public static final String KEY_NOTIFICATION_ICONS = "notification_icons";
     public static final String KEY_NOTIFICATION_OVERFLOW_STYLE = "notification_overflow_style";
     public static final String NOTIFICATION_OVERFLOW_STYLE_PLUS_COUNT = "plus_count";
@@ -99,6 +102,12 @@ public final class PixelAodSettingsSchema {
     public static final SettingSpec CALENDAR_EVENTS = booleanSpec(KEY_CALENDAR_EVENTS, false, false);
     public static final SettingSpec CALENDAR_ICON_PACKAGE =
             stringSpec(KEY_CALENDAR_ICON_PACKAGE, "", false);
+    public static final SettingSpec SMARTSPACE_TAP_ACTIONS =
+            booleanSpec(KEY_SMARTSPACE_TAP_ACTIONS, true, false);
+    public static final SettingSpec FLASHLIGHT_SMARTSPACE =
+            booleanSpec(KEY_FLASHLIGHT_SMARTSPACE, true, false);
+    public static final SettingSpec AOD_LIVE_UPDATES =
+            booleanSpec(KEY_AOD_LIVE_UPDATES, true, false);
     public static final SettingSpec NOTIFICATION_ICONS =
             alwaysEnabledBooleanSpec(KEY_NOTIFICATION_ICONS);
     public static final SettingSpec NOTIFICATION_OVERFLOW_STYLE = stringSpec(

@@ -41,7 +41,7 @@ An Xposed module that brings a Google Pixel–style Always-On Display (AOD) and 
 ### P2 — Polish & Extended Features
 - [ ] **Lockscreen Smartspace tap actions**: Open Calendar / Weather when tapping the date, weather, or forecast card on the lockscreen.
 - [ ] **Per-digit minute transition animation**: Smooth horizontal digit translation when clock digit widths change.
-- [ ] **Flashlight Smartspace reminder & Lockscreen Owner Info**: Surface active flashlight reminder in Smartspace and optional system lockscreen owner text.
+- [ ] **Flashlight Smartspace reminder**: Surface active flashlight reminder in Smartspace with lockscreen tap-to-turn-off.
 - [ ] **AOD Promoted Notifications (Live Updates)**: Support Android 16/17 promoted live-update capsules between the clock and AOD notification icon row.
 
 ## Credits

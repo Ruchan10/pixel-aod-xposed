@@ -240,6 +240,22 @@ final class LockscreenStackPositionController {
         return null;
     }
 
+    static boolean isQsExpanded() {
+        Object controller = lastPanelController.get();
+        if (controller == null) {
+            return false;
+        }
+        Object expanded = readFieldOrNull(controller, "mQsExpanded");
+        if (expanded instanceof Boolean && (Boolean) expanded) {
+            return true;
+        }
+        Object fraction = readFieldOrNull(controller, "mQsExpansionFraction");
+        if (fraction instanceof Number && ((Number) fraction).floatValue() > 0.05f) {
+            return true;
+        }
+        return false;
+    }
+
     private static Object readFieldOrNull(Object owner, String name) {
         if (owner == null) {
             return null;

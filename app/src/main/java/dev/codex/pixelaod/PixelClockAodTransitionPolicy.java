@@ -32,7 +32,8 @@ final class PixelClockAodTransitionPolicy {
         PixelClockPresentationModel.AodContent right = second == null
                 ? PixelClockPresentationModel.AodContent.none() : second;
         return left.kind() == right.kind()
-                && left.notificationIconCount() == right.notificationIconCount();
+                && left.notificationIconCount() == right.notificationIconCount()
+                && left.hasLiveUpdate() == right.hasLiveUpdate();
     }
 
     static boolean shouldRetargetLiveContent(PixelClockPresentationModel.AodContent current,

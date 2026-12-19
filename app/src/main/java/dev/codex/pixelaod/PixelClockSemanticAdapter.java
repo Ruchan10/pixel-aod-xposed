@@ -88,13 +88,16 @@ final class PixelClockSemanticAdapter {
     static Snapshot snapshot(Context context) {
         Context effectiveContext = context != null ? context : applicationContext;
         List<Drawable> icons = PixelAodContentState.currentPixelNotificationIcons(effectiveContext);
+        PixelAodLiveUpdatePolicy.LiveUpdateData liveUpdate =
+                PixelAodContentState.currentPixelLiveUpdate(effectiveContext);
         MediaData media;
         synchronized (LOCK) {
             media = activeMedia;
         }
         PixelClockPresentationModel.AodContent content =
-                PixelClockAodContentPolicy.fromSemanticState(media.present, icons.size());
-        return new Snapshot(icons, media, content);
+                PixelClockAodContentPolicy.fromSemanticState(
+                        media.present, icons.size(), liveUpdate.hasDisplayableText());
+        return new Snapshot(icons, media, liveUpdate, content);
     }
 
     private static void refreshControllers() {
@@ -307,14 +310,23 @@ final class PixelClockSemanticAdapter {
     static final class Snapshot {
         final List<Drawable> notificationIcons;
         final MediaData media;
+        final PixelAodLiveUpdatePolicy.LiveUpdateData liveUpdate;
         final PixelClockPresentationModel.AodContent content;
 
         Snapshot(List<Drawable> notificationIcons, MediaData media,
+                PixelClockPresentationModel.AodContent content) {
+            this(notificationIcons, media, PixelAodLiveUpdatePolicy.LiveUpdateData.empty(), content);
+        }
+
+        Snapshot(List<Drawable> notificationIcons, MediaData media,
+                PixelAodLiveUpdatePolicy.LiveUpdateData liveUpdate,
                 PixelClockPresentationModel.AodContent content) {
             this.notificationIcons = notificationIcons == null
                     ? Collections.emptyList() : Collections.unmodifiableList(
                     new ArrayList<>(notificationIcons));
             this.media = media == null ? MediaData.empty() : media;
+            this.liveUpdate = liveUpdate == null
+                    ? PixelAodLiveUpdatePolicy.LiveUpdateData.empty() : liveUpdate;
             this.content = content == null
                     ? PixelClockPresentationModel.AodContent.none() : content;
         }

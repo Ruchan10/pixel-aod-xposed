@@ -45,10 +45,12 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.FlashlightOn
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -56,8 +58,12 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -251,6 +257,11 @@ private fun SettingsContent(
             )
         )
     }
+    val aodLiveUpdates = remember {
+        mutableStateOf(
+            prefs.schemaBoolean(PixelAodSettings.KEY_AOD_LIVE_UPDATES, true)
+        )
+    }
     val powerSavingNotificationAod = remember {
         mutableStateOf(
             prefs.schemaBoolean(PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true)
@@ -299,6 +310,12 @@ private fun SettingsContent(
     val pendingBreezyWeatherFeature = remember { mutableStateOf<String?>(null) }
     val calendarEvents = remember {
         mutableStateOf(prefs.schemaBoolean(PixelAodSettings.KEY_CALENDAR_EVENTS, false))
+    }
+    val smartspaceTapActions = remember {
+        mutableStateOf(prefs.schemaBoolean(PixelAodSettings.KEY_SMARTSPACE_TAP_ACTIONS, true))
+    }
+    val flashlightSmartspace = remember {
+        mutableStateOf(prefs.schemaBoolean(PixelAodSettings.KEY_FLASHLIGHT_SMARTSPACE, true))
     }
     val lockscreenPolicy = remember {
         mutableStateOf(
@@ -476,6 +493,28 @@ private fun SettingsContent(
     var showPeekStyleDialog by remember { mutableStateOf(false) }
     var showClockColorModeDialog by remember { mutableStateOf(false) }
     var showResetAllDialog by remember { mutableStateOf(false) }
+    var showTestNotificationsDialog by remember { mutableStateOf(false) }
+    var pendingTestNotifPreset by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val postNotificationsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingTestNotifPreset
+        pendingTestNotifPreset = null
+        if (granted && pending != null) {
+            TestNotificationReceiver.schedulePreset(context, pending.first, 5_000L)
+            Toast.makeText(
+                context,
+                context.getString(R.string.toast_test_notif_scheduled, pending.second),
+                Toast.LENGTH_SHORT
+            ).show()
+        } else if (!granted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.toast_test_notif_permission),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
     var checkingUpdates by remember { mutableStateOf(false) }
     var updateCheckResult by remember { mutableStateOf<ModuleUpdatePolicy.CheckResult?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -581,17 +620,22 @@ private fun SettingsContent(
                 val psNotifDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true
                 )
+                val liveUpdatesDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_AOD_LIVE_UPDATES, true
+                )
                 val psChargeDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, true
                 )
                 pixelNotificationPeek.value = peekDefault
                 peekStyle.value = peekStyleDefault
                 notificationOverflowStyle.value = overflowDefault
+                aodLiveUpdates.value = liveUpdatesDefault
                 powerSavingNotificationAod.value = psNotifDefault
                 powerSavingChargingAod.value = psChargeDefault
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_PIXEL_NOTIFICATION_PEEK, peekDefault)
                 updateModuleStringSetting(context, PixelAodSettings.KEY_PEEK_STYLE, peekStyleDefault)
                 updateModuleStringSetting(context, PixelAodSettings.KEY_NOTIFICATION_OVERFLOW_STYLE, overflowDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_AOD_LIVE_UPDATES, liveUpdatesDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, psNotifDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, psChargeDefault)
             }
@@ -671,6 +715,12 @@ private fun SettingsContent(
                 val calendarDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_CALENDAR_EVENTS, false
                 )
+                val tapActionsDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_SMARTSPACE_TAP_ACTIONS, true
+                )
+                val flashlightDefault = PixelAodSettings.defaultBoolean(
+                    PixelAodSettings.KEY_FLASHLIGHT_SMARTSPACE, true
+                )
                 weather.value = weatherDefault
                 weatherDataSource.value = sourceDefault
                 weatherIconPack.value = packDefault
@@ -679,6 +729,8 @@ private fun SettingsContent(
                 weatherForecastEndTime.value = endDefault
                 weatherAlerts.value = alertsDefault
                 calendarEvents.value = calendarDefault
+                smartspaceTapActions.value = tapActionsDefault
+                flashlightSmartspace.value = flashlightDefault
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_WEATHER, weatherDefault)
                 updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_DATA_SOURCE, sourceDefault)
                 updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_ICON_PACK, packDefault)
@@ -687,6 +739,8 @@ private fun SettingsContent(
                 updateModuleStringSetting(context, PixelAodSettings.KEY_WEATHER_FORECAST_END_TIME, endDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_WEATHER_ALERTS, alertsDefault)
                 updateModuleBooleanSetting(context, PixelAodSettings.KEY_CALENDAR_EVENTS, calendarDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_SMARTSPACE_TAP_ACTIONS, tapActionsDefault)
+                updateModuleBooleanSetting(context, PixelAodSettings.KEY_FLASHLIGHT_SMARTSPACE, flashlightDefault)
                 requestBreezyWeatherRefresh(context)
             }
             SettingsPage.LOCKSCREEN -> {
@@ -966,9 +1020,21 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_notification_overflow_style),
                         subtitle = stringResource(R.string.desc_notification_overflow_style),
                         valueText = notificationOverflowStyleLabel(notificationOverflowStyle.value),
-                        showDivider = false
+                        showDivider = true
                     ) {
                         showNotificationOverflowStyleDialog = true
+                    }
+                    PixelAodToggleRow(
+                        icon = Icons.Outlined.NotificationsActive,
+                        title = stringResource(R.string.title_aod_live_updates),
+                        subtitle = stringResource(R.string.desc_aod_live_updates),
+                        checked = aodLiveUpdates.value,
+                        showDivider = false
+                    ) {
+                        aodLiveUpdates.value = it
+                        updateModuleBooleanSetting(
+                            context, PixelAodSettings.KEY_AOD_LIVE_UPDATES, it
+                        )
                     }
                 }
             }
@@ -1322,7 +1388,7 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_calendar_events),
                         subtitle = stringResource(R.string.desc_calendar_events),
                         checked = calendarEvents.value,
-                        showDivider = false
+                        showDivider = true
                     ) { enabled ->
                         if (!enabled) {
                             calendarEvents.value = false
@@ -1343,6 +1409,34 @@ private fun SettingsContent(
                         } else {
                             calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                         }
+                    }
+                    PixelAodToggleRow(
+                        icon = Icons.Outlined.FlashlightOn,
+                        title = stringResource(R.string.title_flashlight_smartspace),
+                        subtitle = stringResource(R.string.desc_flashlight_smartspace),
+                        checked = flashlightSmartspace.value,
+                        showDivider = true
+                    ) {
+                        flashlightSmartspace.value = it
+                        updateModuleBooleanSetting(
+                            context,
+                            PixelAodSettings.KEY_FLASHLIGHT_SMARTSPACE,
+                            it
+                        )
+                    }
+                    PixelAodToggleRow(
+                        icon = Icons.Outlined.TouchApp,
+                        title = stringResource(R.string.title_smartspace_tap_actions),
+                        subtitle = stringResource(R.string.desc_smartspace_tap_actions),
+                        checked = smartspaceTapActions.value,
+                        showDivider = false
+                    ) {
+                        smartspaceTapActions.value = it
+                        updateModuleBooleanSetting(
+                            context,
+                            PixelAodSettings.KEY_SMARTSPACE_TAP_ACTIONS,
+                            it
+                        )
                     }
                 }
             }
@@ -1447,11 +1541,17 @@ private fun SettingsContent(
                         title = stringResource(R.string.title_debug_logging),
                         subtitle = stringResource(R.string.desc_debug_logging),
                         checked = debugLogging.value,
-                        showDivider = false
+                        showDivider = true
                     ) {
                         debugLogging.value = it
                         updateModuleBooleanSetting(context, PixelAodSettings.KEY_DEBUG_LOGGING, it)
                     }
+                    PixelAodNavigationRow(
+                        icon = Icons.Outlined.NotificationsActive,
+                        title = stringResource(R.string.title_test_notifications),
+                        subtitle = stringResource(R.string.desc_test_notifications),
+                        showDivider = false
+                    ) { showTestNotificationsDialog = true }
                 }
             }
             PixelAodSection(stringResource(R.string.section_about)) {
@@ -1586,6 +1686,7 @@ private fun SettingsContent(
         )
     }
 
+
     val resolvedUpdate = updateCheckResult
     val release = resolvedUpdate?.release
     if (showUpdateDialog && resolvedUpdate != null && release != null) {
@@ -1635,6 +1736,79 @@ private fun SettingsContent(
                 val targetUrl = if (isAvailable) release.preferredOpenUrl() else release.htmlUrl
                 openExternalUrl(context, targetUrl)
             }
+        )
+    }
+
+    if (showTestNotificationsDialog) {
+        val clearOptionKey = "__clear_all__"
+        val presetOptions = listOf(
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_MONOCHROME,
+                stringResource(R.string.test_notif_monochrome)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_COLOR_TRANSPARENT,
+                stringResource(R.string.test_notif_color_transparent)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_FULL_BLEED,
+                stringResource(R.string.test_notif_full_bleed)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_AVATAR_MESSAGING,
+                stringResource(R.string.test_notif_avatar_messaging)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_DARK_OUTLINE,
+                stringResource(R.string.test_notif_dark_outline)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_LIVE_TIMER,
+                stringResource(R.string.test_notif_live_timer)
+            ),
+            PixelAodSelectionOption(
+                TestNotificationReceiver.PRESET_LIVE_PROGRESS,
+                stringResource(R.string.test_notif_live_progress)
+            ),
+            PixelAodSelectionOption(
+                clearOptionKey,
+                stringResource(R.string.test_notif_clear_all)
+            )
+        )
+        PixelAodSelectionDialog(
+            title = stringResource(R.string.dialog_test_notifications_title),
+            current = "",
+            options = presetOptions,
+            cancelLabel = stringResource(android.R.string.cancel),
+            onDismiss = { showTestNotificationsDialog = false },
+            onSelected = { selected ->
+                showTestNotificationsDialog = false
+                if (selected == clearOptionKey) {
+                    TestNotificationReceiver.clearAll(context)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.toast_test_notif_cleared),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@PixelAodSelectionDialog
+                }
+                val label = presetOptions.firstOrNull { it.value == selected }?.label ?: selected
+                val needsPermission = Build.VERSION.SDK_INT >= 33 &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                if (needsPermission) {
+                    pendingTestNotifPreset = selected to label
+                    postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    TestNotificationReceiver.schedulePreset(context, selected, 5_000L)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.toast_test_notif_scheduled, label),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            scrollable = true
         )
     }
 
@@ -1848,6 +2022,7 @@ private fun notificationOverflowStyleLabel(value: String): String = when (value)
         stringResource(R.string.notification_overflow_dot)
     else -> stringResource(R.string.notification_overflow_plus_count)
 }
+
 
 @Composable
 private fun NotificationOverflowStyleDialog(

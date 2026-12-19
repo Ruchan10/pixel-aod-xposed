@@ -10,12 +10,12 @@ package dev.codex.pixelaod;
  * a visible late re-appearance when the native root returns.</p>
  *
  * <p>The same native-root ownership is used for two zero-duration scene edges at the start of a
- * screen-off-from-unlocked AOD entry. OPlus can briefly report LOCKSCREEN -> GONE CANCELED and
- * immediately follow it with GONE -> DOZING STARTED. The first edge must not release the already
- * prepared non-lockscreen AOD bypass, and the second must not suppress that prepared child before
- * the normal RUNNING GONE -> DOZING path can consume the scoped bypass. Only those edge phases are
- * delegated; RUNNING and FINISHED return to the existing non-lockscreen AOD routing so Direct Final
- * and Animated modes keep their accepted presentation semantics.</p>
+ * screen-off-from-unlocked or occluded AOD entry. OPlus can briefly report LOCKSCREEN -> GONE
+ * CANCELED and immediately follow it with GONE/OCCLUDED -> DOZING STARTED. The first edge must not
+ * release the already prepared non-lockscreen AOD bypass, and the second must not suppress that
+ * prepared child before the normal RUNNING path can consume the scoped bypass. Only those edge
+ * phases are delegated; RUNNING and FINISHED return to the existing non-lockscreen AOD routing so
+ * Direct Final and Animated modes keep their accepted presentation semantics.</p>
  */
 final class PixelBouncerHostVisibilityPolicy {
     private static final long NON_LOCKSCREEN_AOD_ENTRY_EDGE_WINDOW_MILLIS = 1_500L;
@@ -46,6 +46,14 @@ final class PixelBouncerHostVisibilityPolicy {
         // STARTED/RUNNING/UNKNOWN: the native host is moving between the two surfaces and owns
         // effective visibility for the whole interval.
         return true;
+    }
+
+    static boolean shouldYieldNativeHostForOccludedAmbient(
+            NativeKeyguardSceneEligibility.Snapshot scene,
+            boolean deviceInteractive,
+            boolean aodClockRender) {
+        return NativeKeyguardSceneEligibility.allowsNonInteractiveOccludedAmbient(
+                scene, deviceInteractive, aodClockRender);
     }
 
     static boolean nativeHostOwnsNonLockscreenAodEntryEdge(
@@ -96,7 +104,8 @@ final class PixelBouncerHostVisibilityPolicy {
                     && scene.to == NativeKeyguardSceneEligibility.Scene.GONE;
         }
         if (scene.phase != NativeKeyguardSceneEligibility.Phase.STARTED
-                || scene.from != NativeKeyguardSceneEligibility.Scene.GONE) {
+                || (scene.from != NativeKeyguardSceneEligibility.Scene.GONE
+                        && scene.from != NativeKeyguardSceneEligibility.Scene.OCCLUDED)) {
             return false;
         }
         return scene.to == NativeKeyguardSceneEligibility.Scene.DOZING

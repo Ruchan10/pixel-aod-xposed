@@ -40,4 +40,24 @@ public final class PixelClockAodContentPolicyTest {
         assertEquals(PixelClockPresentationModel.AodContent.Kind.MEDIA, content.kind());
         assertEquals(4, content.notificationIconCount());
     }
+
+    @Test
+    public void liveUpdateOnlySelectsLiveUpdateContentKind() {
+        PixelClockPresentationModel.AodContent content =
+                PixelClockAodContentPolicy.fromSemanticState(false, 2, true);
+
+        assertEquals(PixelClockPresentationModel.AodContent.Kind.LIVE_UPDATE, content.kind());
+        assertEquals(2, content.notificationIconCount());
+        assertEquals(true, content.hasLiveUpdate());
+    }
+
+    @Test
+    public void mediaAndLiveUpdateRetainsMediaKindAndLiveUpdateFlag() {
+        PixelClockPresentationModel.AodContent content =
+                PixelClockAodContentPolicy.fromSemanticState(true, 1, true);
+
+        assertEquals(PixelClockPresentationModel.AodContent.Kind.MEDIA, content.kind());
+        assertEquals(1, content.notificationIconCount());
+        assertEquals(true, content.hasLiveUpdate());
+    }
 }

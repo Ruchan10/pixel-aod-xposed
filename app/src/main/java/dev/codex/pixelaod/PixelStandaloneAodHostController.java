@@ -571,6 +571,7 @@ final class PixelStandaloneAodHostController {
         record.host.setNotificationIcons(semantic.notificationIcons);
         record.host.setMediaData(semantic.media.title, semantic.media.artist,
                 semantic.media.appIcon);
+        record.host.setLiveUpdate(semantic.liveUpdate);
     }
 
     private static boolean isSameOrAncestor(View ancestor, View view) {

@@ -10,6 +10,7 @@ import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -24,8 +25,8 @@ import java.util.Locale;
 /**
  * Transient ambient incoming-notification Peek renderer.
  * Supports both Android 17 Material 3 rounded surface card and Classic pure OLED black
- * borderless text modes, with Force Dark disabled and per-session palette locking so
- * card colors remain completely stable from appearance through dismissal.
+ * borderless text modes, with Force Dark disabled, per-session palette locking, and universal
+ * pixel-classification-aware icon rendering.
  */
 final class PixelPeekNotificationView extends View {
     static final float CLASSIC_SIDE_MARGIN_DP = PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP;
@@ -35,11 +36,13 @@ final class PixelPeekNotificationView extends View {
     private static final float BODY_TEXT_SP = 14f;
     private static final float TITLE_BODY_GAP_DP = 2.5f;
     private static final float FALLBACK_INNER_ICON_DP = 20f;
+    private static final float TRANSPARENT_COLOR_TONAL_INNER_ICON_DP = 24f;
 
     private static final float CLASSIC_HEADER_ICON_DP = 17f;
     private static final float CLASSIC_HEADER_ICON_GAP_DP = 8f;
     private static final float CLASSIC_HEADER_BOTTOM_GAP_DP = 6f;
     private static final float CLASSIC_TITLE_BODY_GAP_DP = 3f;
+    private static final float CLASSIC_FULL_BLEED_CORNER_DP = 4f;
     private static final float CLASSIC_HEADER_TEXT_SP = 12.5f;
     private static final float CLASSIC_TITLE_TEXT_SP = 16f;
     private static final float CLASSIC_BODY_TEXT_SP = 14.5f;
@@ -60,7 +63,9 @@ final class PixelPeekNotificationView extends View {
     private final TextPaint classicBodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF cardRect = new RectF();
     private final RectF pillRect = new RectF();
+    private final RectF classicIconRect = new RectF();
     private final Path avatarClipPath = new Path();
+    private final Path classicIconClipPath = new Path();
     private final Path chevronPath = new Path();
     private final Path bellPath = new Path();
     private final Rect oldIconBounds = new Rect();
@@ -70,7 +75,10 @@ final class PixelPeekNotificationView extends View {
     private PixelPeekMaterialYouPalette.CardColors lockedCardColors;
     private int lockedClassicIconTint;
     private Drawable preparedFallbackIcon;
+    private Drawable preparedBadgeIcon;
     private Drawable preparedClassicIcon;
+    private PixelPeekIconClassifier.Classification resolvedAppIconClassification;
+    private PixelPeekIconClassifier.Classification resolvedBadgeIconClassification;
     private float cardTopPx = Float.NaN;
 
     PixelPeekNotificationView(Context context) {
@@ -80,7 +88,6 @@ final class PixelPeekNotificationView extends View {
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // Prevent ColorOS/Android Force Dark from dynamically re-tinting custom Canvas cards.
             setForceDarkAllowed(false);
         }
 
@@ -164,14 +171,30 @@ final class PixelPeekNotificationView extends View {
 
     private void prepareTintedIcons(PixelPeekNotificationContent current) {
         preparedFallbackIcon = null;
+        preparedBadgeIcon = null;
         preparedClassicIcon = null;
-        if (current == null || current.appIcon == null) {
+        resolvedAppIconClassification = null;
+        resolvedBadgeIconClassification = null;
+        if (current == null) {
             return;
         }
+        if (isUsableDrawable(current.appIcon)) {
+            resolvedAppIconClassification = resolveClassification(
+                    current.appIcon, current.appIconClassification);
+        }
+        if (isUsableDrawable(current.badgeIcon)) {
+            resolvedBadgeIconClassification = resolveClassification(
+                    current.badgeIcon, current.badgeIconClassification);
+        }
         if (classicStyle) {
-            int tint = lockedClassicIconTint != 0
-                    ? lockedClassicIconTint : CLASSIC_PRIMARY_TEXT_COLOR;
-            preparedClassicIcon = cloneTintedIcon(current.appIcon, tint);
+            if (isUsableDrawable(current.appIcon)
+                    && resolvedAppIconClassification != null
+                    && resolvedAppIconClassification.mode
+                            == PixelPeekIconClassifier.Mode.MONOCHROME_SILHOUETTE) {
+                int tint = lockedClassicIconTint != 0
+                        ? lockedClassicIconTint : CLASSIC_PRIMARY_TEXT_COLOR;
+                preparedClassicIcon = cloneTintedIcon(current.appIcon, tint);
+            }
             return;
         }
         PixelPeekMaterialYouPalette.CardColors colors = lockedCardColors;
@@ -180,7 +203,26 @@ final class PixelPeekNotificationView extends View {
         }
         int iconTint = PixelPeekMaterialYouPalette.resolveAvatarFallbackIconTint(
                 current.accentColor, colors);
-        preparedFallbackIcon = cloneTintedIcon(current.appIcon, iconTint);
+        if (isUsableDrawable(current.badgeIcon)
+                && resolvedBadgeIconClassification != null
+                && resolvedBadgeIconClassification.mode
+                        == PixelPeekIconClassifier.Mode.MONOCHROME_SILHOUETTE) {
+            preparedBadgeIcon = cloneTintedIcon(current.badgeIcon, iconTint);
+        }
+        if (isUsableDrawable(current.appIcon)
+                && resolvedAppIconClassification != null
+                && resolvedAppIconClassification.mode
+                        == PixelPeekIconClassifier.Mode.MONOCHROME_SILHOUETTE) {
+            preparedFallbackIcon = cloneTintedIcon(current.appIcon, iconTint);
+        }
+    }
+
+    private static PixelPeekIconClassifier.Classification resolveClassification(
+            Drawable drawable, PixelPeekIconClassifier.Classification cached) {
+        if (cached != null) {
+            return cached;
+        }
+        return PixelPeekIconClassifier.classifyDrawable(drawable);
     }
 
     private Drawable cloneTintedIcon(Drawable source, int tintColor) {
@@ -265,7 +307,14 @@ final class PixelPeekNotificationView extends View {
                 : (current.title.length() > 0 && !showHeaderAppName ? current.appName : "");
 
         float cursorY = top;
-        Drawable icon = preparedClassicIcon != null ? preparedClassicIcon : current.appIcon;
+        PixelPeekIconClassifier.Mode appMode = resolvedAppIconClassification != null
+                ? resolvedAppIconClassification.mode : PixelPeekIconClassifier.Mode.BLANK;
+        Drawable icon = null;
+        if (isUsableDrawable(current.appIcon) && appMode != PixelPeekIconClassifier.Mode.BLANK) {
+            icon = appMode == PixelPeekIconClassifier.Mode.MONOCHROME_SILHOUETTE
+                    && preparedClassicIcon != null
+                    ? preparedClassicIcon : current.appIcon;
+        }
         float iconSize = dp(CLASSIC_HEADER_ICON_DP);
         float iconGap = dp(CLASSIC_HEADER_ICON_GAP_DP);
 
@@ -277,13 +326,22 @@ final class PixelPeekNotificationView extends View {
             float rowCenterY = cursorY + (rowHeight / 2f);
             float headerTextLeft = left;
             if (icon != null) {
-                int iconLeft = Math.round(left);
-                int iconTop = Math.round(rowCenterY - (iconSize / 2f));
-                int sizePx = Math.round(iconSize);
-                oldIconBounds.set(icon.getBounds());
-                icon.setBounds(iconLeft, iconTop, iconLeft + sizePx, iconTop + sizePx);
-                icon.draw(canvas);
-                icon.setBounds(oldIconBounds);
+                float iconLeft = left;
+                float iconTop = rowCenterY - (iconSize / 2f);
+                if (appMode == PixelPeekIconClassifier.Mode.FULL_BLEED_COLOR) {
+                    int save = canvas.save();
+                    classicIconRect.set(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize);
+                    float corner = dp(CLASSIC_FULL_BLEED_CORNER_DP);
+                    classicIconClipPath.reset();
+                    classicIconClipPath.addRoundRect(classicIconRect, corner, corner, Path.Direction.CW);
+                    canvas.clipPath(classicIconClipPath);
+                    drawDrawableAspectFill(canvas, icon, iconLeft + (iconSize * 0.5f),
+                            iconTop + (iconSize * 0.5f), iconSize);
+                    canvas.restoreToCount(save);
+                } else {
+                    drawDrawableAspectFit(canvas, icon, iconLeft + (iconSize * 0.5f),
+                            iconTop + (iconSize * 0.5f), iconSize);
+                }
                 headerTextLeft += iconSize + iconGap;
             }
             if (showHeaderAppName) {
@@ -348,7 +406,7 @@ final class PixelPeekNotificationView extends View {
         float avatarSize = dp(PixelPeekGeometryPolicy.AVATAR_SIZE_DP);
         float pillWidth = dp(PixelPeekGeometryPolicy.EXPAND_PILL_WIDTH_DP);
         float pillHeight = dp(PixelPeekGeometryPolicy.EXPAND_PILL_HEIGHT_DP);
-        boolean hasAvatar = current.badgeIcon != null || current.appIcon != null;
+        boolean hasAvatar = hasRenderableAvatar(current);
 
         float avatarLeft = cardLeft + padH;
         float pillRight = cardRight - padH;
@@ -377,17 +435,16 @@ final class PixelPeekNotificationView extends View {
         float minCardHeight = dp(PixelPeekGeometryPolicy.CARD_MIN_HEIGHT_DP);
         float maxCardHeight = Math.min(dp(PixelPeekGeometryPolicy.CARD_MAX_HEIGHT_DP),
                 Math.max(minCardHeight, maxBottom - top));
-        float cardHeight = Math.max(minCardHeight,
-                Math.min(maxCardHeight, textBlockHeight + (2f * padV)));
+        float desiredHeight = Math.max(minCardHeight,
+                Math.max(avatarSize, textBlockHeight) + (padV * 2f));
+        float cardHeight = Math.min(desiredHeight, maxCardHeight);
         float cardBottom = top + cardHeight;
         float cardCenterY = top + (cardHeight * 0.5f);
 
-        // 1. M3 24dp rounded surface card.
-        float cornerRadius = dp(PixelPeekGeometryPolicy.CARD_CORNER_RADIUS_DP);
+        float radius = dp(PixelPeekGeometryPolicy.CARD_CORNER_RADIUS_DP);
         cardRect.set(cardLeft, top, cardRight, cardBottom);
-        canvas.drawRoundRect(cardRect, cornerRadius, cornerRadius, cardPaint);
+        canvas.drawRoundRect(cardRect, radius, radius, cardPaint);
 
-        // 2. Left 38dp circular badge/avatar.
         if (hasAvatar) {
             float avatarTop = cardCenterY - (avatarSize * 0.5f);
             float avatarCenterX = avatarLeft + (avatarSize * 0.5f);
@@ -395,49 +452,39 @@ final class PixelPeekNotificationView extends View {
                     avatarCenterX, cardCenterY, avatarSize);
         }
 
-        // 3. Title + inline " • relativeTime" + alerting bell + optional 2-line body.
-        String relativeTime = PixelPeekNotificationContent.formatRelativeTime(
-                current.postTimeMillis, System.currentTimeMillis(),
-                SystemPresentationLocalePolicy.resolveLocale(getContext()));
-        String metaText = relativeTime.length() > 0 ? (" \u2022 " + relativeTime) : "";
-        float metaWidth = metaText.length() > 0 ? metaPaint.measureText(metaText) : 0f;
-        boolean showBell = current.alerting;
-        float bellSize = showBell ? dp(PixelPeekGeometryPolicy.ALERT_BELL_SIZE_DP) : 0f;
-        float bellGap = showBell ? dp(4.5f) : 0f;
-        float reservedMeta = metaWidth + bellGap + bellSize;
-        if (reservedMeta > textColumnWidth * 0.55f) {
-            showBell = false;
-            bellSize = 0f;
-            bellGap = 0f;
-            reservedMeta = metaWidth;
-            if (reservedMeta > textColumnWidth * 0.55f) {
-                metaText = "";
-                metaWidth = 0f;
-                reservedMeta = 0f;
-            }
-        }
+        float contentHeight = Math.min(textBlockHeight, cardHeight - (padV * 1.4f));
+        float blockTop = cardCenterY - (contentHeight * 0.5f);
+        float titleBaseline = blockTop - titleFm.ascent;
 
-        int availableTitleWidth = Math.max(1, (int) Math.floor(textColumnWidth - reservedMeta));
-        CharSequence ellipsizedTitle = ellipsize(headline, titlePaint, availableTitleWidth);
-        float textTop = cardCenterY - (textBlockHeight * 0.5f);
-        float titleBaseline = textTop - titleFm.ascent;
-        float cursorX = textLeft;
+        String relativeTime = PixelPeekNotificationContent.formatRelativeTime(
+                current.postTimeMillis, System.currentTimeMillis(), Locale.getDefault());
+        String metaSuffix = relativeTime.isEmpty() ? "" : (" · " + relativeTime);
+        float metaWidth = metaSuffix.isEmpty() ? 0f : metaPaint.measureText(metaSuffix);
+        float bellSize = dp(PixelPeekGeometryPolicy.ALERT_BELL_SIZE_DP);
+        float bellGap = dp(5f);
+        float bellReserve = current.alerting ? (bellSize + bellGap) : 0f;
+        float availableTitleWidth = Math.max(dp(40f),
+                textColumnWidth - metaWidth - bellReserve);
+        CharSequence ellipsizedTitle = ellipsize(headline, titlePaint,
+                Math.round(availableTitleWidth));
         if (ellipsizedTitle.length() > 0) {
             canvas.drawText(ellipsizedTitle, 0, ellipsizedTitle.length(),
-                    cursorX, titleBaseline, titlePaint);
-            cursorX += titlePaint.measureText(ellipsizedTitle, 0, ellipsizedTitle.length());
+                    textLeft, titleBaseline, titlePaint);
         }
-        if (metaText.length() > 0) {
-            canvas.drawText(metaText, cursorX, titleBaseline, metaPaint);
+        float cursorX = textLeft + titlePaint.measureText(ellipsizedTitle, 0,
+                ellipsizedTitle.length());
+        if (!metaSuffix.isEmpty() && cursorX + metaWidth <= textRight) {
+            canvas.drawText(metaSuffix, cursorX, titleBaseline, metaPaint);
             cursorX += metaWidth;
         }
-        if (showBell) {
-            float titleCenterY = textTop + (titleHeight * 0.5f);
-            drawAlertBell(canvas, cursorX + bellGap + (bellSize * 0.5f), titleCenterY, bellSize);
+        if (current.alerting && cursorX + bellReserve <= textRight) {
+            float bellCx = cursorX + bellGap + (bellSize * 0.5f);
+            float bellCy = blockTop + (titleHeight * 0.5f);
+            drawAlertBell(canvas, bellCx, bellCy, bellSize);
         }
 
         if (hasBody) {
-            float bodyTop = textTop + titleHeight + bodyGap;
+            float bodyTop = blockTop + titleHeight + bodyGap;
             canvas.save();
             canvas.clipRect(textLeft, bodyTop, textRight, cardBottom - dp(6f));
             canvas.translate(textLeft, bodyTop);
@@ -445,7 +492,6 @@ final class PixelPeekNotificationView extends View {
             canvas.restore();
         }
 
-        // 4. Right M3 stadium expand chevron pill (26dp x 18dp).
         float pillTop = cardCenterY - (pillHeight * 0.5f);
         float pillRadius = pillHeight * 0.5f;
         pillRect.set(pillLeft, pillTop, pillRight, pillTop + pillHeight);
@@ -453,54 +499,143 @@ final class PixelPeekNotificationView extends View {
         drawExpandChevron(canvas, (pillLeft + pillRight) * 0.5f, cardCenterY);
     }
 
+    private boolean hasRenderableAvatar(PixelPeekNotificationContent current) {
+        boolean hasBadge = isUsableDrawable(current.badgeIcon)
+                && resolvedBadgeIconClassification != null
+                && resolvedBadgeIconClassification.mode != PixelPeekIconClassifier.Mode.BLANK;
+        boolean hasApp = isUsableDrawable(current.appIcon)
+                && resolvedAppIconClassification != null
+                && resolvedAppIconClassification.mode != PixelPeekIconClassifier.Mode.BLANK;
+        return hasBadge || hasApp;
+    }
+
     private void drawCircularAvatar(Canvas canvas, PixelPeekNotificationContent current,
             PixelPeekMaterialYouPalette.CardColors colors, float left, float top,
             float centerX, float centerY, float size) {
-        float radius = size * 0.5f;
-        if (isUsableDrawable(current.badgeIcon)) {
-            int save = canvas.save();
-            avatarClipPath.reset();
-            avatarClipPath.addCircle(centerX, centerY, radius, Path.Direction.CW);
-            canvas.clipPath(avatarClipPath);
-            Drawable badge = current.badgeIcon;
-            oldIconBounds.set(badge.getBounds());
-            badge.setAlpha(255);
-            int intrinsicW = badge.getIntrinsicWidth();
-            int intrinsicH = badge.getIntrinsicHeight();
-            if (intrinsicW > 0 && intrinsicH > 0 && intrinsicW != intrinsicH) {
-                float scale = Math.max(size / intrinsicW, size / intrinsicH);
-                float drawW = intrinsicW * scale;
-                float drawH = intrinsicH * scale;
-                int bLeft = Math.round(centerX - (drawW * 0.5f));
-                int bTop = Math.round(centerY - (drawH * 0.5f));
-                badge.setBounds(bLeft, bTop,
-                        bLeft + Math.round(drawW), bTop + Math.round(drawH));
-            } else {
-                badge.setBounds(Math.round(left), Math.round(top),
-                        Math.round(left + size), Math.round(top + size));
-            }
-            badge.draw(canvas);
-            badge.setBounds(oldIconBounds);
-            canvas.restoreToCount(save);
+        if (isUsableDrawable(current.badgeIcon)
+                && resolvedBadgeIconClassification != null
+                && resolvedBadgeIconClassification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+            drawClassifiedCircleIcon(canvas, current.badgeIcon, preparedBadgeIcon,
+                    resolvedBadgeIconClassification, current.accentColor, colors,
+                    centerX, centerY, size);
             return;
         }
+        if (isUsableDrawable(current.appIcon)
+                && resolvedAppIconClassification != null
+                && resolvedAppIconClassification.mode != PixelPeekIconClassifier.Mode.BLANK) {
+            drawClassifiedCircleIcon(canvas, current.appIcon, preparedFallbackIcon,
+                    resolvedAppIconClassification, current.accentColor, colors,
+                    centerX, centerY, size);
+            return;
+        }
+        float radius = size * 0.5f;
         int bgColor = PixelPeekMaterialYouPalette.resolveAvatarFallbackBackground(
                 current.accentColor, colors);
         avatarFallbackPaint.setColor(bgColor);
         canvas.drawCircle(centerX, centerY, radius, avatarFallbackPaint);
-        Drawable icon = isUsableDrawable(preparedFallbackIcon)
-                ? preparedFallbackIcon : current.appIcon;
-        if (isUsableDrawable(icon)) {
-            float innerSize = dp(FALLBACK_INNER_ICON_DP);
-            int iconLeft = Math.round(centerX - (innerSize * 0.5f));
-            int iconTop = Math.round(centerY - (innerSize * 0.5f));
-            int sizePx = Math.round(innerSize);
-            oldIconBounds.set(icon.getBounds());
-            icon.setAlpha(255);
-            icon.setBounds(iconLeft, iconTop, iconLeft + sizePx, iconTop + sizePx);
-            icon.draw(canvas);
-            icon.setBounds(oldIconBounds);
+    }
+
+    private void drawClassifiedCircleIcon(Canvas canvas, Drawable rawIcon, Drawable tintedIcon,
+            PixelPeekIconClassifier.Classification classification, int accentColor,
+            PixelPeekMaterialYouPalette.CardColors colors,
+            float centerX, float centerY, float size) {
+        float radius = size * 0.5f;
+        if (classification.mode == PixelPeekIconClassifier.Mode.FULL_BLEED_COLOR) {
+            int save = canvas.save();
+            avatarClipPath.reset();
+            avatarClipPath.addCircle(centerX, centerY, radius, Path.Direction.CW);
+            canvas.clipPath(avatarClipPath);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && rawIcon instanceof AdaptiveIconDrawable) {
+                AdaptiveIconDrawable adaptive = (AdaptiveIconDrawable) rawIcon;
+                Drawable bg = adaptive.getBackground();
+                Drawable fg = adaptive.getForeground();
+                if (bg != null) {
+                    float fullLayerSize = size * (1f + (2f * AdaptiveIconDrawable.getExtraInsetFraction()));
+                    drawDrawableAspectFill(canvas, bg, centerX, centerY, fullLayerSize);
+                    if (fg != null) {
+                        drawDrawableAspectFill(canvas, fg, centerX, centerY, fullLayerSize);
+                    }
+                    canvas.restoreToCount(save);
+                    return;
+                }
+            }
+            drawDrawableAspectFill(canvas, rawIcon, centerX, centerY, size);
+            canvas.restoreToCount(save);
+            return;
         }
+        if (classification.mode == PixelPeekIconClassifier.Mode.TRANSPARENT_COLOR) {
+            int backing = PixelPeekMaterialYouPalette.resolveTransparentColorIconBacking(
+                    classification.meanLuminance, colors);
+            if (backing != PixelPeekMaterialYouPalette.TRANSPARENT_ICON_NO_BACKING) {
+                avatarFallbackPaint.setColor(backing);
+                canvas.drawCircle(centerX, centerY, radius, avatarFallbackPaint);
+                drawDrawableAspectFit(canvas, rawIcon, centerX, centerY,
+                        dp(TRANSPARENT_COLOR_TONAL_INNER_ICON_DP));
+                return;
+            }
+            int save = canvas.save();
+            avatarClipPath.reset();
+            avatarClipPath.addCircle(centerX, centerY, radius, Path.Direction.CW);
+            canvas.clipPath(avatarClipPath);
+            drawDrawableAspectFit(canvas, rawIcon, centerX, centerY, size);
+            canvas.restoreToCount(save);
+            return;
+        }
+        int bgColor = PixelPeekMaterialYouPalette.resolveAvatarFallbackBackground(
+                accentColor, colors);
+        avatarFallbackPaint.setColor(bgColor);
+        canvas.drawCircle(centerX, centerY, radius, avatarFallbackPaint);
+        Drawable icon = isUsableDrawable(tintedIcon) ? tintedIcon : rawIcon;
+        if (isUsableDrawable(icon)) {
+            drawDrawableAspectFit(canvas, icon, centerX, centerY, dp(FALLBACK_INNER_ICON_DP));
+        }
+    }
+
+    private void drawDrawableAspectFill(Canvas canvas, Drawable drawable,
+            float centerX, float centerY, float boxSize) {
+        if (!isUsableDrawable(drawable) || boxSize <= 0f) {
+            return;
+        }
+        oldIconBounds.set(drawable.getBounds());
+        drawable.setAlpha(255);
+        int intrinsicW = drawable.getIntrinsicWidth();
+        int intrinsicH = drawable.getIntrinsicHeight();
+        float drawW = boxSize;
+        float drawH = boxSize;
+        if (intrinsicW > 0 && intrinsicH > 0 && intrinsicW != intrinsicH) {
+            float scale = Math.max(boxSize / intrinsicW, boxSize / intrinsicH);
+            drawW = intrinsicW * scale;
+            drawH = intrinsicH * scale;
+        }
+        int left = Math.round(centerX - (drawW * 0.5f));
+        int top = Math.round(centerY - (drawH * 0.5f));
+        drawable.setBounds(left, top, left + Math.round(drawW), top + Math.round(drawH));
+        drawable.draw(canvas);
+        drawable.setBounds(oldIconBounds);
+    }
+
+    private void drawDrawableAspectFit(Canvas canvas, Drawable drawable,
+            float centerX, float centerY, float maxBoxSize) {
+        if (!isUsableDrawable(drawable) || maxBoxSize <= 0f) {
+            return;
+        }
+        oldIconBounds.set(drawable.getBounds());
+        drawable.setAlpha(255);
+        int intrinsicW = drawable.getIntrinsicWidth();
+        int intrinsicH = drawable.getIntrinsicHeight();
+        float drawW = maxBoxSize;
+        float drawH = maxBoxSize;
+        if (intrinsicW > 0 && intrinsicH > 0 && intrinsicW != intrinsicH) {
+            float scale = Math.min(maxBoxSize / intrinsicW, maxBoxSize / intrinsicH);
+            drawW = intrinsicW * scale;
+            drawH = intrinsicH * scale;
+        }
+        int left = Math.round(centerX - (drawW * 0.5f));
+        int top = Math.round(centerY - (drawH * 0.5f));
+        drawable.setBounds(left, top, left + Math.round(drawW), top + Math.round(drawH));
+        drawable.draw(canvas);
+        drawable.setBounds(oldIconBounds);
     }
 
     private void drawAlertBell(Canvas canvas, float cx, float cy, float size) {

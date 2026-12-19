@@ -138,4 +138,18 @@ public final class PixelClockContextualGeometryWiringTest {
         assertTrue(reveal.contains("primeContextualGeometryTarget(displayedCard)"));
         assertTrue(reveal.contains("contextualGroup.animate().alpha(1f)"));
     }
+
+    @Test
+    public void flashlightKeepsUnifiedAnchorAndClearsAodContentOnWake() throws Exception {
+        String host = source("PixelClockHostView");
+        String present = section(host,
+                "void present(PixelClockPresentationModel next, boolean animate, String source)",
+                "/**\n     * Synchronously parks");
+        assertTrue(present.contains("else if (aodContentCurrentlyVisible && contextualCurrentlyVisible)"));
+        assertTrue(host.contains("PixelFlashlightSmartspacePolicy.COMPACT_CLOCK_GAP_DP"));
+        assertTrue(host.contains("PixelFlashlightSmartspacePolicy.COMPACT_INFO_GAP_DP"));
+        assertTrue(host.contains("compactClockVisualBottom(metricSet, glyphTargets, 0f)"));
+        assertTrue(host.contains("applyContextualPositionTarget"));
+        assertTrue(host.contains("applyContextualAccentColor"));
+    }
 }
