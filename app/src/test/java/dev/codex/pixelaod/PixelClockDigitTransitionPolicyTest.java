@@ -3,6 +3,7 @@ package dev.codex.pixelaod;
 import org.junit.Test;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public final class PixelClockDigitTransitionPolicyTest {
@@ -36,5 +37,25 @@ public final class PixelClockDigitTransitionPolicyTest {
         // Invalid lengths
         assertFalse(PixelClockDigitTransitionPolicy.shouldAnimateDigitTransition(
                 false, true, false, false, false, true, "", "1000"));
+    }
+
+    @Test
+    public void selectsOnlyChangedDigitIndices() {
+        assertFalse(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("1234", "1235", 0));
+        assertTrue(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("1234", "1235", 3));
+        assertTrue(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("0959", "1000", 0));
+        assertTrue(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("0959", "1000", 1));
+        assertTrue(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("0959", "1000", 2));
+        assertTrue(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("0959", "1000", 3));
+        assertFalse(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("1234", "1235", -1));
+        assertFalse(PixelClockDigitTransitionPolicy.shouldAnimateDigitIndex("123", "1235", 0));
+    }
+
+    @Test
+    public void clampsVerticalRollTravelToReadableRange() {
+        assertEquals(36f, PixelClockDigitTransitionPolicy.verticalTravelPx(100f, 36f, 102f), 0.01f);
+        assertEquals(44f, PixelClockDigitTransitionPolicy.verticalTravelPx(200f, 36f, 102f), 0.01f);
+        assertEquals(102f, PixelClockDigitTransitionPolicy.verticalTravelPx(700f, 36f, 102f), 0.01f);
+        assertEquals(36f, PixelClockDigitTransitionPolicy.verticalTravelPx(Float.NaN, 36f, 102f), 0.01f);
     }
 }

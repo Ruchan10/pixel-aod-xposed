@@ -128,7 +128,13 @@ final class PixelClockHostView extends FrameLayout {
     private final TextView mediaArtistView;
     private final PixelAodLiveUpdateCapsuleView liveUpdateView;
     private final TextView batteryView;
+    private final TextView[] outgoingDigitGhosts = new TextView[4];
+    private final PathInterpolator digitExitInterpolator =
+            new PathInterpolator(0.30f, 0f, 0.80f, 0.15f);
+    private final PathInterpolator digitEnterInterpolator =
+            new PathInterpolator(0.05f, 0.70f, 0.10f, 1.00f);
     private boolean pendingDigitTickAnimation;
+    private String pendingDigitTickPreviousTime;
     private final BroadcastReceiver batteryReceiver;
     private final BroadcastReceiver timeReceiver;
     private final Map<View, PixelClockAppliedTargetPolicy.Glyph> appliedGlyphTargets =
@@ -418,6 +424,22 @@ final class PixelClockHostView extends FrameLayout {
                 addView(digit, glyphLayoutParams());
             }
             addView(glyphSet.colon, glyphLayoutParams());
+        }
+        for (int i = 0; i < outgoingDigitGhosts.length; i++) {
+            TextView ghost = new TextView(context);
+            ghost.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+            ghost.setIncludeFontPadding(false);
+            ghost.setMaxLines(1);
+            ghost.setPivotX(0f);
+            ghost.setPivotY(0f);
+            ghost.setClickable(false);
+            ghost.setFocusable(false);
+            ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ghost.setMinWidth(dp(12));
+            ghost.setAlpha(0f);
+            ghost.setVisibility(GONE);
+            outgoingDigitGhosts[i] = ghost;
+            addView(ghost, glyphLayoutParams());
         }
         addView(dateGroup, glyphLayoutParams());
         addView(weatherGroup, glyphLayoutParams());
@@ -947,6 +969,7 @@ final class PixelClockHostView extends FrameLayout {
                             timeText);
             if (animateDigitTransition) {
                 pendingDigitTickAnimation = true;
+                pendingDigitTickPreviousTime = previousTimeText;
             }
             invalidate();
             try {
@@ -2532,6 +2555,7 @@ final class PixelClockHostView extends FrameLayout {
         dateGroup.animate().cancel();
         weatherGroup.animate().cancel();
         pendingDigitTickAnimation = false;
+        cancelDigitRollGhosts();
         notificationIconRow.animate().cancel();
         mediaGroup.animate().cancel();
         liveUpdateView.animate().cancel();
@@ -2596,7 +2620,9 @@ final class PixelClockHostView extends FrameLayout {
         }
         boolean digitTickAnimate = !animate && pendingDigitTickAnimation
                 && !presentation.dozing() && SystemAnimationScalePolicy.shouldAnimate(true);
+        String previousTimeForRoll = digitTickAnimate ? pendingDigitTickPreviousTime : null;
         pendingDigitTickAnimation = false;
+        pendingDigitTickPreviousTime = null;
         boolean glyphAnimate = animate || digitTickAnimate;
         long glyphDuration = animate ? duration
                 : (digitTickAnimate ? PixelClockDigitTransitionPolicy.DURATION_MS : 0L);
@@ -2605,13 +2631,22 @@ final class PixelClockHostView extends FrameLayout {
             applyMorphStyle(animate, duration);
             for (TextView digit : largeSet.digits) {
                 int index = indexOfDigit(largeSet, digit);
-                applyGlyphTarget(digit, targets[index], 1f, glyphAnimate, glyphDuration);
+                boolean rollDigit = digitTickAnimate && PixelClockDigitTransitionPolicy
+                        .shouldAnimateDigitIndex(previousTimeForRoll, timeText, index);
+                if (rollDigit) {
+                    launchDigitRollGhost(index, digit, previousTimeForRoll.charAt(index),
+                            targets[index]);
+                }
+                applyGlyphTarget(digit, targets[index], 1f, glyphAnimate, glyphDuration,
+                        rollDigit);
             }
             applyMorphColonTarget(largeSet.colon, targets[4], glyphAnimate, glyphDuration);
         } else {
             for (GlyphSet glyphSet : glyphSets) {
-                float alpha = glyphSet == activeSet ? 1f : 0f;
-                applyGlyphSet(glyphSet, targets, alpha, glyphAnimate, glyphDuration);
+                boolean isActiveSet = glyphSet == activeSet;
+                float alpha = isActiveSet ? 1f : 0f;
+                applyGlyphSet(glyphSet, targets, alpha, glyphAnimate, glyphDuration,
+                        isActiveSet && digitTickAnimate ? previousTimeForRoll : null);
             }
         }
         applyInformationTargets(animate, duration, surface, metricSet, targets);
@@ -2621,20 +2656,103 @@ final class PixelClockHostView extends FrameLayout {
         updateAccessibilitySemantics();
     }
 
+    private void cancelDigitRollGhosts() {
+        pendingDigitTickPreviousTime = null;
+        for (TextView ghost : outgoingDigitGhosts) {
+            if (ghost != null) {
+                ghost.animate().cancel();
+                ghost.setAlpha(0f);
+                ghost.setVisibility(GONE);
+            }
+        }
+    }
+
+    private float digitRollTravelPx(TextView source, GlyphTarget target) {
+        float scaledTextSize = source != null ? source.getTextSize() * target.scale : 0f;
+        return PixelClockDigitTransitionPolicy.verticalTravelPx(
+                scaledTextSize,
+                dpFloat(PixelClockDigitTransitionPolicy.MIN_TRAVEL_DP),
+                dpFloat(PixelClockDigitTransitionPolicy.MAX_TRAVEL_DP));
+    }
+
+    private void launchDigitRollGhost(int index, TextView source, char previousChar,
+            GlyphTarget target) {
+        if (index < 0 || index >= outgoingDigitGhosts.length || source == null) {
+            return;
+        }
+        TextView ghost = outgoingDigitGhosts[index];
+        if (ghost == null) {
+            return;
+        }
+        ghost.animate().cancel();
+        float travelPx = digitRollTravelPx(source, target);
+        float oldX = source.getAlpha() > 0.01f ? source.getTranslationX() : target.x;
+        float oldY = source.getAlpha() > 0.01f ? source.getTranslationY() : target.y;
+        float oldScale = source.getAlpha() > 0.01f ? source.getScaleX() : target.scale;
+        int ghostColor = PixelClockVisualStylePolicy.clockColor(
+                presentation.visualScene(), presentation.dozing(), monetColor, aodMonetColor);
+        ghost.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, source.getTextSize());
+        ghost.setTypeface(source.getTypeface());
+        String variation = morphRuntime != null
+                ? currentClockVariation(presentation.visualScene(), presentation.dozing())
+                : source.getFontVariationSettings();
+        ghost.setFontVariationSettings(variation);
+        ghost.setFontFeatureSettings(source.getFontFeatureSettings());
+        ghost.setLetterSpacing(source.getLetterSpacing());
+        ghost.setTextColor(ghostColor);
+        ghost.setShadowLayer(source.getShadowRadius(), source.getShadowDx(),
+                source.getShadowDy(), source.getShadowColor());
+        ghost.setText(String.valueOf(previousChar));
+        ghost.setTranslationX(oldX);
+        ghost.setTranslationY(oldY);
+        ghost.setScaleX(oldScale);
+        ghost.setScaleY(oldScale);
+        ghost.setAlpha(target.alpha);
+        ghost.setVisibility(VISIBLE);
+        ghost.animate()
+                .translationY(oldY - travelPx)
+                .scaleX(oldScale * PixelClockDigitTransitionPolicy.EXIT_SCALE)
+                .scaleY(oldScale * PixelClockDigitTransitionPolicy.EXIT_SCALE)
+                .alpha(0f)
+                .setDuration(PixelClockDigitTransitionPolicy.EXIT_DURATION_MS)
+                .setInterpolator(digitExitInterpolator)
+                .withEndAction(() -> {
+                    ghost.setAlpha(0f);
+                    ghost.setVisibility(GONE);
+                })
+                .start();
+    }
+
     private void applyGlyphSet(GlyphSet glyphSet, GlyphTarget[] targets, float alpha,
             boolean animate, long duration) {
+        applyGlyphSet(glyphSet, targets, alpha, animate, duration, null);
+    }
+
+    private void applyGlyphSet(GlyphSet glyphSet, GlyphTarget[] targets, float alpha,
+            boolean animate, long duration, String previousTimeForRoll) {
         for (int i = 0; i < glyphSet.digits.length; i++) {
-            applyGlyphTarget(glyphSet.digits[i], targets[i], alpha, animate, duration);
+            boolean rollDigit = previousTimeForRoll != null && PixelClockDigitTransitionPolicy
+                    .shouldAnimateDigitIndex(previousTimeForRoll, timeText, i);
+            if (rollDigit) {
+                launchDigitRollGhost(i, glyphSet.digits[i], previousTimeForRoll.charAt(i),
+                        targets[i]);
+            }
+            applyGlyphTarget(glyphSet.digits[i], targets[i], alpha, animate, duration, rollDigit);
         }
-        applyGlyphTarget(glyphSet.colon, targets[4], alpha, animate, duration);
+        applyGlyphTarget(glyphSet.colon, targets[4], alpha, animate, duration, false);
     }
 
     private void applyGlyphTarget(View view, GlyphTarget target, float groupAlpha,
             boolean animate, long duration) {
+        applyGlyphTarget(view, target, groupAlpha, animate, duration, false);
+    }
+
+    private void applyGlyphTarget(View view, GlyphTarget target, float groupAlpha,
+            boolean animate, long duration, boolean digitRollEnter) {
         float targetAlpha = target.alpha * groupAlpha;
         PixelClockAppliedTargetPolicy.Glyph applied = PixelClockAppliedTargetPolicy.glyph(
                 target.x, target.y, target.scale, targetAlpha);
-        if (applied.equals(appliedGlyphTargets.get(view))) {
+        if (!digitRollEnter && applied.equals(appliedGlyphTargets.get(view))) {
             return;
         }
         appliedGlyphTargets.put(view, applied);
@@ -2645,6 +2763,18 @@ final class PixelClockHostView extends FrameLayout {
             view.setScaleX(target.scale);
             view.setScaleY(target.scale);
             view.setAlpha(targetAlpha);
+            return;
+        }
+        if (digitRollEnter && view instanceof TextView) {
+            float travelPx = digitRollTravelPx((TextView) view, target);
+            view.setTranslationY(target.y + travelPx);
+            view.setScaleX(target.scale * PixelClockDigitTransitionPolicy.ENTER_SCALE);
+            view.setScaleY(target.scale * PixelClockDigitTransitionPolicy.ENTER_SCALE);
+            view.setAlpha(0f);
+            view.animate().translationX(target.x).translationY(target.y)
+                    .scaleX(target.scale).scaleY(target.scale)
+                    .alpha(targetAlpha).setDuration(duration)
+                    .setInterpolator(digitEnterInterpolator).start();
             return;
         }
         view.animate().translationX(target.x).translationY(target.y)

@@ -8,7 +8,13 @@ package dev.codex.pixelaod;
  * refresh rates.</p>
  */
 final class PixelClockDigitTransitionPolicy {
-    static final long DURATION_MS = 320L;
+    static final long DURATION_MS = 380L;
+    static final long EXIT_DURATION_MS = 220L;
+    static final float ENTER_SCALE = 0.90f;
+    static final float EXIT_SCALE = 0.90f;
+    static final float TRAVEL_TEXT_SIZE_RATIO = 0.22f;
+    static final float MIN_TRAVEL_DP = 12f;
+    static final float MAX_TRAVEL_DP = 34f;
 
     private PixelClockDigitTransitionPolicy() {
     }
@@ -27,5 +33,27 @@ final class PixelClockDigitTransitionPolicy {
             return false;
         }
         return !previousTimeText.equals(nextTimeText);
+    }
+
+    static boolean shouldAnimateDigitIndex(String previousTimeText, String nextTimeText,
+            int index) {
+        if (previousTimeText == null || nextTimeText == null) {
+            return false;
+        }
+        if (previousTimeText.length() != 4 || nextTimeText.length() != 4) {
+            return false;
+        }
+        if (index < 0 || index >= 4) {
+            return false;
+        }
+        return previousTimeText.charAt(index) != nextTimeText.charAt(index);
+    }
+
+    static float verticalTravelPx(float scaledTextSizePx, float minPx, float maxPx) {
+        float low = Math.max(0f, minPx);
+        float high = Math.max(low, maxPx);
+        float raw = Float.isFinite(scaledTextSizePx) && scaledTextSizePx > 0f
+                ? scaledTextSizePx * TRAVEL_TEXT_SIZE_RATIO : low;
+        return Math.max(low, Math.min(high, raw));
     }
 }
