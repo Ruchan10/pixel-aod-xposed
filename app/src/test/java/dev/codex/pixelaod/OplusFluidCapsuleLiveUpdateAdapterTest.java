@@ -117,4 +117,49 @@ public class OplusFluidCapsuleLiveUpdateAdapterTest {
                 .reverse().toString();
         assertEquals(json, OplusFluidCapsuleLiveUpdateAdapter.decodeReversedBase64Payload(reversed));
     }
+
+    @Test
+    public void extractServiceIdStripsCardPrefix() {
+        assertEquals("268451943", OplusFluidCapsuleLiveUpdateAdapter.extractServiceId(
+                "card:268451943&0&20#seedling_client_statusbar"));
+    }
+
+    @Test
+    public void parseSeedlingJsonSupportsStatusBarLcTimerSchema() {
+        String json = "{\"timer_runing\":true,\"lc_timer_time\":\"02:57\","
+                + "\"lc_timer_description\":\"Tea\"}";
+        PixelAodLiveUpdatePolicy.LiveUpdateData data =
+                OplusFluidCapsuleLiveUpdateAdapter.parseSeedlingJson(
+                        json, "card:268451943", "Timer", "Paused", null, 1000L);
+        assertEquals("fluid:268451943", data.notificationKey);
+        assertEquals("Tea", data.title);
+        assertEquals("3m", data.shortCriticalText);
+        assertEquals("", data.subtitle);
+    }
+
+    @Test
+    public void concurrentTimersDoNotOscillateBetweenMinuteBuckets() {
+        OplusFluidCapsuleLiveUpdateAdapter.clearPayloadForTest();
+        String shortTimer = "{\"timer_minute\":\"00\",\"timer_second\":\"45\",\"timer_capsule_play\":true}";
+        String longTimer = "{\"timer_minute\":\"01\",\"timer_second\":\"55\",\"timer_capsule_play\":true}";
+        assertEquals("fluid:268451943|Timer||<1m",
+                OplusFluidCapsuleLiveUpdateAdapter.ingestSeedlingJsonAt(
+                        "card:268451943", shortTimer, 10_000L, "Timer", "Paused"));
+        assertEquals("",
+                OplusFluidCapsuleLiveUpdateAdapter.ingestSeedlingJsonAt(
+                        "card:268451943", longTimer, 10_100L, "Timer", "Paused"));
+        String shortTick = "{\"timer_minute\":\"00\",\"timer_second\":\"44\",\"timer_capsule_play\":true}";
+        String longTick = "{\"timer_minute\":\"01\",\"timer_second\":\"54\",\"timer_capsule_play\":true}";
+        assertEquals("",
+                OplusFluidCapsuleLiveUpdateAdapter.ingestSeedlingJsonAt(
+                        "card:268451943", shortTick, 11_000L, "Timer", "Paused"));
+        assertEquals("",
+                OplusFluidCapsuleLiveUpdateAdapter.ingestSeedlingJsonAt(
+                        "card:268451943", longTick, 11_100L, "Timer", "Paused"));
+        // Once short timer stops updating and expires, the longer timer wins cleanly.
+        assertEquals("fluid:268451943|Timer||2m",
+                OplusFluidCapsuleLiveUpdateAdapter.ingestSeedlingJsonAt(
+                        "card:268451943", longTick, 16_000L, "Timer", "Paused"));
+        OplusFluidCapsuleLiveUpdateAdapter.clearPayloadForTest();
+    }
 }

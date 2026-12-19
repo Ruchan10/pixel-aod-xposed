@@ -15,8 +15,11 @@ import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -61,6 +64,9 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
     private static final int MAX_SUBTITLE_LENGTH = 56;
     private static final int MAX_CHIP_LENGTH = 16;
     private static final long STALE_PAYLOAD_MS = 120_000L;
+    private static final long STALE_RUNNING_SLOT_MS = 4_500L;
+    private static final long SAME_TIMER_END_TOLERANCE_MS = 4_500L;
+    private static final int MAX_ACTIVE_SLOTS = 6;
     private static final int MAX_SCAN_DEPTH = 10;
 
     private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
@@ -72,12 +78,36 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
     private static WeakReference<ViewGroup> hostRootRef = new WeakReference<>(null);
     private static Context appContext;
 
-    private static String lastSeedlingServiceId = "";
-    private static String lastSeedlingTitle = "";
-    private static String lastSeedlingSubtitle = "";
-    private static String lastSeedlingChip = "";
-    private static boolean lastSeedlingPaused;
-    private static long lastSeedlingUpdatedAtMs;
+    private static final class FluidSlot {
+        final String serviceId;
+        String title;
+        String subtitle;
+        String chip;
+        boolean paused;
+        boolean isTimer;
+        long estimatedEndMs;
+        long updatedAtMs;
+
+        FluidSlot(String serviceId, String title, String subtitle, String chip,
+                boolean paused, boolean isTimer, long estimatedEndMs, long updatedAtMs) {
+            this.serviceId = serviceId;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.chip = chip;
+            this.paused = paused;
+            this.isTimer = isTimer;
+            this.estimatedEndMs = estimatedEndMs;
+            this.updatedAtMs = updatedAtMs;
+        }
+
+        String signature() {
+            return "fluid:" + (serviceId.isEmpty() ? "active" : serviceId)
+                    + "|" + title + "|" + subtitle + "|" + chip;
+        }
+    }
+
+    private static final Map<String, FluidSlot> ACTIVE_SLOTS = new LinkedHashMap<>();
+    private static int nextSlotSeq = 1;
     private static String lastPublishedSignature = "";
 
     private OplusFluidCapsuleLiveUpdateAdapter() {
@@ -110,12 +140,8 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     static void clearPayloadForTest() {
         synchronized (LOCK) {
-            lastSeedlingServiceId = "";
-            lastSeedlingTitle = "";
-            lastSeedlingSubtitle = "";
-            lastSeedlingChip = "";
-            lastSeedlingPaused = false;
-            lastSeedlingUpdatedAtMs = 0L;
+            ACTIVE_SLOTS.clear();
+            nextSlotSeq = 1;
             lastPublishedSignature = "";
         }
     }
@@ -134,22 +160,21 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 return fromViews;
             }
         }
+        FluidSlot winner;
         synchronized (LOCK) {
-            if (!lastSeedlingTitle.isEmpty() || !lastSeedlingChip.isEmpty()) {
-                long age = now - lastSeedlingUpdatedAtMs;
-                if (lastSeedlingUpdatedAtMs > 0L && age <= STALE_PAYLOAD_MS) {
-                    String title = lastSeedlingTitle.isEmpty()
-                            ? resolveFallbackLabel(effective, lastSeedlingPaused)
-                            : lastSeedlingTitle;
-                    String key = "fluid:" + (lastSeedlingServiceId.isEmpty()
-                            ? "active" : lastSeedlingServiceId);
-                    return new PixelAodLiveUpdatePolicy.LiveUpdateData(
-                            key, "", title, lastSeedlingSubtitle, lastSeedlingChip,
-                            0, 0, false, 0, false,
-                            PixelAodLiveUpdatePolicy.PRIORITY_OOS_FLUID_CARRIER,
-                            lastSeedlingUpdatedAtMs, null);
-                }
-            }
+            pruneStaleSlotsLocked(now);
+            winner = selectBestSlotLocked();
+        }
+        if (winner != null && (!winner.title.isEmpty() || !winner.chip.isEmpty())) {
+            String title = winner.title.isEmpty()
+                    ? resolveFallbackLabel(effective, winner.paused)
+                    : winner.title;
+            String key = "fluid:" + (winner.serviceId.isEmpty() ? "active" : winner.serviceId);
+            return new PixelAodLiveUpdatePolicy.LiveUpdateData(
+                    key, "", title, winner.subtitle, winner.chip,
+                    0, 0, false, 0, false,
+                    PixelAodLiveUpdatePolicy.PRIORITY_OOS_FLUID_CARRIER,
+                    winner.updatedAtMs, null);
         }
         return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
     }
@@ -168,7 +193,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
         Matcher matcher = CAPSULE_ITEM_ID_PATTERN.matcher(raw);
         if (matcher.find()) {
             String id = matcher.group(1);
-            return isNotificationCapsuleId(id) ? "" : (id != null ? id.trim() : "");
+            return normalizeServiceId(id);
         }
         int cut = raw.length();
         char[] delimiters = new char[]{'|', '&', '#', ','};
@@ -178,11 +203,21 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 cut = idx;
             }
         }
-        String head = raw.substring(0, cut).trim();
-        if (head.isEmpty() || isNotificationCapsuleId(head)) {
+        return normalizeServiceId(raw.substring(0, cut));
+    }
+
+    private static String normalizeServiceId(String raw) {
+        if (raw == null) {
             return "";
         }
-        return head;
+        String id = raw.trim();
+        if (id.regionMatches(true, 0, "card:", 0, 5)) {
+            id = id.substring(5).trim();
+        }
+        if (id.isEmpty() || isNotificationCapsuleId(id)) {
+            return "";
+        }
+        return id;
     }
 
     static String normalizeMinuteChip(String rawText) {
@@ -251,23 +286,21 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
         }
         try {
-            String hour = extractJsonString(json, "timer_hour");
-            String minute = extractJsonString(json, "timer_minute");
-            String second = extractJsonString(json, "timer_second");
-            String chip = "";
-            boolean hasTimerFields = !hour.isEmpty() || !minute.isEmpty() || !second.isEmpty();
-            if (hasTimerFields) {
-                long totalSeconds = safeParseInt(hour) * 3600L
-                        + safeParseInt(minute) * 60L
-                        + safeParseInt(second);
-                chip = formatMinuteDuration(totalSeconds);
-            }
+            long totalSeconds = parseTimerTotalSeconds(json);
+            String chip = totalSeconds > 0L ? formatMinuteDuration(totalSeconds) : "";
+            boolean hasTimerFields = totalSeconds > 0L
+                    || !extractJsonString(json, "timer_minute").isEmpty()
+                    || !extractJsonString(json, "timer_second").isEmpty()
+                    || !extractJsonString(json, "timer_hour").isEmpty()
+                    || !extractJsonString(json, "lc_timer_time").isEmpty();
             boolean playing = extractJsonBoolean(json, "timer_capsule_play", true)
-                    && extractJsonBoolean(json, "timer_operate_checked", true);
+                    && extractJsonBoolean(json, "timer_operate_checked", true)
+                    && extractJsonBoolean(json, "timer_runing", true);
             String title = firstNonEmpty(
                     extractJsonString(json, "title"),
                     extractJsonString(json, "capsule_title"),
                     extractJsonString(json, "main_title"),
+                    extractJsonString(json, "lc_timer_description"),
                     extractJsonString(json, "app_name"),
                     hasTimerFields ? fallbackTitle : "");
             String subtitle = "";
@@ -303,7 +336,8 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             if (title.isEmpty() && chip.isEmpty()) {
                 return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
             }
-            String key = "fluid:" + (serviceId == null || serviceId.isEmpty() ? "card" : serviceId);
+            String normalizedId = normalizeServiceId(serviceId);
+            String key = "fluid:" + (normalizedId.isEmpty() ? "card" : normalizedId);
             return new PixelAodLiveUpdatePolicy.LiveUpdateData(
                     key, "", title.isEmpty() ? fallbackTitle : title, subtitle, chip,
                     0, 0, false, 0, false,
@@ -491,13 +525,12 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             }
             if (!removedId.isEmpty()) {
                 synchronized (LOCK) {
-                    if (removedId.equals(lastSeedlingServiceId)) {
-                        lastSeedlingServiceId = "";
-                        lastSeedlingTitle = "";
-                        lastSeedlingSubtitle = "";
-                        lastSeedlingChip = "";
-                        lastSeedlingPaused = false;
-                        lastSeedlingUpdatedAtMs = 0L;
+                    Iterator<Map.Entry<String, FluidSlot>> it = ACTIVE_SLOTS.entrySet().iterator();
+                    while (it.hasNext()) {
+                        FluidSlot slot = it.next().getValue();
+                        if (removedId.equals(slot.serviceId)) {
+                            it.remove();
+                        }
                     }
                 }
             }
@@ -629,11 +662,11 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
     private static int scoreLiveUpdateJson(String json) {
         int score = 0;
         if (json.contains("\"timer_minute\"") || json.contains("\"timer_hour\"")
-                || json.contains("\"timer_second\"")) {
+                || json.contains("\"timer_second\"") || json.contains("\"lc_timer_time\"")) {
             score += 10;
         }
         if (json.contains("\"timer_capsule_play\"") || json.contains("\"timer_operate_checked\"")
-                || json.contains("\"timer_status_desc\"")) {
+                || json.contains("\"timer_status_desc\"") || json.contains("\"timer_runing\"")) {
             score += 8;
         }
         if (json.contains("\"capsule_title\"") || json.contains("\"capsule_text\"")
@@ -673,34 +706,154 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
     }
 
     static void ingestSeedlingJson(String serviceId, String json) {
-        Context context = appContext;
-        String fallback = resolveFallbackLabel(context, false);
-        String paused = resolvePausedLabel(context);
+        ingestSeedlingJsonAt(serviceId, json, System.currentTimeMillis(),
+                resolveFallbackLabel(appContext, false), resolvePausedLabel(appContext));
+    }
+
+    /**
+     * Updates the active Fluid Cloud slot registry and returns the winning signature if and only
+     * if the displayed minute-level semantic signature changed (prevents per-second AOD churn).
+     */
+    static String ingestSeedlingJsonAt(
+            String serviceId, String json, long nowMillis, String fallback, String pausedLabel) {
+        String normalizedId = normalizeServiceId(serviceId);
         PixelAodLiveUpdatePolicy.LiveUpdateData parsed =
-                parseSeedlingJson(json, serviceId, fallback, paused, null,
-                        System.currentTimeMillis());
+                parseSeedlingJson(json, normalizedId, fallback, pausedLabel, null, nowMillis);
         if (!parsed.hasDisplayableText()) {
-            return;
+            return "";
         }
-        String sig = parsed.notificationKey + "|" + parsed.title + "|"
-                + parsed.subtitle + "|" + parsed.shortCriticalText;
+        long remainingSec = parseTimerTotalSeconds(json);
+        boolean isTimer = remainingSec > 0L
+                || !extractJsonString(json, "timer_minute").isEmpty()
+                || !extractJsonString(json, "lc_timer_time").isEmpty();
+        boolean isPaused = pausedLabel != null && !pausedLabel.isEmpty()
+                && pausedLabel.equals(parsed.subtitle);
+        long estimatedEndMs = (isTimer && !isPaused && remainingSec > 0L)
+                ? (nowMillis + remainingSec * 1000L) : 0L;
+        String publishedSig;
         boolean changed;
         synchronized (LOCK) {
-            lastSeedlingServiceId = serviceId != null ? serviceId : "";
-            lastSeedlingTitle = parsed.title;
-            lastSeedlingSubtitle = parsed.subtitle;
-            lastSeedlingChip = parsed.shortCriticalText;
-            lastSeedlingPaused = paused != null && !paused.isEmpty() && paused.equals(parsed.subtitle);
-            lastSeedlingUpdatedAtMs = System.currentTimeMillis();
-            changed = !sig.equals(lastPublishedSignature);
+            pruneStaleSlotsLocked(nowMillis);
+            upsertSlotLocked(normalizedId, parsed.title, parsed.subtitle, parsed.shortCriticalText,
+                    isPaused, isTimer, estimatedEndMs, nowMillis);
+            FluidSlot winner = selectBestSlotLocked();
+            publishedSig = winner != null ? winner.signature() : "";
+            changed = !publishedSig.equals(lastPublishedSignature);
             if (changed) {
-                lastPublishedSignature = sig;
+                lastPublishedSignature = publishedSig;
             }
         }
-        if (changed) {
-            PixelAodLog.log("fluid capsule semantic update sig=" + sig);
+        if (changed && appContext != null) {
+            PixelAodLog.log("fluid capsule semantic update sig=" + publishedSig);
             mainHandler().post(() -> ActiveClockRendererController.refreshAll("fluid-json"));
         }
+        return changed ? publishedSig : "";
+    }
+
+    private static long parseTimerTotalSeconds(String json) {
+        String hour = extractJsonString(json, "timer_hour");
+        String minute = extractJsonString(json, "timer_minute");
+        String second = extractJsonString(json, "timer_second");
+        if (!hour.isEmpty() || !minute.isEmpty() || !second.isEmpty()) {
+            return safeParseInt(hour) * 3600L + safeParseInt(minute) * 60L + safeParseInt(second);
+        }
+        String lcTime = extractJsonString(json, "lc_timer_time");
+        if (!lcTime.isEmpty()) {
+            Matcher hms = COLON_HMS_PATTERN.matcher(lcTime);
+            if (hms.matches()) {
+                return safeParseInt(hms.group(1)) * 3600L
+                        + safeParseInt(hms.group(2)) * 60L
+                        + safeParseInt(hms.group(3));
+            }
+            Matcher ms = COLON_MS_PATTERN.matcher(lcTime);
+            if (ms.matches()) {
+                return safeParseInt(ms.group(1)) * 60L + safeParseInt(ms.group(2));
+            }
+        }
+        return 0L;
+    }
+
+    private static void upsertSlotLocked(String serviceId, String title, String subtitle,
+            String chip, boolean paused, boolean isTimer, long estimatedEndMs, long nowMillis) {
+        FluidSlot matched = null;
+        if (isTimer && !paused && estimatedEndMs > 0L) {
+            for (FluidSlot slot : ACTIVE_SLOTS.values()) {
+                if (serviceId.equals(slot.serviceId) && slot.isTimer && !slot.paused
+                        && slot.estimatedEndMs > 0L
+                        && Math.abs(slot.estimatedEndMs - estimatedEndMs) <= SAME_TIMER_END_TOLERANCE_MS) {
+                    matched = slot;
+                    break;
+                }
+            }
+        } else {
+            for (FluidSlot slot : ACTIVE_SLOTS.values()) {
+                if (serviceId.equals(slot.serviceId) && slot.isTimer == isTimer
+                        && slot.paused == paused && title.equals(slot.title)) {
+                    matched = slot;
+                    break;
+                }
+            }
+        }
+        if (matched != null) {
+            matched.title = title;
+            matched.subtitle = subtitle;
+            matched.chip = chip;
+            matched.paused = paused;
+            matched.isTimer = isTimer;
+            matched.estimatedEndMs = estimatedEndMs;
+            matched.updatedAtMs = nowMillis;
+            return;
+        }
+        while (ACTIVE_SLOTS.size() >= MAX_ACTIVE_SLOTS) {
+            Iterator<String> it = ACTIVE_SLOTS.keySet().iterator();
+            if (it.hasNext()) {
+                it.next();
+                it.remove();
+            } else {
+                break;
+            }
+        }
+        String slotKey = serviceId + "#" + (nextSlotSeq++);
+        ACTIVE_SLOTS.put(slotKey, new FluidSlot(
+                serviceId, title, subtitle, chip, paused, isTimer, estimatedEndMs, nowMillis));
+    }
+
+    private static void pruneStaleSlotsLocked(long nowMillis) {
+        Iterator<Map.Entry<String, FluidSlot>> it = ACTIVE_SLOTS.entrySet().iterator();
+        while (it.hasNext()) {
+            FluidSlot slot = it.next().getValue();
+            long maxAge = (slot.isTimer && !slot.paused) ? STALE_RUNNING_SLOT_MS : STALE_PAYLOAD_MS;
+            if (slot.updatedAtMs <= 0L || nowMillis - slot.updatedAtMs > maxAge) {
+                it.remove();
+            }
+        }
+    }
+
+    private static FluidSlot selectBestSlotLocked() {
+        FluidSlot best = null;
+        for (FluidSlot candidate : ACTIVE_SLOTS.values()) {
+            if (best == null) {
+                best = candidate;
+                continue;
+            }
+            if (candidate.paused != best.paused) {
+                if (!candidate.paused) {
+                    best = candidate;
+                }
+                continue;
+            }
+            if (candidate.isTimer && best.isTimer && !candidate.paused
+                    && candidate.estimatedEndMs > 0L && best.estimatedEndMs > 0L) {
+                if (candidate.estimatedEndMs < best.estimatedEndMs) {
+                    best = candidate;
+                }
+                continue;
+            }
+            if (candidate.updatedAtMs > best.updatedAtMs) {
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private static Handler mainHandler() {
@@ -800,18 +953,18 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 return candidate;
             }
             synchronized (LOCK) {
-                if (lastSeedlingUpdatedAtMs > 0L
-                        && nowMillis - lastSeedlingUpdatedAtMs <= STALE_PAYLOAD_MS
-                        && (!lastSeedlingTitle.isEmpty() || !lastSeedlingChip.isEmpty())) {
+                pruneStaleSlotsLocked(nowMillis);
+                FluidSlot winner = selectBestSlotLocked();
+                if (winner != null && (!winner.title.isEmpty() || !winner.chip.isEmpty())) {
                     return new PixelAodLiveUpdatePolicy.LiveUpdateData(
                             "fluid:" + serviceId, "",
-                            lastSeedlingTitle.isEmpty()
-                                    ? resolveFallbackLabel(context, lastSeedlingPaused)
-                                    : lastSeedlingTitle,
-                            lastSeedlingSubtitle, lastSeedlingChip,
+                            winner.title.isEmpty()
+                                    ? resolveFallbackLabel(context, winner.paused)
+                                    : winner.title,
+                            winner.subtitle, winner.chip,
                             0, 0, false, 0, false,
                             PixelAodLiveUpdatePolicy.PRIORITY_OOS_FLUID_CARRIER,
-                            lastSeedlingUpdatedAtMs, iconHolder[0]);
+                            winner.updatedAtMs, iconHolder[0]);
                 }
             }
         }
