@@ -9,7 +9,7 @@ package dev.codex.pixelaod;
  */
 final class PixelClockDigitTransitionPolicy {
     static final long DURATION_MS = 380L;
-    static final long EXIT_DURATION_MS = 220L;
+    static final long EXIT_DURATION_MS = 240L;
     static final float ENTER_SCALE = 0.90f;
     static final float EXIT_SCALE = 0.90f;
     static final float TRAVEL_TEXT_SIZE_RATIO = 0.22f;

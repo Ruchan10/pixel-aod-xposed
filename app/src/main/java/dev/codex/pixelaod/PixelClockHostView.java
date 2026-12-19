@@ -130,7 +130,7 @@ final class PixelClockHostView extends FrameLayout {
     private final TextView batteryView;
     private final TextView[] outgoingDigitGhosts = new TextView[4];
     private final PathInterpolator digitExitInterpolator =
-            new PathInterpolator(0.30f, 0f, 0.80f, 0.15f);
+            new PathInterpolator(0.20f, 0f, 0f, 1.00f);
     private final PathInterpolator digitEnterInterpolator =
             new PathInterpolator(0.05f, 0.70f, 0.10f, 1.00f);
     private boolean pendingDigitTickAnimation;
@@ -970,6 +970,9 @@ final class PixelClockHostView extends FrameLayout {
             if (animateDigitTransition) {
                 pendingDigitTickAnimation = true;
                 pendingDigitTickPreviousTime = previousTimeText;
+                if (getWidth() > 0 && getHeight() > 0) {
+                    applyTargets(false, 0L);
+                }
             }
             invalidate();
             try {
