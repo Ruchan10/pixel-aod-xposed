@@ -158,8 +158,8 @@
     <string name="desc_smartspace_tap_actions">点击锁屏日期、天气、闹钟或速览卡片时快速打开对应应用</string>
     <string name="title_flashlight_smartspace">手电筒速览提醒</string>
     <string name="desc_flashlight_smartspace">手电筒开启时在速览区显示提醒，锁屏轻触可直接关闭</string>
-    <string name="title_aod_live_updates">AOD 实时更新卡片</string>
-    <string name="desc_aod_live_updates">在熄屏显示展示正在进行的推广通知、导航、计时器等实时活动进度</string>
+    <string name="title_aod_live_updates">AOD 实时更新卡片（实验性）</string>
+    <string name="desc_aod_live_updates">功能尚不完整（默认关闭），存在已知兼容与显示问题，暂搁置待后续打磨</string>
     <string name="title_test_notifications">测试通知（Peek 与 AOD 图标）</string>
     <string name="desc_test_notifications">延迟 5 秒发送各类模拟通知，便于锁屏后测试 Peek 与 AOD 图标效果</string>
     <string name="dialog_test_notifications_title">发送测试通知（5 秒后触发）</string>

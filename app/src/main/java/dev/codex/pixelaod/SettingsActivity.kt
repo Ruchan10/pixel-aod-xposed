@@ -259,7 +259,7 @@ private fun SettingsContent(
     }
     val aodLiveUpdates = remember {
         mutableStateOf(
-            prefs.schemaBoolean(PixelAodSettings.KEY_AOD_LIVE_UPDATES, true)
+            prefs.schemaBoolean(PixelAodSettings.KEY_AOD_LIVE_UPDATES, false)
         )
     }
     val powerSavingNotificationAod = remember {
@@ -621,7 +621,7 @@ private fun SettingsContent(
                     PixelAodSettings.KEY_POWER_SAVING_NOTIFICATION_AOD, true
                 )
                 val liveUpdatesDefault = PixelAodSettings.defaultBoolean(
-                    PixelAodSettings.KEY_AOD_LIVE_UPDATES, true
+                    PixelAodSettings.KEY_AOD_LIVE_UPDATES, false
                 )
                 val psChargeDefault = PixelAodSettings.defaultBoolean(
                     PixelAodSettings.KEY_POWER_SAVING_CHARGING_AOD, true

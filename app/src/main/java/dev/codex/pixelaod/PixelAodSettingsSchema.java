@@ -107,7 +107,7 @@ public final class PixelAodSettingsSchema {
     public static final SettingSpec FLASHLIGHT_SMARTSPACE =
             booleanSpec(KEY_FLASHLIGHT_SMARTSPACE, true, false);
     public static final SettingSpec AOD_LIVE_UPDATES =
-            booleanSpec(KEY_AOD_LIVE_UPDATES, true, false);
+            booleanSpec(KEY_AOD_LIVE_UPDATES, false, false);
     public static final SettingSpec NOTIFICATION_ICONS =
             alwaysEnabledBooleanSpec(KEY_NOTIFICATION_ICONS);
     public static final SettingSpec NOTIFICATION_OVERFLOW_STYLE = stringSpec(

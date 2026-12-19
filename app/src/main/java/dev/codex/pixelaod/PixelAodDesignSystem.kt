@@ -1,6 +1,7 @@
 package dev.codex.pixelaod
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
@@ -9,6 +10,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,7 +80,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -712,54 +722,142 @@ fun PixelAodSegmentedCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Row(
+            val animationsEnabled = SystemAnimationScalePolicy.animationsEnabled()
+            val pressEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            val slotCount = options.size.coerceAtLeast(1)
+            val selectedIndex = options.indexOfFirst { it.value == selectedValue }.coerceAtLeast(0)
+            var lastIndex by remember { mutableIntStateOf(selectedIndex) }
+            var movingRight by remember { mutableStateOf(true) }
+            if (selectedIndex != lastIndex) {
+                movingRight = selectedIndex > lastIndex
+                lastIndex = selectedIndex
+            }
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(46.dp)
                     .clip(CircleShape)
                     .background(s.block)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(4.dp)
             ) {
-                options.forEach { option ->
-                    val selected = option.value == selectedValue
-                    val bgColor by animateColorAsState(
-                        targetValue = if (selected) s.secondaryContainer else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "segBg"
-                    )
-                    val fgColor by animateColorAsState(
-                        targetValue = if (selected) s.onSecondaryContainer else s.onSurfaceVariant,
-                        animationSpec = tween(200),
-                        label = "segFg"
-                    )
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(bgColor)
-                            .clickable { onSelected(option.value) }
-                            .padding(vertical = 10.dp, horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = fgColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = option.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = fgColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                val itemGap = 4.dp
+                val slotWidth = ((maxWidth - itemGap * (slotCount - 1)) / slotCount).coerceAtLeast(0.dp)
+                val targetStart = (slotWidth + itemGap) * selectedIndex
+                val targetEnd = targetStart + slotWidth
+                val fastSpring = spring<androidx.compose.ui.unit.Dp>(
+                    dampingRatio = 0.80f,
+                    stiffness = 620f
+                )
+                val trailingSpring = spring<androidx.compose.ui.unit.Dp>(
+                    dampingRatio = 0.76f,
+                    stiffness = 320f
+                )
+                val animatedStart by animateDpAsState(
+                    targetValue = targetStart,
+                    animationSpec = if (!animationsEnabled) snap()
+                    else if (movingRight) trailingSpring else fastSpring,
+                    label = "segIndicatorStart"
+                )
+                val animatedEnd by animateDpAsState(
+                    targetValue = targetEnd,
+                    animationSpec = if (!animationsEnabled) snap()
+                    else if (movingRight) fastSpring else trailingSpring,
+                    label = "segIndicatorEnd"
+                )
+                val indicatorLeft = minOf(animatedStart, animatedEnd)
+                val indicatorWidth = (maxOf(animatedStart, animatedEnd) - indicatorLeft)
+                    .coerceAtLeast(slotWidth)
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorLeft)
+                        .width(indicatorWidth)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(s.secondaryContainer)
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(itemGap),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    options.forEach { option ->
+                        val selected = option.value == selectedValue
+                        val interactionSource = remember(option.value) { MutableInteractionSource() }
+                        val pressed by interactionSource.collectIsPressedAsState()
+                        val pressScale by animateFloatAsState(
+                            targetValue = if (pressed && animationsEnabled) 0.94f else 1f,
+                            animationSpec = if (animationsEnabled) {
+                                tween(durationMillis = 100, easing = pressEasing)
+                            } else {
+                                snap()
+                            },
+                            label = "segPressScale"
                         )
+                        val fgColor by animateColorAsState(
+                            targetValue = if (selected) s.onSecondaryContainer else s.onSurfaceVariant,
+                            animationSpec = if (animationsEnabled) {
+                                tween(durationMillis = 180, easing = pressEasing)
+                            } else {
+                                snap()
+                            },
+                            label = "segFg"
+                        )
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    scaleX = pressScale
+                                    scaleY = pressScale
+                                }
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null
+                                ) { onSelected(option.value) }
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AnimatedVisibility(
+                                visible = selected,
+                                enter = if (animationsEnabled) {
+                                    fadeIn(tween(150, easing = pressEasing)) +
+                                        scaleIn(initialScale = 0.55f, animationSpec = spring(0.74f, 520f)) +
+                                        expandHorizontally(
+                                            expandFrom = Alignment.Start,
+                                            animationSpec = spring(0.82f, 500f)
+                                        )
+                                } else fadeIn(snap()),
+                                exit = if (animationsEnabled) {
+                                    fadeOut(tween(100)) +
+                                        scaleOut(targetScale = 0.55f, animationSpec = tween(100)) +
+                                        shrinkHorizontally(
+                                            shrinkTowards = Alignment.Start,
+                                            animationSpec = spring(0.88f, 560f)
+                                        )
+                                } else fadeOut(snap())
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = fgColor,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
+                            }
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = fgColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

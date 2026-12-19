@@ -148,7 +148,8 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     static PixelAodLiveUpdatePolicy.LiveUpdateData currentLiveUpdate(Context context) {
         Context effective = context != null ? context : appContext;
-        if (effective == null) {
+        if (effective == null || !PixelAodSettings.getBoolean(
+                effective, PixelAodSettings.KEY_AOD_LIVE_UPDATES, false)) {
             return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
         }
         long now = System.currentTimeMillis();
@@ -454,6 +455,11 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
 
     private static void handleCardServerCallback(
             String authority, String method, String clientName, Bundle extras) {
+        Context context = appContext;
+        if (context == null || !PixelAodSettings.getBoolean(
+                context, PixelAodSettings.KEY_AOD_LIVE_UPDATES, false)) {
+            return;
+        }
         byte[] data = extras.getByteArray(KEY_CALLBACK_DATA);
         if (data == null || data.length == 0) {
             return;
@@ -868,7 +874,8 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
     private static void scheduleSemanticCheck(String source) {
         mainHandler().post(() -> {
             Context context = appContext;
-            if (context == null) {
+            if (context == null || !PixelAodSettings.getBoolean(
+                    context, PixelAodSettings.KEY_AOD_LIVE_UPDATES, false)) {
                 return;
             }
             PixelAodLiveUpdatePolicy.LiveUpdateData current = currentLiveUpdate(context);

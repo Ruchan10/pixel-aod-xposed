@@ -6079,7 +6079,7 @@ public final class PixelAodClockView extends FrameLayout {
             return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
         }
         boolean enabled = PixelAodSettings.getBoolean(context,
-                PixelAodSettings.KEY_AOD_LIVE_UPDATES, true);
+                PixelAodSettings.KEY_AOD_LIVE_UPDATES, false);
         if (!enabled) {
             return PixelAodLiveUpdatePolicy.LiveUpdateData.empty();
         }

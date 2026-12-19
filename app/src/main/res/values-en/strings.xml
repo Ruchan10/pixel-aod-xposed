@@ -158,8 +158,8 @@
     <string name="desc_smartspace_tap_actions">Tap date, weather, alarm, or contextual cards on lockscreen to open their apps</string>
     <string name="title_flashlight_smartspace">Flashlight Smartspace reminder</string>
     <string name="desc_flashlight_smartspace">Show an active flashlight card in Smartspace with tap-to-turn-off on lockscreen</string>
-    <string name="title_aod_live_updates">AOD Live Updates</string>
-    <string name="desc_aod_live_updates">Show promoted ongoing notifications and live progress capsules on AOD</string>
+    <string name="title_aod_live_updates">AOD Live Updates (Experimental)</string>
+    <string name="desc_aod_live_updates">Incomplete feature (off by default); shelved for future polish due to known issues</string>
     <string name="title_test_notifications">Test notifications (Peek &amp; AOD icons)</string>
     <string name="desc_test_notifications">Send sample notifications after 5s so you can lock the screen and preview icons</string>
     <string name="dialog_test_notifications_title">Send test notification (5s delay)</string>
