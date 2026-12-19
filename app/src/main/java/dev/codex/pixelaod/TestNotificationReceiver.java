@@ -138,20 +138,22 @@ public final class TestNotificationReceiver extends BroadcastReceiver {
             case PRESET_AVATAR_MESSAGING:
                 notificationId = ID_AVATAR_MESSAGING;
                 Bitmap avatar = createAvatarBitmap(128);
-                Person sender = new Person.Builder()
-                        .setName("Alex")
-                        .setIcon(Icon.createWithBitmap(avatar))
-                        .build();
-                Notification.MessagingStyle style = new Notification.MessagingStyle(sender)
-                        .addMessage(orDefault(textOverride, "Circular avatar & badge check"),
-                                System.currentTimeMillis(), sender);
                 builder.setSmallIcon(R.drawable.ic_stat_pixel_aod_test)
                         .setLargeIcon(avatar)
-                        .setStyle(style)
                         .setContentTitle(orDefault(titleOverride, "Alex"))
                         .setContentText(orDefault(textOverride, "Circular avatar & badge check"))
                         .setColor(0xFF00A884)
                         .setCategory(Notification.CATEGORY_MESSAGE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    Person sender = new Person.Builder()
+                            .setName("Alex")
+                            .setIcon(Icon.createWithBitmap(avatar))
+                            .build();
+                    Notification.MessagingStyle style = new Notification.MessagingStyle(sender)
+                            .addMessage(orDefault(textOverride, "Circular avatar & badge check"),
+                                    System.currentTimeMillis(), sender);
+                    builder.setStyle(style);
+                }
                 break;
             case PRESET_DARK_OUTLINE:
                 notificationId = ID_DARK_OUTLINE;
