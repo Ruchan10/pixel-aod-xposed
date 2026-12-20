@@ -39,9 +39,9 @@ An Xposed module that brings a Google Pixel–style Always-On Display (AOD) and 
 - [x] **Estimated charging time remaining**: Show remaining time until full (and charging limit state) in the bottom battery indication.
 
 ### P2 — Polish & Extended Features
-- [ ] **Lockscreen Smartspace tap actions**: Open Calendar / Weather when tapping the date, weather, or forecast card on the lockscreen.
-- [ ] **Per-digit minute transition animation**: Smooth horizontal digit translation when clock digit widths change.
-- [ ] **Flashlight Smartspace reminder**: Surface active flashlight reminder in Smartspace with lockscreen tap-to-turn-off.
+- [x] **Lockscreen Smartspace tap actions**: Open Calendar / Weather when tapping the date, weather, or forecast card on the lockscreen.
+- [x] **Per-digit minute transition animation**: Smooth horizontal digit translation when clock digit widths change.
+- [x] **Flashlight Smartspace reminder**: Surface active flashlight reminder in Smartspace with lockscreen tap-to-turn-off.
 - [ ] **AOD Promoted Notifications (Live Updates, Shelved)**: Experimental toggle kept off by default; deferred for future polish due to known compatibility and display issues.
 
 ## Credits

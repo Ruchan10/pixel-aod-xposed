@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.1.78] - 2026-12-20
+### Improvements
+- Added 400ms variable-weight charging clock breathing animation on plug-in and seamless 2-line tomorrow weather forecast transitions across LARGE and SMALL clock sizes.
+- Added inline next-alarm indicator in the Smartspace date/weather row and estimated charging time remaining with charging limit status in the bottom battery view.
+- Added lockscreen Smartspace tap actions (open Calendar on date tap, Weather on weather/forecast tap) and an active flashlight Smartspace reminder with lockscreen tap-to-turn-off.
+- Added smooth per-digit vertical roll animations on lockscreen minute ticks with synchronous transition start and ease-out outgoing ghost exit.
+- Upgraded Settings segmented controls to Material 3 Expressive sliding pills with spring motion and animated selection checkmarks, improved AOD notification icon masking, and added an experimental default-off AOD Live Updates toggle.
+
+### Bug Fixes
+- Aligned AOD left content inset (32 dp) and horizontal burn-in offset (+/-8 dp) with Android 17 Pixel SystemUI so AOD clock, Smartspace, and notification icons no longer hug the left edge at negative burn-in phases.
+- Kept Power Saving AOD and DOZE state stable during active Pixel Peek, prevented UDFPS overlap on large clock with 2-line forecast, and fixed Pixel Peek avatar/icon contrast and cross-package loading.
+- Fixed Fluid Cloud concurrent timer slot tracking and guarded API 28 Person/MessagingStyle calls in test notification helpers.
+
 ## [0.1.77] - 2026-12-17
 ### Improvements
 - Redesigned the Tomorrow's Weather Forecast Smartspace card into a two-line Android 17 Pixel layout showing tomorrow's temperature and city on line 1 with a colored weather icon and temperature comparison on line 2.
