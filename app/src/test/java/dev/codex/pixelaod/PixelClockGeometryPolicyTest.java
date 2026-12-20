@@ -110,11 +110,11 @@ public final class PixelClockGeometryPolicyTest {
         assertEquals(4f, PixelClockGeometryPolicy.WEATHER_ICON_GAP_DP, EPSILON);
         assertEquals(.242f, PixelClockGeometryPolicy.PARTIAL_CONTENT_TOP_RATIO, EPSILON);
         assertEquals(.222f, PixelClockGeometryPolicy.PARTIAL_MEDIA_TOP_RATIO, EPSILON);
-        assertEquals(26f, PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP, EPSILON);
+        assertEquals(32f, PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP, EPSILON);
         assertEquals(56f, PixelClockGeometryPolicy.SMALL_CONTENT_TOP_GAP_DP, EPSILON);
         assertEquals(27f, PixelClockGeometryPolicy.LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP, EPSILON);
         assertEquals(0f, PixelClockGeometryPolicy.AOD_SMALL_VERTICAL_SHIFT_DP, EPSILON);
-        assertEquals(26f, PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP, EPSILON);
+        assertEquals(32f, PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP, EPSILON);
         assertEquals(48f, PixelClockGeometryPolicy.MEDIA_TO_NOTIFICATION_GAP_DP, EPSILON);
         assertEquals(16.5f, PixelClockGeometryPolicy.NOTIFICATION_ICON_SIZE_DP, EPSILON);
         assertEquals(10f, PixelClockGeometryPolicy.NOTIFICATION_ICON_GAP_DP, EPSILON);

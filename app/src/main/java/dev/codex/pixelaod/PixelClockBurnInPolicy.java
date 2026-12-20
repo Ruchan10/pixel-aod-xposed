@@ -2,15 +2,15 @@ package dev.codex.pixelaod;
 
 // Pure AOSP-standard AOD burn-in protection policy.
 // Matches AOSP BurnInHelper.kt prime oscillation periods (83 min X, 521 min Y)
-// and native Android/ColorOS BurnInProtectionHelper bounds (+/-15 dp X, +/-20 dp Y),
+// and native Android/ColorOS BurnInProtectionHelper bounds (+/-8 dp X, +/-20 dp Y),
 // snapped to whole pixels to prevent subpixel glyph blur on OLED panels.
 final class PixelClockBurnInPolicy {
     static final float PERIOD_X_MINUTES = PixelClockGeometryPolicy.BURN_IN_X_PERIOD_MINUTES;
     static final float PERIOD_Y_MINUTES = PixelClockGeometryPolicy.BURN_IN_Y_PERIOD_MINUTES;
     static final float PERIOD_SCALE_MINUTES = 181f;
 
-    // Matches AOSP burn_in_prevention_offset_x and OnePlus 12 BurnInProtectionHelper.
-    static final float NATIVE_MAX_OFFSET_X_DP = 15f;
+    // Matches AOSP Android 17 dimen/burn_in_prevention_offset_x (8 dp).
+    static final float NATIVE_MAX_OFFSET_X_DP = 8f;
     // Matches AOSP burn_in_prevention_offset_y and OnePlus 12 BurnInProtectionHelper.
     static final float NATIVE_MAX_OFFSET_Y_DP = 20f;
 

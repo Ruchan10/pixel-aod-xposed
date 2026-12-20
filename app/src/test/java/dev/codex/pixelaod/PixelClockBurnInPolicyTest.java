@@ -12,7 +12,7 @@ public final class PixelClockBurnInPolicyTest {
     public void matchesNativeAospPeriodsAndMaxBounds() {
         assertEquals(83f, PixelClockBurnInPolicy.PERIOD_X_MINUTES, EPS);
         assertEquals(521f, PixelClockBurnInPolicy.PERIOD_Y_MINUTES, EPS);
-        assertEquals(15f, PixelClockBurnInPolicy.NATIVE_MAX_OFFSET_X_DP, EPS);
+        assertEquals(8f, PixelClockBurnInPolicy.NATIVE_MAX_OFFSET_X_DP, EPS);
         assertEquals(20f, PixelClockBurnInPolicy.NATIVE_MAX_OFFSET_Y_DP, EPS);
     }
 
@@ -28,7 +28,7 @@ public final class PixelClockBurnInPolicyTest {
     @Test
     public void nativeOffsetStaysWithinNativeBoundsAndMovesOverFullCycle() {
         float density = 3.8f;
-        float maxXPx = Math.round(15f * density);
+        float maxXPx = Math.round(8f * density);
         float maxYPx = Math.round(20f * density);
         float minSeenX = Float.MAX_VALUE;
         float maxSeenX = -Float.MAX_VALUE;
@@ -58,6 +58,7 @@ public final class PixelClockBurnInPolicyTest {
         assertTrue(maxSeenX >= (maxXPx - 2f));
         assertTrue(minSeenY <= -(maxYPx - 2f));
         assertTrue(maxSeenY >= (maxYPx - 2f));
-        assertTrue(changesX > 400);
+        assertTrue(changesX > 300);
+        assertTrue(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP - PixelClockBurnInPolicy.NATIVE_MAX_OFFSET_X_DP >= 24f);
     }
 }

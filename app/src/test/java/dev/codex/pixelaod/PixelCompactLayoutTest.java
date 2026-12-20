@@ -12,7 +12,7 @@ public final class PixelCompactLayoutTest {
 
         assertEquals(108, PixelCompactLayout.clockLeft(1440, 320, density));
         assertEquals(128, PixelCompactLayout.paintedLeadingEdge(density));
-        assertEquals(104, PixelCompactLayout.pixelHostContentLeft(density));
+        assertEquals(128, PixelCompactLayout.pixelHostContentLeft(density));
         assertEquals(128, PixelCompactLayout.contextualLayoutLeft(density));
         assertEquals(104, PixelCompactLayout.contextualLayoutLeft(density,
                 ContextualAtAGlanceCalendarIcon.APPLICATION_ICON_LEADING_OFFSET_DP));
@@ -52,13 +52,13 @@ public final class PixelCompactLayoutTest {
                 + PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP * density;
         int contentLeft = PixelCompactLayout.pixelHostContentLeft(density);
 
-        assertEquals(104, contentLeft);
+        assertEquals(128, contentLeft);
         assertEquals(PixelClockGeometryPolicy.PARTIAL_CONTENT_X_DP * density,
                 contentLeft, 0.001f);
         assertTrue(Math.abs(contentLeft - clockPaintedEdge) > 0.001f);
         // Forecast/contextual, media, and notifications use this same anchor. Burn-in X is
         // applied by the host to all three rows, independently of the animated clock target.
-        assertEquals(111f, contentLeft + 7f, 0.001f);
+        assertEquals(135f, contentLeft + 7f, 0.001f);
         assertEquals(117f, firstDigitTargetX, 0.001f);
     }
 

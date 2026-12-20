@@ -23,7 +23,7 @@ public final class PixelClockGeometryPolicy {
     public static final float WEATHER_ICON_GAP_DP = 4f;
     public static final float PARTIAL_CONTENT_TOP_RATIO = .242f;
     public static final float PARTIAL_MEDIA_TOP_RATIO = .222f;
-    public static final float PARTIAL_CONTENT_X_DP = 26f;
+    public static final float PARTIAL_CONTENT_X_DP = 32f;
     public static final float SMALL_CONTENT_TOP_GAP_DP = 56f;
     // Baseline gap below raised Android 17 compact clock so default 16 dp lands cards at ~22.2%.
     public static final float LOCKSCREEN_NOTIFICATION_STACK_BASE_GAP_DP = 27f;
