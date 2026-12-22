@@ -357,9 +357,23 @@ final class PixelClockPluginHostController {
                 if (record == null || record.host.getParent() != record.root) {
                     continue;
                 }
-                PixelClockPresentationModel current = record.host.presentation();
-                if (current != null && current.dozing()) {
+                Context context = record.root.getContext();
+                if (context == null || !PixelAodRuntimeState.isDeviceInteractive(context)) {
                     continue;
+                }
+                PixelClockPresentationModel current = record.host.presentation();
+                if (current != null) {
+                    if (current.dozing()) {
+                        continue;
+                    }
+                    boolean currentlyLarge =
+                            current.visualScene() == PixelClockPresentationModel.Scene.LARGE;
+                    if (hasVisibleContent && !currentlyLarge) {
+                        continue;
+                    }
+                    if (!hasVisibleContent && currentlyLarge) {
+                        continue;
+                    }
                 }
                 Object plugin = record.plugin != null ? record.plugin.get() : null;
                 if (plugin == null) {

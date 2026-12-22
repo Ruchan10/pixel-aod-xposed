@@ -54,4 +54,17 @@ public final class LockscreenStackPositionControllerTest {
         assertFalse(LockscreenStackPositionController.resolveEffectiveCompactActive(
                 false, false, false));
     }
+
+    @Test
+    public void recognizesOnlyNotificationRowsAndExcludesShelfAndFooter() {
+        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
+                "ExpandableNotificationRow"));
+        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
+                "OplusExpandableNotificationRow"));
+        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
+                "NotificationShelf"));
+        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
+                "FooterView"));
+        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(null));
+    }
 }
