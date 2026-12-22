@@ -38,6 +38,7 @@
     <string name="title_udfps_aod_exit_animation">AOD 退出淡出</string>
     <string name="desc_udfps_aod_exit_animation">离开 AOD 时平滑淡出指纹</string>
     <string name="lockscreen_notifications_compatibility_note">仅修复 OOS 解锁后再次熄屏误隐藏通知的问题，系统隐私规则不变。</string>
+    <string name="lockscreen_stacked_notifications_warning">请勿使用系统「堆叠」锁屏通知模式（请在系统设置 → 通知与状态栏 → 锁屏通知中选择「列表」模式），堆叠模式会将卡片压在屏幕下方并与大时钟布局冲突。</string>
     <string name="title_lockscreen_policy">锁屏通知兼容修复</string>
     <string name="desc_lockscreen_policy">防止解锁后再次熄屏时通知被隐藏</string>
     <string name="title_raise_lockscreen_notifications">上提锁屏通知位置</string>

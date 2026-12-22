@@ -38,6 +38,7 @@
     <string name="title_udfps_aod_exit_animation">AOD Exit Fade</string>
     <string name="desc_udfps_aod_exit_animation">Smooth fade-out when leaving AOD</string>
     <string name="lockscreen_notifications_compatibility_note">Fixes an OOS bug that hides lockscreen notifications after unlock. System privacy rules still apply.</string>
+    <string name="lockscreen_stacked_notifications_warning">Avoid using the system "Stack" lock screen notification style (choose "List" in System Settings → Lock screen notifications instead). Stacked cards sit near the bottom and conflict with the large clock layout.</string>
     <string name="title_lockscreen_policy">Lockscreen Notification Fix</string>
     <string name="desc_lockscreen_policy">Keep notifications visible after unlock</string>
     <string name="title_raise_lockscreen_notifications">Raise Lockscreen Notifications</string>

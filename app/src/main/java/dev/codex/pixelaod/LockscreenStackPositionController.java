@@ -227,6 +227,9 @@ final class LockscreenStackPositionController {
         if (Boolean.TRUE.equals(invokeBooleanMethod(keyguardMedia, "isVisible"))) {
             return true;
         }
+        if (OplusFluidCapsuleLiveUpdateAdapter.hasVisibleLockscreenFluidCloudCard(panelView)) {
+            return true;
+        }
         Object splitObj = readFieldOrNull(controller, "mSplitShadeEnabled");
         if (Boolean.TRUE.equals(splitObj)) {
             Object mediaMgr = readFieldOrNull(controller, "mMediaDataManager");

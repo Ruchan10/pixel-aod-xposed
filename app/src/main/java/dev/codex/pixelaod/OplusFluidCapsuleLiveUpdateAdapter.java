@@ -415,11 +415,13 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                     capsuleContainerRef = new WeakReference<>((ViewGroup) param.thisObject);
                 }
                 scheduleSemanticCheck("fluid-add");
+                LockscreenStackPositionController.requestRefresh("fluid-cloud-add");
             }, View.class);
             ModernHookBridge.hookAfter(clazz, "onViewRemoved", param -> {
                 View removed = param.args != null && param.args.length > 0
                         && param.args[0] instanceof View ? (View) param.args[0] : null;
                 handleCapsuleViewRemoved(removed);
+                LockscreenStackPositionController.requestRefresh("fluid-cloud-remove");
             }, View.class);
             PixelAodLog.i("hooked Fluid Cloud container class=" + className);
         } catch (Throwable t) {
@@ -894,6 +896,45 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 ActiveClockRendererController.refreshAll(source);
             }
         });
+    }
+
+    static boolean hasVisibleLockscreenFluidCloudCard(View fallbackRoot) {
+        ViewGroup container = resolveCapsuleContainer();
+        if (container == null && fallbackRoot != null) {
+            ViewGroup found = findContainerByClassName(
+                    fallbackRoot, NOTIFICATION_CAPSULE_CONTAINER, 0);
+            if (found != null) {
+                capsuleContainerRef = new WeakReference<>(found);
+                container = found;
+            }
+        }
+        if (container == null || !container.isShown() || container.getAlpha() <= 0.05f) {
+            return false;
+        }
+        float density = container.getResources().getDisplayMetrics().density;
+        float safeDensity = density > 0f ? density : 1f;
+        int minWidthPx = Math.round(160f * safeDensity);
+        int minHeightPx = Math.round(36f * safeDensity);
+        int screenHeight = container.getResources().getDisplayMetrics().heightPixels;
+        int minTopPx = Math.round(40f * safeDensity);
+        int maxTopPx = screenHeight > 0 ? Math.round(screenHeight * 0.85f) : Integer.MAX_VALUE;
+        int[] location = new int[2];
+        int childCount = container.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            View child = container.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE
+                    || child.getAlpha() <= 0.05f) {
+                continue;
+            }
+            if (child.getWidth() < minWidthPx || child.getHeight() < minHeightPx) {
+                continue;
+            }
+            child.getLocationOnScreen(location);
+            if (location[1] >= minTopPx && location[1] < maxTopPx) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ViewGroup resolveCapsuleContainer() {

@@ -1448,6 +1448,7 @@ private fun SettingsContent(
             backDescription = stringResource(R.string.navigate_back)
         ) {
             PixelAodInfoBanner(stringResource(R.string.lockscreen_notifications_compatibility_note))
+            PixelAodInfoBanner(stringResource(R.string.lockscreen_stacked_notifications_warning))
             PixelAodSection(stringResource(R.string.section_notifications)) {
                 PixelAodGroup {
                     PixelAodToggleRow(
