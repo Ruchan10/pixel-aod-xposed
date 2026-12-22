@@ -4,6 +4,8 @@ import android.animation.Animator;
 import android.app.Notification;
 import android.app.Person;
 import android.content.Context;
+import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
@@ -12,7 +14,9 @@ import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
+import android.os.Process;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.service.notification.StatusBarNotification;
 import android.text.Layout;
 import android.view.View;
@@ -24,6 +28,7 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -596,31 +601,132 @@ final class PixelPeekNotificationController {
             if (notification.extras == null || vendorSafeMessage == null) {
                 return null;
             }
-            CharSequence rawText = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
-            CharSequence rawBigText = notification.extras.getCharSequence(
-                    Notification.EXTRA_BIG_TEXT);
+            Bundle extras = notification.extras;
+            CharSequence rawText = extras.getCharSequence(Notification.EXTRA_TEXT);
+            CharSequence rawBigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
             // Only load contact/large imagery when OPlus kept the body unredacted.
             if (!isUnredactedVendorMessage(vendorSafeMessage, rawText, rawBigText)) {
                 return null;
             }
-            Icon avatarIcon = notification.getLargeIcon();
-            if (avatarIcon == null) {
-                avatarIcon = extractMessagingSenderIcon(notification.extras);
+            String shortcutId = notification.getShortcutId();
+            boolean hasShortcutId = shortcutId != null && !shortcutId.isEmpty();
+            String template = extras.getString(Notification.EXTRA_TEMPLATE);
+            Parcelable[] messages = null;
+            try {
+                messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+            } catch (Throwable ignored) {
             }
-            if (avatarIcon == null) {
-                return null;
+            boolean hasMessagesExtra = messages != null && messages.length > 0;
+            boolean hasGroupExtra = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    && extras.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION);
+            boolean groupExtraFlag = hasGroupExtra
+                    && extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false);
+            CharSequence conversationTitle = extras.getCharSequence(
+                    Notification.EXTRA_CONVERSATION_TITLE);
+            boolean isMessaging = PixelPeekAvatarPolicy.isMessagingStyle(
+                    template, hasMessagesExtra, hasGroupExtra);
+            boolean isGroup = PixelPeekAvatarPolicy.isGroupConversation(
+                    isMessaging, hasGroupExtra, groupExtraFlag, conversationTitle);
+            List<PixelPeekAvatarPolicy.AvatarSource> order =
+                    PixelPeekAvatarPolicy.resolutionOrder(hasShortcutId, isMessaging, isGroup);
+            for (PixelPeekAvatarPolicy.AvatarSource source : order) {
+                Drawable loaded = null;
+                if (source == PixelPeekAvatarPolicy.AvatarSource.SHORTCUT_ICON) {
+                    loaded = loadShortcutIconDrawable(nativeView, sbn, shortcutId);
+                } else if (source == PixelPeekAvatarPolicy.AvatarSource.LARGE_ICON) {
+                    Icon largeIcon = notification.getLargeIcon();
+                    if (largeIcon != null) {
+                        loaded = loadIconSoftwareNormalized(nativeView, sbn, largeIcon);
+                    }
+                } else if (source == PixelPeekAvatarPolicy.AvatarSource.MESSAGING_SENDER_ICON) {
+                    Icon senderIcon = extractMessagingSenderIcon(extras);
+                    if (senderIcon != null) {
+                        loaded = loadIconSoftwareNormalized(nativeView, sbn, senderIcon);
+                    }
+                }
+                if (!isUsableDrawable(loaded)) {
+                    continue;
+                }
+                PixelPeekIconClassifier.Classification classification =
+                        PixelPeekIconClassifier.classifyDrawable(loaded);
+                if (classification.mode == PixelPeekIconClassifier.Mode.BLANK) {
+                    continue;
+                }
+                PixelAodLog.i("Pixel peek avatar resolved pkg="
+                        + (sbn != null ? sbn.getPackageName() : "unknown")
+                        + " source=" + source
+                        + " isGroup=" + isGroup
+                        + " hasShortcut=" + hasShortcutId
+                        + " mode=" + classification.mode);
+                return new ClassifiedDrawable(loaded, classification);
             }
-            Drawable loaded = loadIconSoftwareNormalized(nativeView, sbn, avatarIcon);
-            if (!isUsableDrawable(loaded)) {
-                return null;
-            }
-            PixelPeekIconClassifier.Classification classification =
-                    PixelPeekIconClassifier.classifyDrawable(loaded);
-            if (classification.mode == PixelPeekIconClassifier.Mode.BLANK) {
-                return null;
-            }
-            return new ClassifiedDrawable(loaded, classification);
+            PixelAodLog.i("Pixel peek avatar none pkg="
+                    + (sbn != null ? sbn.getPackageName() : "unknown")
+                    + " isGroup=" + isGroup
+                    + " hasShortcut=" + hasShortcutId);
+            return null;
         } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Drawable loadShortcutIconDrawable(View nativeView, StatusBarNotification sbn,
+            String shortcutId) {
+        if (nativeView == null || sbn == null || shortcutId == null || shortcutId.isEmpty()) {
+            return null;
+        }
+        Context context = nativeView.getContext();
+        String pkg = sbn.getPackageName();
+        if (context == null || pkg == null || pkg.isEmpty()) {
+            return null;
+        }
+        try {
+            LauncherApps launcherApps = context.getSystemService(LauncherApps.class);
+            if (launcherApps == null) {
+                return null;
+            }
+            int queryFlags = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                    | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
+                    | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                queryFlags |= LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED;
+            }
+            LauncherApps.ShortcutQuery query = new LauncherApps.ShortcutQuery()
+                    .setPackage(pkg)
+                    .setShortcutIds(Collections.singletonList(shortcutId))
+                    .setQueryFlags(queryFlags);
+            UserHandle user = sbn.getUser() != null ? sbn.getUser() : Process.myUserHandle();
+            List<ShortcutInfo> shortcuts = launcherApps.getShortcuts(query, user);
+            if (shortcuts == null || shortcuts.isEmpty()) {
+                return null;
+            }
+            ShortcutInfo matched = null;
+            for (ShortcutInfo info : shortcuts) {
+                if (info != null && shortcutId.equals(info.getId())) {
+                    matched = info;
+                    break;
+                }
+            }
+            if (matched == null) {
+                return null;
+            }
+            int densityDpi = nativeView.getResources().getDisplayMetrics().densityDpi;
+            Drawable raw = launcherApps.getShortcutIconDrawable(matched, densityDpi);
+            if (!isUsableDrawable(raw)) {
+                return null;
+            }
+            Drawable normalized = cloneDrawableWithResources(
+                    raw, null, nativeView.getResources());
+            if (!isUsableDrawable(normalized)) {
+                return null;
+            }
+            normalized.setAlpha(255);
+            normalized.setTintList(null);
+            normalized.clearColorFilter();
+            return normalized;
+        } catch (Throwable t) {
+            PixelAodLog.log("failed to load conversation shortcut icon pkg=" + pkg
+                    + " shortcut=" + shortcutId, t);
             return null;
         }
     }

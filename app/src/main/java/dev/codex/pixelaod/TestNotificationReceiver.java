@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -23,6 +25,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.util.Collections;
+
 public final class TestNotificationReceiver extends BroadcastReceiver {
     public static final String ACTION_POST = "dev.codex.pixelaod.TEST_NOTIFICATION";
     public static final String ACTION_CLEAR = "dev.codex.pixelaod.CLEAR_TEST_NOTIFICATION";
@@ -33,12 +37,16 @@ public final class TestNotificationReceiver extends BroadcastReceiver {
     public static final String PRESET_COLOR_TRANSPARENT = "color_transparent";
     public static final String PRESET_FULL_BLEED = "full_bleed";
     public static final String PRESET_AVATAR_MESSAGING = "avatar_messaging";
+    public static final String PRESET_GROUP_MESSAGING = "group_messaging";
+    public static final String PRESET_GROUP_NO_ICON = "group_no_icon";
     public static final String PRESET_DARK_OUTLINE = "dark_outline";
     public static final String PRESET_LIVE_TIMER = "live_update_timer";
     public static final String PRESET_LIVE_PROGRESS = "live_update_progress";
 
     static final String TEST_TAG = "pixel_aod_test";
     private static final String CHANNEL_ID = "pixel_aod_test_high";
+    private static final String GROUP_SHORTCUT_ID = "pixel_aod_test_group";
+    private static final String GROUP_NO_ICON_SHORTCUT_ID = "pixel_aod_test_group_no_icon";
     private static final int ID_MONOCHROME = 1001;
     private static final int ID_COLOR_TRANSPARENT = 1002;
     private static final int ID_FULL_BLEED = 1003;
@@ -46,9 +54,12 @@ public final class TestNotificationReceiver extends BroadcastReceiver {
     private static final int ID_DARK_OUTLINE = 1005;
     private static final int ID_LIVE_TIMER = 1006;
     private static final int ID_LIVE_PROGRESS = 1007;
+    private static final int ID_GROUP_MESSAGING = 1008;
+    private static final int ID_GROUP_NO_ICON = 1009;
     private static final int[] ALL_IDS = new int[]{
             ID_MONOCHROME, ID_COLOR_TRANSPARENT, ID_FULL_BLEED,
-            ID_AVATAR_MESSAGING, ID_DARK_OUTLINE, ID_LIVE_TIMER, ID_LIVE_PROGRESS
+            ID_AVATAR_MESSAGING, ID_DARK_OUTLINE, ID_LIVE_TIMER, ID_LIVE_PROGRESS,
+            ID_GROUP_MESSAGING, ID_GROUP_NO_ICON
     };
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -155,6 +166,59 @@ public final class TestNotificationReceiver extends BroadcastReceiver {
                     builder.setStyle(style);
                 }
                 break;
+            case PRESET_GROUP_MESSAGING: {
+                notificationId = ID_GROUP_MESSAGING;
+                String groupTitle = orDefault(titleOverride, "Weekend crew");
+                String body = orDefault(textOverride, "Group shortcut avatar check");
+                Bitmap groupAvatar = createLabeledCircleBitmap(128, 0xFF00897B, "G");
+                Bitmap senderAvatar = createLabeledCircleBitmap(128, 0xFFE65100, "S");
+                publishTestShortcut(context, GROUP_SHORTCUT_ID, groupTitle, groupAvatar);
+                builder.setSmallIcon(R.drawable.ic_stat_pixel_aod_test)
+                        .setShortcutId(GROUP_SHORTCUT_ID)
+                        .setContentTitle(groupTitle)
+                        .setContentText(body)
+                        .setColor(0xFF00897B)
+                        .setCategory(Notification.CATEGORY_MESSAGE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    Person me = new Person.Builder().setName("Me").build();
+                    Person sender = new Person.Builder()
+                            .setName("Alex")
+                            .setIcon(Icon.createWithBitmap(senderAvatar))
+                            .build();
+                    Notification.MessagingStyle style = new Notification.MessagingStyle(me)
+                            .setGroupConversation(true)
+                            .setConversationTitle(groupTitle)
+                            .addMessage(body, System.currentTimeMillis(), sender);
+                    builder.setStyle(style);
+                }
+                break;
+            }
+            case PRESET_GROUP_NO_ICON: {
+                notificationId = ID_GROUP_NO_ICON;
+                String groupTitle = orDefault(titleOverride, "No-photo group");
+                String body = orDefault(textOverride, "Group without shortcut photo check");
+                Bitmap senderAvatar = createLabeledCircleBitmap(128, 0xFFE65100, "S");
+                publishTestShortcut(context, GROUP_NO_ICON_SHORTCUT_ID, groupTitle, null);
+                builder.setSmallIcon(R.drawable.ic_stat_pixel_aod_test)
+                        .setShortcutId(GROUP_NO_ICON_SHORTCUT_ID)
+                        .setContentTitle(groupTitle)
+                        .setContentText(body)
+                        .setColor(0xFF1A73E8)
+                        .setCategory(Notification.CATEGORY_MESSAGE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    Person me = new Person.Builder().setName("Me").build();
+                    Person sender = new Person.Builder()
+                            .setName("Alex")
+                            .setIcon(Icon.createWithBitmap(senderAvatar))
+                            .build();
+                    Notification.MessagingStyle style = new Notification.MessagingStyle(me)
+                            .setGroupConversation(true)
+                            .setConversationTitle(groupTitle)
+                            .addMessage(body, System.currentTimeMillis(), sender);
+                    builder.setStyle(style);
+                }
+                break;
+            }
             case PRESET_DARK_OUTLINE:
                 notificationId = ID_DARK_OUTLINE;
                 builder.setSmallIcon(Icon.createWithBitmap(createDarkOutlineBitmap(96)))
@@ -310,6 +374,47 @@ public final class TestNotificationReceiver extends BroadcastReceiver {
         mark.setTextSize(size * 0.38f);
         mark.setFakeBoldText(true);
         canvas.drawText("G", size * 0.5f, size * 0.63f, mark);
+        return bitmap;
+    }
+
+    private static void publishTestShortcut(Context context, String shortcutId, String label,
+            Bitmap iconBitmap) {
+        ShortcutManager shortcutManager = context.getSystemService(ShortcutManager.class);
+        if (shortcutManager == null) {
+            return;
+        }
+        ShortcutInfo.Builder shortcutBuilder = new ShortcutInfo.Builder(context, shortcutId)
+                .setShortLabel(label)
+                .setLongLabel(label)
+                .setIntent(new Intent(Intent.ACTION_VIEW).setPackage(context.getPackageName()));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            shortcutBuilder.setLongLived(true);
+        }
+        if (iconBitmap != null) {
+            shortcutBuilder.setIcon(Icon.createWithBitmap(iconBitmap));
+        }
+        ShortcutInfo shortcut = shortcutBuilder.build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            shortcutManager.pushDynamicShortcut(shortcut);
+        } else {
+            shortcutManager.addDynamicShortcuts(Collections.singletonList(shortcut));
+        }
+    }
+
+    private static Bitmap createLabeledCircleBitmap(int size, int bgColor, String glyph) {
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bg.setColor(bgColor);
+        canvas.drawCircle(size * 0.5f, size * 0.5f, size * 0.5f, bg);
+        Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mark.setColor(Color.WHITE);
+        mark.setTextAlign(Paint.Align.CENTER);
+        mark.setTextSize(size * 0.52f);
+        mark.setFakeBoldText(true);
+        Paint.FontMetrics fm = mark.getFontMetrics();
+        float baseline = (size * 0.5f) - ((fm.ascent + fm.descent) * 0.5f);
+        canvas.drawText(glyph, size * 0.5f, baseline, mark);
         return bitmap;
     }
 }
