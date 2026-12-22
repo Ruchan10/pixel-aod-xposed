@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.79] - 2026-12-22
+### Bug Fixes
+- Fixed Pixel Peek avatar resolution for group conversations (such as Telegram / NagramX) to match Android's `MessagingStyle` / `ConversationLayout` priority: prefer the conversation `ShortcutInfo` icon (group photo) over `largeIcon`, and avoid substituting an individual message sender's avatar when a group has no photo.
+
+### Improvements
+- Added `group_messaging` and `group_no_icon` broadcast test presets to `TestNotificationReceiver` for verifying group conversation shortcut avatars on device.
+
 ## [0.1.78] - 2026-12-20
 ### Improvements
 - Added 400ms variable-weight charging clock breathing animation on plug-in and seamless 2-line tomorrow weather forecast transitions across LARGE and SMALL clock sizes.
