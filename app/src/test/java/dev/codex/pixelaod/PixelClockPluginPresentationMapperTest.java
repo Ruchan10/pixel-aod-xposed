@@ -153,30 +153,6 @@ public final class PixelClockPluginPresentationMapperTest {
     }
 
     @Test
-    public void visibleLockscreenContentForcesCompactSizeWhenVendorKeepsLarge() {
-        assertEquals(Integer.valueOf(PixelClockPluginPresentationMapper.CLOCK_SIZE_SMALL),
-                PixelClockPluginPresentationMapper.resolveEffectiveLockscreenClockSizeState(
-                        PixelClockPluginPresentationMapper.UI_STATE_KEYGUARD,
-                        PixelClockPluginPresentationMapper.CLOCK_SIZE_LARGE,
-                        true));
-        assertEquals(Integer.valueOf(PixelClockPluginPresentationMapper.CLOCK_SIZE_LARGE),
-                PixelClockPluginPresentationMapper.resolveEffectiveLockscreenClockSizeState(
-                        PixelClockPluginPresentationMapper.UI_STATE_KEYGUARD,
-                        PixelClockPluginPresentationMapper.CLOCK_SIZE_LARGE,
-                        false));
-        assertEquals(Integer.valueOf(PixelClockPluginPresentationMapper.CLOCK_SIZE_LARGE),
-                PixelClockPluginPresentationMapper.resolveEffectiveLockscreenClockSizeState(
-                        PixelClockPluginPresentationMapper.UI_STATE_AOD,
-                        PixelClockPluginPresentationMapper.CLOCK_SIZE_LARGE,
-                        true));
-        assertEquals(Integer.valueOf(PixelClockPluginPresentationMapper.CLOCK_SIZE_IMMERSED),
-                PixelClockPluginPresentationMapper.resolveEffectiveLockscreenClockSizeState(
-                        PixelClockPluginPresentationMapper.UI_STATE_KEYGUARD,
-                        PixelClockPluginPresentationMapper.CLOCK_SIZE_IMMERSED,
-                        true));
-    }
-
-    @Test
     public void newModelHasOnlyTheThreeVisualScenes() {
         assertEquals(3, PixelClockPresentationModel.Scene.values().length);
         assertEquals(PixelClockPresentationModel.Scene.LARGE,

@@ -125,20 +125,6 @@ final class PixelClockPluginPresentationMapper {
         return mapReference(uiState, clockSizeState, null, animate, content);
     }
 
-    static Integer resolveEffectiveLockscreenClockSizeState(
-            Integer uiState, Integer clockSizeState, boolean visibleLockscreenContent) {
-        if (!visibleLockscreenContent || uiState == null) {
-            return clockSizeState;
-        }
-        if (uiState != UI_STATE_KEYGUARD && uiState != UI_STATE_UNLOCKED) {
-            return clockSizeState;
-        }
-        if (clockSizeState == null || clockSizeState == CLOCK_SIZE_LARGE) {
-            return CLOCK_SIZE_SMALL;
-        }
-        return clockSizeState;
-    }
-
     static PixelClockPresentationModel.Scene sceneForClockSize(Integer clockSizeState) {
         if (clockSizeState == null) {
             return null;

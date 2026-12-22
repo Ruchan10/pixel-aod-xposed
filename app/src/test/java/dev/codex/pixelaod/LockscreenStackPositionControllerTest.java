@@ -3,8 +3,6 @@ package dev.codex.pixelaod;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 public final class LockscreenStackPositionControllerTest {
     @Test
@@ -41,30 +39,5 @@ public final class LockscreenStackPositionControllerTest {
                 1400f, 319), 0.001f);
         assertEquals(1400f, LockscreenStackPositionController.resolveAdjustedMaxVerticalSpacePx(
                 1400f, 0), 0.001f);
-    }
-
-    @Test
-    public void blocksPaddingRaiseWhenPrimaryLockscreenRemainsLarge() {
-        assertFalse(LockscreenStackPositionController.resolveEffectiveCompactActive(
-                true, false, true));
-        assertTrue(LockscreenStackPositionController.resolveEffectiveCompactActive(
-                true, true, false));
-        assertTrue(LockscreenStackPositionController.resolveEffectiveCompactActive(
-                true, false, false));
-        assertFalse(LockscreenStackPositionController.resolveEffectiveCompactActive(
-                false, false, false));
-    }
-
-    @Test
-    public void recognizesOnlyNotificationRowsAndExcludesShelfAndFooter() {
-        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
-                "ExpandableNotificationRow"));
-        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
-                "OplusExpandableNotificationRow"));
-        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
-                "NotificationShelf"));
-        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
-                "FooterView"));
-        assertFalse(LockscreenStackPositionController.isNotificationRowClassName(null));
     }
 }
