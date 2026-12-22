@@ -332,6 +332,45 @@ final class PixelClockPluginHostController {
                 && model.visualScene() != PixelClockPresentationModel.Scene.LARGE;
     }
 
+    static boolean isPrimaryLockscreenLargeScene() {
+        HostRecord best = null;
+        for (HostRecord record : snapshotRecords()) {
+            if (record == null || record.host.getParent() != record.root
+                    || !PrimaryDisplayPolicy.isPrimary(record.root)) {
+                continue;
+            }
+            if (best == null || record.generation > best.generation) {
+                best = record;
+            }
+        }
+        if (best == null || best.host.presentation() == null) {
+            return false;
+        }
+        PixelClockPresentationModel model = best.host.presentation();
+        return !model.dozing()
+                && model.visualScene() == PixelClockPresentationModel.Scene.LARGE;
+    }
+
+    static void onLockscreenNotificationContentChanged(boolean hasVisibleContent, String source) {
+        runOnMain(() -> {
+            for (HostRecord record : snapshotRecords()) {
+                if (record == null || record.host.getParent() != record.root) {
+                    continue;
+                }
+                PixelClockPresentationModel current = record.host.presentation();
+                if (current != null && current.dozing()) {
+                    continue;
+                }
+                Object plugin = record.plugin != null ? record.plugin.get() : null;
+                if (plugin == null) {
+                    continue;
+                }
+                syncHost(record, plugin,
+                        source + "#lockscreen-content-" + hasVisibleContent, true);
+            }
+        });
+    }
+
     static void setPocketGuard(boolean blocked, String source) {
         runOnMain(() -> {
             int hidden = 0;
@@ -437,6 +476,11 @@ final class PixelClockPluginHostController {
                             ? readRenderState(plugin, false) : null;
                     Integer clockSizeState = renderState != null
                             ? renderState.clockSizeState : null;
+                    clockSizeState = PixelClockPluginPresentationMapper
+                            .resolveEffectiveLockscreenClockSizeState(
+                                    PixelClockPluginPresentationMapper.UI_STATE_KEYGUARD,
+                                    clockSizeState,
+                                    LockscreenStackPositionController.hasVisibleLockscreenContent());
                     PixelClockPluginPresentationMapper.Mapping mapping =
                             PixelClockPluginPresentationMapper.forcedLockscreenEntry(
                                     clockSizeState, false, DEFAULT_AOD_CONTENT);
@@ -567,6 +611,11 @@ final class PixelClockPluginHostController {
                 RenderState renderState = readRenderState(plugin, false);
                 Integer clockSizeState = renderState != null
                         ? renderState.clockSizeState : null;
+                clockSizeState = PixelClockPluginPresentationMapper
+                        .resolveEffectiveLockscreenClockSizeState(
+                                PixelClockPluginPresentationMapper.UI_STATE_KEYGUARD,
+                                clockSizeState,
+                                LockscreenStackPositionController.hasVisibleLockscreenContent());
                 PixelClockPluginPresentationMapper.Mapping mapping =
                         PixelClockPluginPresentationMapper.forcedLockscreenEntry(
                                 clockSizeState, false, DEFAULT_AOD_CONTENT);
@@ -1302,8 +1351,15 @@ final class PixelClockPluginHostController {
             record.prearmedAodScene = null;
         }
 
+        boolean visibleLockscreenContent =
+                LockscreenStackPositionController.hasVisibleLockscreenContent();
+        Integer effectiveClockSizeState = PixelClockPluginPresentationMapper
+                .resolveEffectiveLockscreenClockSizeState(
+                        renderState.uiState,
+                        renderState.clockSizeState,
+                        visibleLockscreenContent);
         PixelClockPresentationModel.Scene rawScene =
-                PixelClockPluginPresentationMapper.sceneForClockSize(renderState.clockSizeState);
+                PixelClockPluginPresentationMapper.sceneForClockSize(effectiveClockSizeState);
         boolean rawAod = renderState.uiState != null
                 && (renderState.uiState == PixelClockPluginPresentationMapper.UI_STATE_AOD
                 || renderState.uiState
@@ -1315,7 +1371,7 @@ final class PixelClockPluginHostController {
         PixelClockPluginPresentationMapper.Mapping mapping =
                 PixelClockPluginPresentationMapper.mapReference(
                         renderState.uiState,
-                        renderState.clockSizeState,
+                        effectiveClockSizeState,
                         record.lastLockscreenScene,
                         renderState.animate,
                         content);

@@ -24,8 +24,13 @@ final class LockscreenStackPositionController {
     private static volatile WeakReference<Object> lastPanelController = new WeakReference<>(null);
     private static volatile int lastReclaimedTopPaddingPx;
     private static volatile int lastLoggedPaddingPx = -1;
+    private static volatile boolean lastPanelHasVisibleLockscreenContent;
 
     private LockscreenStackPositionController() {
+    }
+
+    static boolean hasVisibleLockscreenContent() {
+        return lastPanelHasVisibleLockscreenContent;
     }
 
     static void install(ClassLoader classLoader) {
@@ -150,7 +155,20 @@ final class LockscreenStackPositionController {
                         context, PixelAodSettings.KEY_LOCKSCREEN_CLOCK, true);
         boolean raiseEnabled = PixelAodSettings.getBoolean(
                 context, PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true);
-        boolean compactActive = isCompactClockActive(controller);
+        boolean panelVisibleContent = hasVisiblePanelLockscreenContent(controller);
+        boolean previousPanelVisibleContent = lastPanelHasVisibleLockscreenContent;
+        lastPanelHasVisibleLockscreenContent = panelVisibleContent;
+        if (clockEnabled && (panelVisibleContent != previousPanelVisibleContent
+                || (panelVisibleContent
+                && PixelClockPluginHostController.isPrimaryLockscreenLargeScene()))) {
+            PixelClockPluginHostController.onLockscreenNotificationContentChanged(
+                    panelVisibleContent,
+                    "LockscreenStackPositionController#updateClockAppearance");
+        }
+        boolean compactActive = resolveEffectiveCompactActive(
+                panelVisibleContent,
+                PixelClockPluginHostController.isPrimaryLockscreenCompactScene(),
+                PixelClockPluginHostController.isPrimaryLockscreenLargeScene());
         int desiredTopPx = ActiveClockRendererController.desiredLockscreenNotificationTopInWindowPx();
         float density = panelView.getResources().getDisplayMetrics().density;
         int minSafeTopPx = Math.round(MIN_SAFE_TOP_DP * (density > 0f ? density : 1f));
@@ -191,7 +209,15 @@ final class LockscreenStackPositionController {
         return stockMaxSpacePx + reclaimedTopPaddingPx;
     }
 
-    private static boolean isCompactClockActive(Object controller) {
+    static boolean resolveEffectiveCompactActive(boolean panelVisibleContent,
+            boolean primaryLockscreenCompactScene, boolean primaryLockscreenLargeScene) {
+        if (primaryLockscreenLargeScene) {
+            return false;
+        }
+        return panelVisibleContent || primaryLockscreenCompactScene;
+    }
+
+    private static boolean hasVisiblePanelLockscreenContent(Object controller) {
         Boolean hasVisible = invokeBooleanMethod(controller, "hasVisibleNotifications");
         if (Boolean.TRUE.equals(hasVisible)) {
             return true;
@@ -207,7 +233,7 @@ final class LockscreenStackPositionController {
                 return true;
             }
         }
-        return PixelClockPluginHostController.isPrimaryLockscreenCompactScene();
+        return false;
     }
 
     private static Boolean invokeBooleanMethod(Object target, String name) {
