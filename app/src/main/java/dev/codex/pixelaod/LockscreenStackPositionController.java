@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -24,8 +25,13 @@ final class LockscreenStackPositionController {
     private static volatile WeakReference<Object> lastPanelController = new WeakReference<>(null);
     private static volatile int lastReclaimedTopPaddingPx;
     private static volatile int lastLoggedPaddingPx = -1;
+    private static volatile boolean lastPanelHasVisibleLockscreenContent;
 
     private LockscreenStackPositionController() {
+    }
+
+    static boolean hasVisibleLockscreenContent() {
+        return lastPanelHasVisibleLockscreenContent;
     }
 
     static void install(ClassLoader classLoader) {
@@ -150,7 +156,21 @@ final class LockscreenStackPositionController {
                         context, PixelAodSettings.KEY_LOCKSCREEN_CLOCK, true);
         boolean raiseEnabled = PixelAodSettings.getBoolean(
                 context, PixelAodSettings.KEY_RAISE_LOCKSCREEN_NOTIFICATIONS, true);
-        boolean compactActive = isCompactClockActive(controller);
+        boolean panelVisibleContent = hasVisiblePanelLockscreenContent(controller, panelView);
+        boolean previousPanelVisibleContent = lastPanelHasVisibleLockscreenContent;
+        lastPanelHasVisibleLockscreenContent = panelVisibleContent;
+        if (clockEnabled && PixelAodRuntimeState.isDeviceInteractive(context)
+                && (panelVisibleContent != previousPanelVisibleContent
+                || (panelVisibleContent
+                && PixelClockPluginHostController.isPrimaryLockscreenLargeScene()))) {
+            PixelClockPluginHostController.onLockscreenNotificationContentChanged(
+                    panelVisibleContent,
+                    "LockscreenStackPositionController#updateClockAppearance");
+        }
+        boolean compactActive = resolveEffectiveCompactActive(
+                panelVisibleContent,
+                PixelClockPluginHostController.isPrimaryLockscreenCompactScene(),
+                PixelClockPluginHostController.isPrimaryLockscreenLargeScene());
         int desiredTopPx = ActiveClockRendererController.desiredLockscreenNotificationTopInWindowPx();
         float density = panelView.getResources().getDisplayMetrics().density;
         int minSafeTopPx = Math.round(MIN_SAFE_TOP_DP * (density > 0f ? density : 1f));
@@ -191,11 +211,18 @@ final class LockscreenStackPositionController {
         return stockMaxSpacePx + reclaimedTopPaddingPx;
     }
 
-    private static boolean isCompactClockActive(Object controller) {
-        Boolean hasVisible = invokeBooleanMethod(controller, "hasVisibleNotifications");
-        if (Boolean.TRUE.equals(hasVisible)) {
-            return true;
+    private static final float BOTTOM_CAPSULE_CUTOFF_RATIO = 0.78f;
+    private static final float MIN_VISIBLE_ROW_HEIGHT_DP = 24f;
+
+    static boolean resolveEffectiveCompactActive(boolean panelVisibleContent,
+            boolean primaryLockscreenCompactScene, boolean primaryLockscreenLargeScene) {
+        if (primaryLockscreenLargeScene) {
+            return false;
         }
+        return panelVisibleContent || primaryLockscreenCompactScene;
+    }
+
+    private static boolean hasVisiblePanelLockscreenContent(Object controller, View panelView) {
         Object keyguardMedia = readFieldOrNull(controller, "mKeyguardMediaController");
         if (Boolean.TRUE.equals(invokeBooleanMethod(keyguardMedia, "isVisible"))) {
             return true;
@@ -207,7 +234,116 @@ final class LockscreenStackPositionController {
                 return true;
             }
         }
-        return PixelClockPluginHostController.isPrimaryLockscreenCompactScene();
+        Boolean hasVisible = invokeBooleanMethod(controller, "hasVisibleNotifications");
+        if (!Boolean.TRUE.equals(hasVisible)) {
+            return false;
+        }
+        ViewGroup stack = findNotificationStack(controller, panelView);
+        if (stack == null) {
+            return false;
+        }
+        return hasVisibleExpandedNotificationRow(stack);
+    }
+
+    private static ViewGroup findNotificationStack(Object controller, View panelView) {
+        Object stackController = readFieldOrNull(
+                controller, "mNotificationStackScrollLayoutController");
+        Object stackView = invokeObjectMethod(stackController, "getView");
+        if (stackView instanceof ViewGroup) {
+            return (ViewGroup) stackView;
+        }
+        if (panelView != null) {
+            int id = panelView.getResources().getIdentifier(
+                    "notification_stack_scroller", "id", "com.android.systemui");
+            if (id != 0) {
+                View found = panelView.findViewById(id);
+                if (found instanceof ViewGroup) {
+                    return (ViewGroup) found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasVisibleExpandedNotificationRow(ViewGroup stack) {
+        if (stack == null || !stack.isShown() || stack.getAlpha() <= 0.05f) {
+            return false;
+        }
+        int screenHeight = stack.getResources().getDisplayMetrics().heightPixels;
+        float density = stack.getResources().getDisplayMetrics().density;
+        int minVisibleHeightPx = Math.round(MIN_VISIBLE_ROW_HEIGHT_DP * (density > 0f ? density : 1f));
+        int bottomCutoffY = screenHeight > 0
+                ? Math.round(screenHeight * BOTTOM_CAPSULE_CUTOFF_RATIO) : Integer.MAX_VALUE;
+        int[] location = new int[2];
+        int childCount = stack.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+            View child = stack.getChildAt(i);
+            if (child == null || child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0.05f) {
+                continue;
+            }
+            if (!isNotificationRowClassName(child.getClass().getSimpleName())) {
+                continue;
+            }
+            if (isNotificationRowCollapsedIntoShelf(child)) {
+                continue;
+            }
+            int actualHeight = readIntMethodOrFallback(child, "getActualHeight", child.getHeight());
+            int clipTop = readIntMethodOrFallback(child, "getClipTopAmount", 0);
+            int clipBottom = readIntMethodOrFallback(child, "getClipBottomAmount", 0);
+            if (actualHeight - clipTop - clipBottom < minVisibleHeightPx) {
+                continue;
+            }
+            child.getLocationOnScreen(location);
+            if (location[1] >= bottomCutoffY) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static boolean isNotificationRowClassName(String simpleName) {
+        if (simpleName == null || simpleName.isEmpty()) {
+            return false;
+        }
+        return simpleName.contains("ExpandableNotificationRow")
+                || simpleName.contains("NotificationRow");
+    }
+
+    private static boolean isNotificationRowCollapsedIntoShelf(View row) {
+        if (Boolean.TRUE.equals(invokeBooleanMethod(row, "isInShelf"))) {
+            return true;
+        }
+        Object viewState = invokeObjectMethod(row, "getViewState");
+        if (viewState != null) {
+            if (Boolean.TRUE.equals(readFieldOrNull(viewState, "inShelf"))) {
+                return true;
+            }
+            if (Boolean.TRUE.equals(readFieldOrNull(viewState, "hidden"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Object invokeObjectMethod(Object target, String name) {
+        if (target == null) {
+            return null;
+        }
+        try {
+            Method method = findMethod(target.getClass(), name);
+            if (method == null) {
+                return null;
+            }
+            return method.invoke(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static int readIntMethodOrFallback(Object target, String name, int fallback) {
+        Object value = invokeObjectMethod(target, name);
+        return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
     private static Boolean invokeBooleanMethod(Object target, String name) {

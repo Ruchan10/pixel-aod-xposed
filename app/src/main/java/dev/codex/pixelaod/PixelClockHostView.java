@@ -1424,7 +1424,9 @@ final class PixelClockHostView extends FrameLayout {
         updateStableLargeForecastCard(displayedCard);
         primeContextualGeometryTarget(displayedCard);
         contextualGroup.requestLayout();
-        scheduleApplyTargets(false);
+        if (!presentation.dozing() || !isTransitionActive()) {
+            scheduleApplyTargets(false);
+        }
         if (!presentation.dozing()) {
             LockscreenStackPositionController.requestRefresh("contextual-displayed-changed");
         }
@@ -3676,13 +3678,17 @@ final class PixelClockHostView extends FrameLayout {
         float dateTop = baseWidth * largeInfoWidthMultiplier() * dozingScale + centeredGap;
         float dateHeight = Math.max(dateGroup.getMeasuredHeight(), dp(26));
         float stackBottom = dateTop + dateHeight;
-        ContextualAtAGlanceCard displayedContextual =
-                ContextualAtAGlancePresentation.displayed(contextualGroup);
-        if (displayedContextual.isVisible() && contextualGroup.getVisibility() == VISIBLE) {
-            float gapPx = displayedContextual.hasSubtitle()
+        ContextualAtAGlanceCard activeContextual =
+                (presentation.dozing() || aodEntryContextualFadeOutActive)
+                        ? ContextualAtAGlancePresentation.current(contextualGroup)
+                        : ContextualAtAGlancePresentation.displayed(contextualGroup);
+        if (activeContextual.isVisible()
+                && contextualGroup.getVisibility() == VISIBLE
+                && !aodEntryContextualFadeOutActive) {
+            float gapPx = activeContextual.hasSubtitle()
                     ? dp(14) : dp(PixelAodVisualStyle.LARGE_INFO_ROW_GAP_DP);
             float contextualHeight = Math.max(contextualGroup.getMeasuredHeight(),
-                    contextualFallbackHeightPx(displayedContextual));
+                    contextualFallbackHeightPx(activeContextual));
             stackBottom += gapPx + contextualHeight;
         }
         float shiftUp = 0f;
