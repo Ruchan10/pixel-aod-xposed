@@ -898,6 +898,23 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
         });
     }
 
+    static final float EXPANDED_FLUID_CARD_MAX_TOP_RATIO = 0.72f;
+
+    static boolean isExpandedFluidCloudCardBounds(int topOnScreenPx, int widthPx, int heightPx,
+            int screenHeightPx, float density) {
+        float safeDensity = density > 0f ? density : 1f;
+        int minWidthPx = Math.round(160f * safeDensity);
+        int minHeightPx = Math.round(36f * safeDensity);
+        if (widthPx < minWidthPx || heightPx < minHeightPx) {
+            return false;
+        }
+        int minTopPx = Math.round(40f * safeDensity);
+        int maxTopPx = screenHeightPx > 0
+                ? Math.round(screenHeightPx * EXPANDED_FLUID_CARD_MAX_TOP_RATIO)
+                : Integer.MAX_VALUE;
+        return topOnScreenPx >= minTopPx && topOnScreenPx < maxTopPx;
+    }
+
     static boolean hasVisibleLockscreenFluidCloudCard(View fallbackRoot) {
         ViewGroup container = resolveCapsuleContainer();
         if (container == null && fallbackRoot != null) {
@@ -912,12 +929,7 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
             return false;
         }
         float density = container.getResources().getDisplayMetrics().density;
-        float safeDensity = density > 0f ? density : 1f;
-        int minWidthPx = Math.round(160f * safeDensity);
-        int minHeightPx = Math.round(36f * safeDensity);
         int screenHeight = container.getResources().getDisplayMetrics().heightPixels;
-        int minTopPx = Math.round(40f * safeDensity);
-        int maxTopPx = screenHeight > 0 ? Math.round(screenHeight * 0.85f) : Integer.MAX_VALUE;
         int[] location = new int[2];
         int childCount = container.getChildCount();
         for (int i = 0; i < childCount; i++) {
@@ -926,11 +938,9 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                     || child.getAlpha() <= 0.05f) {
                 continue;
             }
-            if (child.getWidth() < minWidthPx || child.getHeight() < minHeightPx) {
-                continue;
-            }
             child.getLocationOnScreen(location);
-            if (location[1] >= minTopPx && location[1] < maxTopPx) {
+            if (isExpandedFluidCloudCardBounds(
+                    location[1], child.getWidth(), child.getHeight(), screenHeight, density)) {
                 return true;
             }
         }

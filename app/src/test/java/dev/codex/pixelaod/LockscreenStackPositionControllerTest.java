@@ -67,4 +67,14 @@ public final class LockscreenStackPositionControllerTest {
                 "FooterView"));
         assertFalse(LockscreenStackPositionController.isNotificationRowClassName(null));
     }
+
+    @Test
+    public void fluidCloudCardCutoffExcludesBottomCollapsedCapsule() {
+        // Expanded Fluid Cloud card (~55% height on 3216px screen) counts.
+        assertTrue(OplusFluidCapsuleLiveUpdateAdapter.isExpandedFluidCloudCardBounds(
+                1789, 1300, 420, 3216, 4.0f));
+        // Collapsed bottom Torch capsule (~84% height on 3168px screen) must NOT count.
+        assertFalse(OplusFluidCapsuleLiveUpdateAdapter.isExpandedFluidCloudCardBounds(
+                2650, 900, 240, 3168, 4.0f));
+    }
 }
