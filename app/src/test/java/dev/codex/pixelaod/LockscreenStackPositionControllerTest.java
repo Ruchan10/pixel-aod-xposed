@@ -56,11 +56,15 @@ public final class LockscreenStackPositionControllerTest {
     }
 
     @Test
-    public void recognizesOnlyNotificationRowsAndExcludesShelfAndFooter() {
+    public void recognizesNotificationFluidCloudAndMediaRowsAndExcludesShelfAndFooter() {
         assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
                 "ExpandableNotificationRow"));
         assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
                 "OplusExpandableNotificationRow"));
+        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
+                "OplusCustomRow"));
+        assertTrue(LockscreenStackPositionController.isNotificationRowClassName(
+                "MediaContainerView"));
         assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
                 "NotificationShelf"));
         assertFalse(LockscreenStackPositionController.isNotificationRowClassName(
@@ -74,5 +78,8 @@ public final class LockscreenStackPositionControllerTest {
         assertFalse(LockscreenStackPositionController.resolveSuppressSmallSizeDeliver(true, false));
         assertTrue(LockscreenStackPositionController.resolveSuppressSmallSizeDeliver(false, true));
         assertFalse(LockscreenStackPositionController.resolveSuppressSmallSizeDeliver(false, false));
+        assertFalse(LockscreenStackPositionController.shouldUseFallbackContentOverride(true, true));
+        assertTrue(LockscreenStackPositionController.shouldUseFallbackContentOverride(false, true));
+        assertFalse(LockscreenStackPositionController.shouldUseFallbackContentOverride(false, false));
     }
 }

@@ -30,12 +30,19 @@ final class LockscreenStackPositionController {
     private static volatile int lastReclaimedTopPaddingPx;
     private static volatile int lastLoggedPaddingPx = -1;
     private static volatile boolean lastPanelHasVisibleLockscreenContent;
+    private static volatile boolean suppressSmallSizeDeliverHookInstalled;
 
     private LockscreenStackPositionController() {
     }
 
     static boolean hasVisibleLockscreenContent() {
-        return lastPanelHasVisibleLockscreenContent;
+        return shouldUseFallbackContentOverride(
+                suppressSmallSizeDeliverHookInstalled, lastPanelHasVisibleLockscreenContent);
+    }
+
+    static boolean shouldUseFallbackContentOverride(boolean nativeSuppressHookInstalled,
+            boolean panelVisibleContent) {
+        return !nativeSuppressHookInstalled && panelVisibleContent;
     }
 
     static void install(ClassLoader classLoader) {
@@ -98,6 +105,7 @@ final class LockscreenStackPositionController {
                     PixelAodLog.log("cleared OplusKeyguardClockViewModel#setSuppressSmallSizeDeliver(true)");
                 }
             }, boolean.class);
+            suppressSmallSizeDeliverHookInstalled = true;
             PixelAodLog.i("installed suppressSmallSizeDeliver hook on "
                     + OPLUS_KEYGUARD_CLOCK_VIEW_MODEL);
         } catch (Throwable t) {
@@ -236,7 +244,8 @@ final class LockscreenStackPositionController {
         boolean panelVisibleContent = hasVisiblePanelLockscreenContent(controller, panelView);
         boolean previousPanelVisibleContent = lastPanelHasVisibleLockscreenContent;
         lastPanelHasVisibleLockscreenContent = panelVisibleContent;
-        if (clockEnabled && PixelAodRuntimeState.isDeviceInteractive(context)
+        if (!suppressSmallSizeDeliverHookInstalled
+                && clockEnabled && PixelAodRuntimeState.isDeviceInteractive(context)
                 && (panelVisibleContent != previousPanelVisibleContent
                 || (panelVisibleContent
                 && PixelClockPluginHostController.isPrimaryLockscreenLargeScene()))) {
@@ -257,6 +266,14 @@ final class LockscreenStackPositionController {
                 stockPadding, desiredTopPx, minSafeTopPx);
         if (resolvedPadding != stockPadding) {
             writeIntField(result, "stackScrollerPadding", resolvedPadding);
+            boolean splitShade = Boolean.TRUE.equals(
+                    readFieldOrNull(controller, "mSplitShadeEnabled"));
+            if (!splitShade) {
+                int stockExpanded = readIntField(result, "stackScrollerPaddingExpanded", -1);
+                if (stockExpanded > resolvedPadding) {
+                    writeIntField(result, "stackScrollerPaddingExpanded", resolvedPadding);
+                }
+            }
             lastReclaimedTopPaddingPx = Math.max(0, stockPadding - resolvedPadding);
             if (Math.abs(resolvedPadding - lastLoggedPaddingPx) >= 4) {
                 lastLoggedPaddingPx = resolvedPadding;
@@ -384,7 +401,9 @@ final class LockscreenStackPositionController {
             return false;
         }
         return simpleName.contains("ExpandableNotificationRow")
-                || simpleName.contains("NotificationRow");
+                || simpleName.contains("NotificationRow")
+                || simpleName.contains("OplusCustomRow")
+                || simpleName.contains("MediaContainerView");
     }
 
     private static boolean isNotificationRowCollapsedIntoShelf(View row) {

@@ -1469,6 +1469,14 @@ final class PixelClockPluginHostController {
             PixelLockscreenClockView.markInteractiveLockscreenSurfaceFromClockPlugin(
                     context, source + "#Pixel-lockscreen-state");
         }
+        boolean lockscreenSceneChanged = !next.dozing()
+                && (previous == null
+                || previous.dozing()
+                || previous.visualScene() != next.visualScene());
+        if (lockscreenSceneChanged && PrimaryDisplayPolicy.isPrimary(record.root)) {
+            record.root.post(() -> LockscreenStackPositionController.requestRefresh(
+                    "clock-scene-changed"));
+        }
         if (exitingAod) {
             PixelAodLog.log("Pixel AOD exit direct presentation rendererMode=PRIMARY"
                     + " rootId=" + identity(record.root)
