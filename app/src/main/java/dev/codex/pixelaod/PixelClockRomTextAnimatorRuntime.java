@@ -193,6 +193,9 @@ final class PixelClockRomTextAnimatorRuntime {
                         && setLinearProgressMethod != null && rebaseMethod != null)
                         + " classLoader=" + loader.getClass().getName());
                 return runtime;
+            } catch (ClassNotFoundException ignored) {
+                PixelAodLog.log("Pixel ROM TextAnimator absent on this SDK; using self-contained"
+                        + " variable-font morph runtime");
             } catch (Throwable t) {
                 PixelAodLog.log("Pixel ROM TextAnimator unavailable; attempting self-contained"
                         + " variable-font morph runtime", t);

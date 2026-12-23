@@ -82,4 +82,28 @@ public final class LockscreenStackPositionControllerTest {
         assertTrue(LockscreenStackPositionController.shouldUseFallbackContentOverride(false, true));
         assertFalse(LockscreenStackPositionController.shouldUseFallbackContentOverride(false, false));
     }
+
+    @Test
+    public void freezesCompactClockClearanceLiftDuringLockedShadeTransitionsOrReclaimedStack() {
+        // Resting unexpanded KEYGUARD without reclaimed padding (e.g. OOS 16): allow clearance scan.
+        assertFalse(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 1, false, false, 0f, 0));
+        // Reclaimed top padding already positions cards below unlifted compact clock.
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                true, 1, false, false, 0f, 0));
+        // SHADE_LOCKED (2) or unlocked SHADE (0) places rows at ~384px; must never lift keyguard clock.
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 2, false, false, 0f, 0));
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 0, false, false, 0f, 0));
+        // Expanding/collapsing lockscreen notification center, QS expansion, drag, or stack scroll.
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 1, true, false, 0f, 0));
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 1, false, true, 0f, 0));
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 1, false, false, 12f, 0));
+        assertTrue(LockscreenStackPositionController.shouldFreezeCompactClockClearanceLift(
+                false, 1, false, false, 0f, 48));
+    }
 }

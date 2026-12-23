@@ -40,6 +40,51 @@ final class LockscreenStackPositionController {
                 suppressSmallSizeDeliverHookInstalled, lastPanelHasVisibleLockscreenContent);
     }
 
+    static boolean hasReclaimedLockscreenTopPadding() {
+        return lastReclaimedTopPaddingPx > 0;
+    }
+
+    static boolean shouldFreezeCompactClockClearanceLift(boolean reclaimedTopPadding,
+            int barState, boolean qsExpanded, boolean ntfCenterTransitionActive,
+            float notificationDragAmount, int stackOwnScrollYPx) {
+        if (reclaimedTopPadding) {
+            return true;
+        }
+        if (barState != 1 || qsExpanded || ntfCenterTransitionActive) {
+            return true;
+        }
+        return notificationDragAmount > 0.5f || stackOwnScrollYPx > 0;
+    }
+
+    static boolean isLockedShadeOrShadeTransitionActive(View stackScroller) {
+        int ownScrollY = 0;
+        if (stackScroller != null) {
+            ownScrollY = Math.max(stackScroller.getScrollY(),
+                    readIntMethodOrFallback(stackScroller, "getOwnScrollY", 0));
+        }
+        Object controller = lastPanelController.get();
+        if (controller == null) {
+            return ownScrollY > 0;
+        }
+        int barState = readIntField(controller, "mBarState", 1);
+        boolean qsExpanded = isQsExpanded();
+        Object shadeTransitionEx = readFieldOrNull(
+                controller, "mLockscreenShadeTransitionControllerEx");
+        boolean ntfCenterActive = Boolean.TRUE.equals(
+                invokeBooleanMethod(shadeTransitionEx, "isOnOrGoingOrLeavingNtfCenter"))
+                || Boolean.TRUE.equals(
+                        invokeBooleanMethod(shadeTransitionEx, "isOnLockscreenNtfCenter"))
+                || Boolean.TRUE.equals(
+                        invokeBooleanMethod(shadeTransitionEx, "isAnimRunning"));
+        float dragAmount = 0f;
+        Object dragObj = invokeObjectMethod(shadeTransitionEx, "getNotificationDragAmount");
+        if (dragObj instanceof Number) {
+            dragAmount = ((Number) dragObj).floatValue();
+        }
+        return shouldFreezeCompactClockClearanceLift(
+                false, barState, qsExpanded, ntfCenterActive, dragAmount, ownScrollY);
+    }
+
     static boolean shouldUseFallbackContentOverride(boolean nativeSuppressHookInstalled,
             boolean panelVisibleContent) {
         return !nativeSuppressHookInstalled && panelVisibleContent;
@@ -482,7 +527,7 @@ final class LockscreenStackPositionController {
             return true;
         }
         Object fraction = readFieldOrNull(controller, "mQsExpansionFraction");
-        if (fraction instanceof Number && ((Number) fraction).floatValue() > 0.05f) {
+        if (fraction instanceof Number && ((Number) fraction).floatValue() > 0.01f) {
             return true;
         }
         return false;

@@ -3488,6 +3488,10 @@ final class PixelClockHostView extends FrameLayout {
             appliedLockscreenClockLiftPx = 0f;
             return 0f;
         }
+        if (LockscreenStackPositionController.hasReclaimedLockscreenTopPadding()) {
+            appliedLockscreenClockLiftPx = 0f;
+            return 0f;
+        }
         View scroller = notificationStackScroller();
         if (scroller == null) {
             long now = SystemClock.uptimeMillis();
@@ -3497,6 +3501,9 @@ final class PixelClockHostView extends FrameLayout {
             }
             appliedLockscreenClockLiftPx = 0f;
             return 0f;
+        }
+        if (LockscreenStackPositionController.isLockedShadeOrShadeTransitionActive(scroller)) {
+            return appliedLockscreenClockLiftPx;
         }
         long now = SystemClock.uptimeMillis();
         if (forceScan || Float.isNaN(cachedNotificationRowTopPx)

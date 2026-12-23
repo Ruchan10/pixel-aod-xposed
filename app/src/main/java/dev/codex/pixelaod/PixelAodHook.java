@@ -1338,6 +1338,8 @@ final class PixelAodHook {
             Class<?> notificationViewClass = ModernHookBridge.findClass(
                     "com.oplus.egview.widget.NotificationView", classLoader);
             hookNotificationViewClass(notificationViewClass, "SystemUI loader");
+        } catch (ClassNotFoundException ignored) {
+            PixelAodLog.log("OPlus NotificationView absent in SystemUI loader; skipping legacy hook");
         } catch (Throwable t) {
             PixelAodLog.log("failed to find OPlus NotificationView updates from SystemUI loader", t);
         }
