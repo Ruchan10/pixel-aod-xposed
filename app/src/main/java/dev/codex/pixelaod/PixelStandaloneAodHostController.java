@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class PixelStandaloneAodHostController {
     private static final String AOD_CLOCK_LAYOUT_CLASS =
             "com.oplus.systemui.aod.aodclock.off.AodClockLayout";
-    private static final String HOST_TAG = "dev.codex.pixelaod.PIXEL_STANDALONE_AOD_HOST";
+    static final String HOST_TAG = "dev.codex.pixelaod.PIXEL_STANDALONE_AOD_HOST";
 
     private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -446,31 +446,56 @@ final class PixelStandaloneAodHostController {
             existing = HOSTS.get(root);
         }
         if (existing != null && existing.host.getParent() == root) {
+            pruneDuplicateStandaloneHosts(root, existing.host, source + "#reuse");
             existing.clockLayout = new WeakReference<>(clockLayout);
             existing.generation = ++nextGeneration;
             return existing;
         }
-        View tagged = root.findViewWithTag(HOST_TAG);
-        PixelClockHostView host = tagged instanceof PixelClockHostView
-                ? (PixelClockHostView) tagged : null;
+        PixelClockHostView host = findAttachedStandaloneHost(root);
         if (host == null) {
             Context context = root.getContext();
             if (context == null) {
                 return null;
             }
-            host = new PixelClockHostView(context, hookClassLoader);
-            host.setSystemManagedBurnInAllowed(false);
-            host.setTag(HOST_TAG);
-            root.setClipChildren(false);
-            root.setClipToPadding(false);
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT);
-            params.gravity = Gravity.LEFT | Gravity.TOP;
-            root.addView(host, root.getChildCount(), params);
+            PixelClockHostView candidate = new PixelClockHostView(context, hookClassLoader);
+            StandaloneRecord reentrant;
+            synchronized (HOSTS) {
+                reentrant = HOSTS.get(root);
+            }
+            if (reentrant != null && reentrant.host.getParent() == root) {
+                candidate.detachLifecycle();
+                pruneDuplicateStandaloneHosts(root, reentrant.host, source + "#reentrant-reuse");
+                reentrant.clockLayout = new WeakReference<>(clockLayout);
+                reentrant.generation = ++nextGeneration;
+                PixelAodLog.i("coalesced re-entrant Pixel standalone AOD host creation root="
+                        + root.getClass().getName()
+                        + " generation=" + reentrant.generation
+                        + " source=" + source);
+                return reentrant;
+            }
+            PixelClockHostView attachedDuringInit = findAttachedStandaloneHost(root);
+            if (attachedDuringInit != null) {
+                candidate.detachLifecycle();
+                host = attachedDuringInit;
+                host.setSystemManagedBurnInAllowed(false);
+                host.setTag(HOST_TAG);
+            } else {
+                host = candidate;
+                host.setSystemManagedBurnInAllowed(false);
+                host.setTag(HOST_TAG);
+                root.setClipChildren(false);
+                root.setClipToPadding(false);
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT);
+                params.gravity = Gravity.LEFT | Gravity.TOP;
+                root.addView(host, root.getChildCount(), params);
+            }
         } else {
             host.setSystemManagedBurnInAllowed(false);
+            host.setTag(HOST_TAG);
         }
+        pruneDuplicateStandaloneHosts(root, host, source + "#attach");
         StandaloneRecord record = new StandaloneRecord(
                 root, host, clockLayout, ++nextGeneration);
         host.setTag(R.id.pixel_clock_host_record, record);
@@ -497,10 +522,56 @@ final class PixelStandaloneAodHostController {
             if (record.host.getParent() == record.root) {
                 record.root.removeView(record.host);
             }
+            pruneDuplicateStandaloneHosts(record.root, null, source + "#detach-sweep");
             PixelAodLog.log("detached Pixel standalone AOD host source=" + source);
         } catch (Throwable t) {
             PixelAodLog.log("failed to detach Pixel standalone AOD host source=" + source, t);
         }
+    }
+
+    private static PixelClockHostView findAttachedStandaloneHost(ViewGroup root) {
+        if (root == null) {
+            return null;
+        }
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (isStandaloneHostView(child)) {
+                return (PixelClockHostView) child;
+            }
+        }
+        View tagged = root.findViewWithTag(HOST_TAG);
+        return tagged instanceof PixelClockHostView && tagged.getParent() == root
+                ? (PixelClockHostView) tagged : null;
+    }
+
+    private static boolean isStandaloneHostView(View view) {
+        return view instanceof PixelClockHostView
+                && !PixelClockPluginHostController.HOST_TAG.equals(view.getTag());
+    }
+
+    private static int pruneDuplicateStandaloneHosts(ViewGroup root, PixelClockHostView keep,
+            String source) {
+        if (root == null) {
+            return 0;
+        }
+        int pruned = 0;
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (!isStandaloneHostView(child) || child == keep) {
+                continue;
+            }
+            PixelClockHostView orphan = (PixelClockHostView) child;
+            orphan.detachLifecycle();
+            orphan.setTag(R.id.pixel_clock_host_record, null);
+            orphan.setTag(null);
+            orphan.setVisibility(View.GONE);
+            root.removeView(orphan);
+            pruned++;
+            PixelAodLog.i("pruned duplicate Pixel standalone AOD host root="
+                    + root.getClass().getName()
+                    + " source=" + source);
+        }
+        return pruned;
     }
 
     private static StandaloneRecord findRecordForClockLayout(ViewGroup clockLayout) {

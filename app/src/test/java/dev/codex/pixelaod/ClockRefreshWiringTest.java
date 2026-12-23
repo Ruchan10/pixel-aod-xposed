@@ -140,4 +140,29 @@ public class ClockRefreshWiringTest {
         assertTrue(update.contains("if (spec == null)"));
         assertFalse(update.contains("editor.putString(key, value)"));
     }
+
+    @Test public void ensureHostCoalescesReentrantCreationAndPrunesDuplicateSiblings()
+            throws Exception {
+        String primary = source("PixelClockPluginHostController");
+        String primaryEnsure = section(primary,
+                "private static HostRecord ensureHost", "private static void syncHost");
+        int ctor = primaryEnsure.indexOf("new PixelClockHostView(");
+        int reentrantCheck = primaryEnsure.indexOf("reentrant = HOSTS.get(root)", ctor);
+        assertTrue("primary ensureHost must re-check HOSTS after constructor returns",
+                ctor >= 0 && reentrantCheck > ctor);
+        assertTrue(primaryEnsure.contains("candidate.detachLifecycle()"));
+        assertTrue(primaryEnsure.contains("pruneDuplicatePluginHosts(root,"));
+        assertTrue(primary.contains("matchesKeyguardPluginReleaseSignature(method)"));
+
+        String standalone = source("PixelStandaloneAodHostController");
+        String standaloneEnsure = section(standalone,
+                "private static StandaloneRecord ensureHost", "private static void detachRecord");
+        int standaloneCtor = standaloneEnsure.indexOf("new PixelClockHostView(");
+        int standaloneReentrant = standaloneEnsure.indexOf(
+                "reentrant = HOSTS.get(root)", standaloneCtor);
+        assertTrue("standalone ensureHost must re-check HOSTS after constructor returns",
+                standaloneCtor >= 0 && standaloneReentrant > standaloneCtor);
+        assertTrue(standaloneEnsure.contains("candidate.detachLifecycle()"));
+        assertTrue(standaloneEnsure.contains("pruneDuplicateStandaloneHosts(root,"));
+    }
 }

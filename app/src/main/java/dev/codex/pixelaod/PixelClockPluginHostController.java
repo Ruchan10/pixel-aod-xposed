@@ -39,7 +39,7 @@ final class PixelClockPluginHostController {
     private static final String KEYGUARD_PLUGIN_KEY_CLOCK_SIZE = "clockSize";
     private static final String KEYGUARD_PLUGIN_KEY_IS_ANIM = "isAnim";
     private static final String BIG_CLOCK_LOGICAL_PACKAGE = "com.oplus.keyguard.clock.big";
-    private static final String HOST_TAG = "dev.codex.pixelaod.PIXEL_CLOCK_PLUGIN_HOST";
+    static final String HOST_TAG = "dev.codex.pixelaod.PIXEL_CLOCK_PLUGIN_HOST";
     private static final String NATIVE_VISUAL_CONTAINER_CLASS =
             "com.oplus.keyguard.clock.big.widget.MyCustomizedFrameLayout";
     private static final int VIEW_CLOCK_TIME = 1;
@@ -998,6 +998,15 @@ final class PixelClockPluginHostController {
                 })) {
                     hooks++;
                 }
+            } else if (matchesKeyguardPluginReleaseSignature(method)) {
+                if (hookBeforeOnce(method, param -> {
+                    if (param.thisObject != null) {
+                        KEYGUARD_PLUGIN_STATES.remove(param.thisObject);
+                        scheduleDetach(param.thisObject, "KeyguardPlugin#release()");
+                    }
+                })) {
+                    hooks++;
+                }
             }
         }
         return hooks;
@@ -1026,6 +1035,14 @@ final class PixelClockPluginHostController {
         }
         Class<?>[] types = method.getParameterTypes();
         return types.length >= 2 && ownerClass.isAssignableFrom(types[0]);
+    }
+
+    static boolean matchesKeyguardPluginReleaseSignature(Method method) {
+        if (method == null || Modifier.isStatic(method.getModifiers())
+                || !"release".equals(method.getName())) {
+            return false;
+        }
+        return method.getParameterTypes().length == 0;
     }
 
     private static void handleKeyguardPluginSendCommand(Object plugin, Object[] args) {
@@ -1209,15 +1226,14 @@ final class PixelClockPluginHostController {
             existing = HOSTS.get(root);
         }
         if (existing != null && existing.host.getParent() == root) {
+            pruneDuplicatePluginHosts(root, existing.host, source + "#reuse");
             existing.plugin = new WeakReference<>(plugin);
             existing.host.setPrimaryVisible(true, source + "#reuse", false);
             existing.host.bringToFront();
             return existing;
         }
 
-        View tagged = root.findViewWithTag(HOST_TAG);
-        PixelClockHostView host = tagged instanceof PixelClockHostView
-                ? (PixelClockHostView) tagged : null;
+        PixelClockHostView host = findAttachedPluginHost(root);
         if (host == null) {
             Context context = root.getContext();
             if (context == null) {
@@ -1225,16 +1241,44 @@ final class PixelClockPluginHostController {
                         + source);
                 return null;
             }
-            host = new PixelClockHostView(context, hookClassLoader);
-            host.setSystemManagedBurnInAllowed(false);
-            host.setTag(HOST_TAG);
-            root.setClipChildren(false);
-            root.setClipToPadding(false);
-            root.addView(host, root.getChildCount(), new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            PixelClockHostView candidate = new PixelClockHostView(context, hookClassLoader);
+            HostRecord reentrant;
+            synchronized (HOSTS) {
+                reentrant = HOSTS.get(root);
+            }
+            if (reentrant != null && reentrant.host.getParent() == root) {
+                candidate.detachLifecycle();
+                pruneDuplicatePluginHosts(root, reentrant.host, source + "#reentrant-reuse");
+                reentrant.plugin = new WeakReference<>(plugin);
+                reentrant.host.setPrimaryVisible(true, source + "#reentrant-reuse", false);
+                reentrant.host.bringToFront();
+                PixelAodLog.i("coalesced re-entrant Pixel clock host creation rendererMode=PRIMARY"
+                        + " rootId=" + identity(root)
+                        + " hostId=" + identity(reentrant.host)
+                        + " hostGeneration=" + reentrant.generation
+                        + " source=" + source);
+                return reentrant;
+            }
+            PixelClockHostView attachedDuringInit = findAttachedPluginHost(root);
+            if (attachedDuringInit != null) {
+                candidate.detachLifecycle();
+                host = attachedDuringInit;
+                host.setSystemManagedBurnInAllowed(false);
+                host.setTag(HOST_TAG);
+            } else {
+                host = candidate;
+                host.setSystemManagedBurnInAllowed(false);
+                host.setTag(HOST_TAG);
+                root.setClipChildren(false);
+                root.setClipToPadding(false);
+                root.addView(host, root.getChildCount(), new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
         } else {
             host.setSystemManagedBurnInAllowed(false);
+            host.setTag(HOST_TAG);
         }
+        pruneDuplicatePluginHosts(root, host, source + "#attach");
         host.setPrimaryVisible(true, source + "#attach", false);
         host.bringToFront();
         HostRecord record = new HostRecord(root, host, plugin, nextGeneration());
@@ -1744,12 +1788,60 @@ final class PixelClockPluginHostController {
                 if (record.host.getParent() == record.root) {
                     record.root.removeView(record.host);
                 }
+                pruneDuplicatePluginHosts(record.root, null, source + "#detach-sweep");
                 PixelAodLog.log("detached Pixel clock host rendererMode=PRIMARY"
                         + " rootId=" + identity(record.root)
                         + " hostGeneration=" + record.generation
                         + " source=" + source);
             }
         });
+    }
+
+    private static PixelClockHostView findAttachedPluginHost(ViewGroup root) {
+        if (root == null) {
+            return null;
+        }
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (isPluginHostView(child)) {
+                return (PixelClockHostView) child;
+            }
+        }
+        View tagged = root.findViewWithTag(HOST_TAG);
+        return tagged instanceof PixelClockHostView && tagged.getParent() == root
+                ? (PixelClockHostView) tagged : null;
+    }
+
+    private static boolean isPluginHostView(View view) {
+        return view instanceof PixelClockHostView
+                && !PixelStandaloneAodHostController.HOST_TAG.equals(view.getTag());
+    }
+
+    private static int pruneDuplicatePluginHosts(ViewGroup root, PixelClockHostView keep,
+            String source) {
+        if (root == null) {
+            return 0;
+        }
+        int pruned = 0;
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (!isPluginHostView(child) || child == keep) {
+                continue;
+            }
+            PixelClockHostView orphan = (PixelClockHostView) child;
+            orphan.detachLifecycle();
+            orphan.setTag(R.id.pixel_clock_host_record, null);
+            orphan.setTag(null);
+            orphan.setVisibility(View.GONE);
+            root.removeView(orphan);
+            pruned++;
+            PixelAodLog.i("pruned duplicate Pixel clock host rendererMode=PRIMARY"
+                    + " rootId=" + identity(root)
+                    + " orphanHostId=" + identity(orphan)
+                    + " keepHostId=" + identity(keep)
+                    + " source=" + source);
+        }
+        return pruned;
     }
 
     private static ViewGroup clockPluginRoot(Object plugin) {

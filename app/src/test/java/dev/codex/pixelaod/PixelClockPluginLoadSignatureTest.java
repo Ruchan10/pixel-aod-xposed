@@ -92,6 +92,17 @@ public final class PixelClockPluginLoadSignatureTest {
 
         void reload$default(int userId) {
         }
+
+        void release() {
+        }
+
+        void release(int reason) {
+        }
+    }
+
+    private static final class FakeStaticReleaseKeyguardPlugin {
+        static void release() {
+        }
     }
 
     @Test
@@ -104,6 +115,9 @@ public final class PixelClockPluginLoadSignatureTest {
         Method reloadStatic = FakeKeyguardPlugin.class.getDeclaredMethod(
                 "reload$default", FakeKeyguardPlugin.class, int.class);
         Method reloadInstance = FakeKeyguardPlugin.class.getDeclaredMethod("reload$default", int.class);
+        Method releaseZeroArg = FakeKeyguardPlugin.class.getDeclaredMethod("release");
+        Method releaseOneArg = FakeKeyguardPlugin.class.getDeclaredMethod("release", int.class);
+        Method releaseStatic = FakeStaticReleaseKeyguardPlugin.class.getDeclaredMethod("release");
 
         assertTrue(PixelClockPluginHostController.matchesKeyguardPluginSetUpSignature(setUpTwoArg));
         assertFalse(PixelClockPluginHostController.matchesKeyguardPluginSetUpSignature(setUpOneArg));
@@ -113,5 +127,8 @@ public final class PixelClockPluginLoadSignatureTest {
                 reloadStatic, FakeKeyguardPlugin.class));
         assertFalse(PixelClockPluginHostController.matchesKeyguardPluginReloadSignature(
                 reloadInstance, FakeKeyguardPlugin.class));
+        assertTrue(PixelClockPluginHostController.matchesKeyguardPluginReleaseSignature(releaseZeroArg));
+        assertFalse(PixelClockPluginHostController.matchesKeyguardPluginReleaseSignature(releaseOneArg));
+        assertFalse(PixelClockPluginHostController.matchesKeyguardPluginReleaseSignature(releaseStatic));
     }
 }
