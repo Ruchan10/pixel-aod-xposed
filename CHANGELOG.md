@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-23
+### Bug Fixes
+- Fixed lockscreen clock not collapsing to compact size when notifications or standalone Fluid Cloud / media cards appear on ColorOS 17.0.1+ (`OplusKeyguardClockViewModel#setSuppressSmallSizeDeliver`), and synchronized notification stack top padding (`stackScrollerPadding` and `stackScrollerPaddingExpanded`) after delayed clock-size transitions ([#10](https://github.com/nonlog/pixel-aod-xposed/issues/10)).
+- Fixed post-transition downward clock drift when entering AOD from the large lockscreen clock while lockscreen-only contextual cards (such as Tomorrow's Weather Forecast) fade out.
+
+### Improvements
+- Added a tip banner on the Lockscreen settings page recommending ColorOS **List** lockscreen notification style over **Stack** mode for optimal card alignment below the compact Pixel clock.
+
 ## [0.1.79] - 2026-12-22
 ### Bug Fixes
 - Fixed Pixel Peek avatar resolution for group conversations (such as Telegram / NagramX) to match Android's `MessagingStyle` / `ConversationLayout` priority: prefer the conversation `ShortcutInfo` icon (group photo) over `largeIcon`, and avoid substituting an individual message sender's avatar when a group has no photo.
