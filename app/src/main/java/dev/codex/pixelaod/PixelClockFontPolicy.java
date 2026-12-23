@@ -47,6 +47,10 @@ final class PixelClockFontPolicy {
     private PixelClockFontPolicy() {
     }
 
+    static String glyphFontFeatureSettings(boolean classic) {
+        return classic ? TABULAR_NUMBERS : "";
+    }
+
     static String informationVariation(int weight, boolean rounded) {
         int rond = rounded ? 100 : 0;
         return "'wght' " + weight

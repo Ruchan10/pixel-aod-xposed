@@ -249,6 +249,7 @@ final class PixelClockHostView extends FrameLayout {
     private Drawable.ConstantState lastMediaAppIconState;
     private boolean mediaDataBound;
     private String appliedLargeSetFontFeature = "";
+    private String appliedCompactSetFontFeature = "";
     private boolean fidgetInProgress;
     private boolean chargeAnimationInProgress;
     private PixelClockPresentationModel.Scene transientMorphScene;
@@ -271,10 +272,15 @@ final class PixelClockHostView extends FrameLayout {
                 + " glyphMode=" + PixelClockFontPolicy.glyphMode(
                 PixelClockPresentationModel.Scene.LARGE, false, morphRuntime != null)
                 + " fontVariation=" + LARGE_VARIATION);
-        largeSet = createGlyphSet(LARGE_VARIATION, morphRuntime != null, false);
-        compactSet = createGlyphSet(SMALL_VARIATION, false, true);
-        aodLargeSet = createGlyphSet(AOD_LARGE_VARIATION, false, false);
-        aodCompactSet = createGlyphSet(AOD_SMALL_VARIATION, false, true);
+        boolean initialClassicStyle = isClassicClockStyle();
+        String initialGlyphFeatures =
+                PixelClockFontPolicy.glyphFontFeatureSettings(initialClassicStyle);
+        appliedLargeSetFontFeature = initialGlyphFeatures;
+        appliedCompactSetFontFeature = initialGlyphFeatures;
+        largeSet = createGlyphSet(LARGE_VARIATION, morphRuntime != null, initialClassicStyle);
+        compactSet = createGlyphSet(SMALL_VARIATION, false, initialClassicStyle);
+        aodLargeSet = createGlyphSet(AOD_LARGE_VARIATION, false, initialClassicStyle);
+        aodCompactSet = createGlyphSet(AOD_SMALL_VARIATION, false, initialClassicStyle);
         glyphSets = new GlyphSet[]{largeSet, compactSet, aodLargeSet, aodCompactSet};
 
         dateGroup = new LinearLayout(context);
@@ -3904,15 +3910,31 @@ final class PixelClockHostView extends FrameLayout {
             y += resolveCompactLockscreenNotificationLiftPx(glyphSet, surface, false);
         }
         float[] advances = new float[4];
+        for (int i = 0; i < 4; i++) {
+            advances[i] = glyphWidth(glyphSet, i) * surface.scale;
+        }
+        float colonWidth = glyphSet.colon.getPaint().measureText(COLON) * surface.scale;
+        float burnX = presentation.dozing() ? burnInX : 0f;
+        float burnY = presentation.dozing() ? burnInY : 0f;
+        if (!isClassicClockStyle()) {
+            float[] xs = PixelCompactClockAnchorPolicy.resolveProportionalLinePositions(
+                    xCenter, advances, colonWidth);
+            GlyphTarget[] targets = new GlyphTarget[]{
+                    new GlyphTarget(xs[0] + burnX, y + burnY, surface.scale, 1f),
+                    new GlyphTarget(xs[1] + burnX, y + burnY, surface.scale, 1f),
+                    new GlyphTarget(xs[2] + burnX, y + burnY, surface.scale, 1f),
+                    new GlyphTarget(xs[3] + burnX, y + burnY, surface.scale, 1f),
+                    new GlyphTarget(xs[4] + burnX, y + burnY, surface.scale, 1f)
+            };
+            return alignCompactAodClockTargets(glyphSet, targets, burnX);
+        }
         float[] leftCorrections = new float[4];
         float[] rightCorrections = new float[4];
         for (int i = 0; i < 4; i++) {
-            advances[i] = glyphWidth(glyphSet, i) * surface.scale;
             char digit = timeText.charAt(i);
             leftCorrections[i] = PixelClockGlyphCorrection.leftTrimOffset(digit, lineWidth);
             rightCorrections[i] = PixelClockGlyphCorrection.rightSideExpansion(digit, lineWidth);
         }
-        float colonWidth = glyphSet.colon.getPaint().measureText(COLON) * surface.scale;
         float anchorDigitWidth = glyphSet.digits[0].getPaint().measureText(
                 PixelCompactClockAnchorPolicy.ANCHOR_DIGIT) * surface.scale;
         float start = PixelCompactClockAnchorPolicy.centeredStart(
@@ -3926,8 +3948,6 @@ final class PixelClockHostView extends FrameLayout {
         float after2 = colonX + colonWidth + advances[2] - leftCorrections[2]
                 - rightCorrections[2] + tracking;
         float x3 = after2 - leftCorrections[3];
-        float burnX = presentation.dozing() ? burnInX : 0f;
-        float burnY = presentation.dozing() ? burnInY : 0f;
         GlyphTarget[] targets = new GlyphTarget[]{
                 new GlyphTarget(x0 + burnX, y + burnY, surface.scale, 1f),
                 new GlyphTarget(x1 + burnX, y + burnY, surface.scale, 1f),
@@ -3946,10 +3966,14 @@ final class PixelClockHostView extends FrameLayout {
         }
         float clockLeft = compactClockLeft(glyphSet, targets, burnX);
         float clockRight = compactClockRight(glyphSet, targets, burnX);
+        boolean rtl = isRtl();
+        float leadingInset = isClassicClockStyle()
+                ? dp(PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP)
+                : compactClockLeadingInkInset(glyphSet, targets, rtl);
         float shiftX = PixelClockGeometryPolicy.resolveCompactAodClockAlignmentShift(
                 getWidth(), clockLeft, clockRight,
-                dp(PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP),
-                dp(PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP), isRtl());
+                leadingInset,
+                dp(PixelClockGeometryPolicy.AOD_SMALL_PAINTED_LEADING_DP), rtl);
         if (Math.abs(shiftX) < 0.01f) {
             return targets;
         }
@@ -3999,6 +4023,27 @@ final class PixelClockHostView extends FrameLayout {
             bottom = Math.max(bottom, (targets[i].y - burnY) + visualHeight * targets[i].scale);
         }
         return bottom;
+    }
+
+    private float compactClockLeadingInkInset(GlyphSet glyphSet, GlyphTarget[] targets,
+            boolean rtl) {
+        if (glyphSet == null || targets == null || targets.length < 4 || timeText.length() < 4) {
+            return dp(PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP);
+        }
+        Rect bounds = new Rect();
+        int index = rtl ? 3 : 0;
+        String digitText = String.valueOf(timeText.charAt(index));
+        Paint paint = glyphSet.digits[index].getPaint();
+        paint.getTextBounds(digitText, 0, digitText.length(), bounds);
+        if (bounds.width() <= 0) {
+            return dp(PixelAodVisualStyle.COMPACT_CLOCK_GLYPH_LEADING_INSET_DP);
+        }
+        float scale = targets[index].scale;
+        if (!rtl) {
+            return Math.max(0f, bounds.left * scale);
+        }
+        float advance = paint.measureText(digitText) * scale;
+        return Math.max(0f, advance - bounds.right * scale);
     }
 
     private float compactClockLeft(GlyphSet glyphSet, GlyphTarget[] targets, float burnX) {
@@ -4282,6 +4327,8 @@ final class PixelClockHostView extends FrameLayout {
         }
         boolean firstInit = lastStyleSettingsSignature == null;
         lastStyleSettingsSignature = signature;
+        syncLargeSetFontFeatures(
+                presentation.visualScene() == PixelClockPresentationModel.Scene.LARGE);
         applyGlyphSetVariation(largeSet, largeVar);
         applyGlyphSetVariation(compactSet, smallVar);
         applyGlyphSetVariation(aodLargeSet, aodLargeVar);
@@ -5012,17 +5059,27 @@ final class PixelClockHostView extends FrameLayout {
     }
 
     private void syncLargeSetFontFeatures(boolean largeScene) {
-        String desired = isClassicClockStyle()
-                ? TABULAR_NUMBERS
-                : ((morphRuntime == null || largeScene) ? "" : TABULAR_NUMBERS);
-        if (desired.equals(appliedLargeSetFontFeature)) {
+        String desired = PixelClockFontPolicy.glyphFontFeatureSettings(isClassicClockStyle());
+        if (!desired.equals(appliedLargeSetFontFeature)) {
+            appliedLargeSetFontFeature = desired;
+            applyGlyphSetFontFeatures(largeSet, desired);
+            applyGlyphSetFontFeatures(aodLargeSet, desired);
+        }
+        if (!desired.equals(appliedCompactSetFontFeature)) {
+            appliedCompactSetFontFeature = desired;
+            applyGlyphSetFontFeatures(compactSet, desired);
+            applyGlyphSetFontFeatures(aodCompactSet, desired);
+        }
+    }
+
+    private static void applyGlyphSetFontFeatures(GlyphSet glyphSet, String fontFeatures) {
+        if (glyphSet == null) {
             return;
         }
-        appliedLargeSetFontFeature = desired;
-        for (TextView digit : largeSet.digits) {
-            digit.setFontFeatureSettings(desired);
+        for (TextView digit : glyphSet.digits) {
+            digit.setFontFeatureSettings(fontFeatures);
         }
-        largeSet.colon.setFontFeatureSettings(desired);
+        glyphSet.colon.setFontFeatureSettings(fontFeatures);
     }
 
     private GlyphSet createGlyphSet(String variation, boolean useMorphingGlyphs,

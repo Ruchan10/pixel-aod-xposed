@@ -79,6 +79,9 @@ public final class Android17VisualOverhaulTest {
         assertTrue(host.contains("PixelDndIconPolicy.createDrawable"));
         assertTrue(host.contains("PixelDndIconPolicy.ACTION_INTERRUPTION_FILTER_CHANGED"));
         assertTrue(host.contains("PresentationLayoutDirectionPolicy.adjacentCompactInformationStart"));
+        assertTrue(host.contains("PixelCompactClockAnchorPolicy.resolveProportionalLinePositions"));
+        assertTrue(host.contains("PixelClockFontPolicy.glyphFontFeatureSettings"));
+        assertTrue(host.contains("compactClockLeadingInkInset"));
         assertTrue(host.contains("iconView.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)"));
         assertTrue(host.contains("setMonetColors(tone90, tone90)"));
 
