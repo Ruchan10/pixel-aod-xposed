@@ -415,13 +415,11 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                     capsuleContainerRef = new WeakReference<>((ViewGroup) param.thisObject);
                 }
                 scheduleSemanticCheck("fluid-add");
-                LockscreenStackPositionController.requestRefresh("fluid-cloud-add");
             }, View.class);
             ModernHookBridge.hookAfter(clazz, "onViewRemoved", param -> {
                 View removed = param.args != null && param.args.length > 0
                         && param.args[0] instanceof View ? (View) param.args[0] : null;
                 handleCapsuleViewRemoved(removed);
-                LockscreenStackPositionController.requestRefresh("fluid-cloud-remove");
             }, View.class);
             PixelAodLog.i("hooked Fluid Cloud container class=" + className);
         } catch (Throwable t) {
@@ -896,55 +894,6 @@ final class OplusFluidCapsuleLiveUpdateAdapter {
                 ActiveClockRendererController.refreshAll(source);
             }
         });
-    }
-
-    static final float EXPANDED_FLUID_CARD_MAX_TOP_RATIO = 0.72f;
-
-    static boolean isExpandedFluidCloudCardBounds(int topOnScreenPx, int widthPx, int heightPx,
-            int screenHeightPx, float density) {
-        float safeDensity = density > 0f ? density : 1f;
-        int minWidthPx = Math.round(160f * safeDensity);
-        int minHeightPx = Math.round(36f * safeDensity);
-        if (widthPx < minWidthPx || heightPx < minHeightPx) {
-            return false;
-        }
-        int minTopPx = Math.round(40f * safeDensity);
-        int maxTopPx = screenHeightPx > 0
-                ? Math.round(screenHeightPx * EXPANDED_FLUID_CARD_MAX_TOP_RATIO)
-                : Integer.MAX_VALUE;
-        return topOnScreenPx >= minTopPx && topOnScreenPx < maxTopPx;
-    }
-
-    static boolean hasVisibleLockscreenFluidCloudCard(View fallbackRoot) {
-        ViewGroup container = resolveCapsuleContainer();
-        if (container == null && fallbackRoot != null) {
-            ViewGroup found = findContainerByClassName(
-                    fallbackRoot, NOTIFICATION_CAPSULE_CONTAINER, 0);
-            if (found != null) {
-                capsuleContainerRef = new WeakReference<>(found);
-                container = found;
-            }
-        }
-        if (container == null || !container.isShown() || container.getAlpha() <= 0.05f) {
-            return false;
-        }
-        float density = container.getResources().getDisplayMetrics().density;
-        int screenHeight = container.getResources().getDisplayMetrics().heightPixels;
-        int[] location = new int[2];
-        int childCount = container.getChildCount();
-        for (int i = 0; i < childCount; i++) {
-            View child = container.getChildAt(i);
-            if (child == null || child.getVisibility() != View.VISIBLE
-                    || child.getAlpha() <= 0.05f) {
-                continue;
-            }
-            child.getLocationOnScreen(location);
-            if (isExpandedFluidCloudCardBounds(
-                    location[1], child.getWidth(), child.getHeight(), screenHeight, density)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static ViewGroup resolveCapsuleContainer() {

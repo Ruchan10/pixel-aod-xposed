@@ -19,6 +19,10 @@ final class LockscreenStackPositionController {
             "com.android.systemui.shade.NotificationPanelViewController";
     private static final String NOTIFICATION_PANEL_VIEW_CONTROLLER_EX_IMP =
             "com.oplus.systemui.shade.NotificationPanelViewControllerExImp";
+    private static final String OPLUS_KEYGUARD_CLOCK_VIEW_MODEL =
+            "com.oplus.systemui.keyguard.ui.viewmodel.OplusKeyguardClockViewModel";
+    private static final String KEYGUARD_CLOCK_SIZE_CHANGE_WRAPPER =
+            "com.oplus.systemui.keyguard.clockstyle.KeyguardClockSizeChangeWrapper";
     private static final float MIN_SAFE_TOP_DP = 56f;
 
     private static volatile Handler mainHandler;
@@ -69,6 +73,79 @@ final class LockscreenStackPositionController {
         } catch (Throwable t) {
             PixelAodLog.log("LockscreenStackPositionController max-space hook skipped", t);
         }
+
+        installSuppressSmallSizeDeliverHook(classLoader);
+    }
+
+    private static void installSuppressSmallSizeDeliverHook(ClassLoader classLoader) {
+        try {
+            Class<?> viewModelClass = ModernHookBridge.findClass(
+                    OPLUS_KEYGUARD_CLOCK_VIEW_MODEL, classLoader);
+            ModernHookBridge.hookBefore(viewModelClass, "setSuppressSmallSizeDeliver", param -> {
+                if (param.args == null || param.args.length == 0
+                        || !(param.args[0] instanceof Boolean)) {
+                    return;
+                }
+                boolean requested = (Boolean) param.args[0];
+                if (!requested) {
+                    return;
+                }
+                Context context = readContextField(param.thisObject);
+                boolean clockEnabled = isLockscreenClockEnabled(context);
+                boolean resolved = resolveSuppressSmallSizeDeliver(clockEnabled, requested);
+                if (!resolved) {
+                    param.args[0] = Boolean.FALSE;
+                    PixelAodLog.log("cleared OplusKeyguardClockViewModel#setSuppressSmallSizeDeliver(true)");
+                }
+            }, boolean.class);
+            PixelAodLog.i("installed suppressSmallSizeDeliver hook on "
+                    + OPLUS_KEYGUARD_CLOCK_VIEW_MODEL);
+        } catch (Throwable t) {
+            PixelAodLog.log("OplusKeyguardClockViewModel#setSuppressSmallSizeDeliver hook skipped", t);
+        }
+
+        try {
+            Class<?> wrapperClass = ModernHookBridge.findClass(
+                    KEYGUARD_CLOCK_SIZE_CHANGE_WRAPPER, classLoader);
+            ModernHookBridge.hookBefore(wrapperClass, "pluginClockSize", param -> {
+                Object suppressed = readFieldOrNull(param.thisObject, "suppressSmallSizeDeliver");
+                if (!Boolean.TRUE.equals(suppressed)) {
+                    return;
+                }
+                Context context = readContextField(param.thisObject);
+                if (!resolveSuppressSmallSizeDeliver(isLockscreenClockEnabled(context), true)) {
+                    writeBooleanField(param.thisObject, "suppressSmallSizeDeliver", false);
+                    PixelAodLog.log("cleared KeyguardClockSizeChangeWrapper#suppressSmallSizeDeliver");
+                }
+            }, boolean.class);
+            PixelAodLog.i("installed pluginClockSize guard on "
+                    + KEYGUARD_CLOCK_SIZE_CHANGE_WRAPPER);
+        } catch (Throwable t) {
+            PixelAodLog.log("KeyguardClockSizeChangeWrapper#pluginClockSize hook skipped", t);
+        }
+    }
+
+    static boolean resolveSuppressSmallSizeDeliver(boolean clockEnabled,
+            boolean requestedSuppress) {
+        return !clockEnabled && requestedSuppress;
+    }
+
+    private static boolean isLockscreenClockEnabled(Context context) {
+        if (context == null) {
+            return true;
+        }
+        return PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_MODULE_ENABLED, true)
+                && PixelAodSettings.getBoolean(
+                        context, PixelAodSettings.KEY_LOCKSCREEN_CLOCK, true);
+    }
+
+    private static Context readContextField(Object owner) {
+        Object value = readFieldOrNull(owner, "context");
+        if (value instanceof Context) {
+            return (Context) value;
+        }
+        Object fallback = readFieldOrNull(owner, "mContext");
+        return fallback instanceof Context ? (Context) fallback : null;
     }
 
     static void requestRefresh(String source) {
@@ -225,9 +302,6 @@ final class LockscreenStackPositionController {
     private static boolean hasVisiblePanelLockscreenContent(Object controller, View panelView) {
         Object keyguardMedia = readFieldOrNull(controller, "mKeyguardMediaController");
         if (Boolean.TRUE.equals(invokeBooleanMethod(keyguardMedia, "isVisible"))) {
-            return true;
-        }
-        if (OplusFluidCapsuleLiveUpdateAdapter.hasVisibleLockscreenFluidCloudCard(panelView)) {
             return true;
         }
         Object splitObj = readFieldOrNull(controller, "mSplitShadeEnabled");
@@ -429,6 +503,25 @@ final class LockscreenStackPositionController {
                 Field field = current.getDeclaredField(name);
                 field.setAccessible(true);
                 field.setInt(owner, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            } catch (Throwable ignored) {
+                return;
+            }
+        }
+    }
+
+    private static void writeBooleanField(Object owner, String name, boolean value) {
+        if (owner == null) {
+            return;
+        }
+        Class<?> current = owner.getClass();
+        while (current != null && current != Object.class) {
+            try {
+                Field field = current.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setBoolean(owner, value);
                 return;
             } catch (NoSuchFieldException ignored) {
                 current = current.getSuperclass();
