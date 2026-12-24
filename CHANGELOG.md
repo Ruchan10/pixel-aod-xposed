@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-24
+### Bug Fixes
+- Aligned Android 17 compact and immersed clock digit spacing with native Pixel `FlexClockTextView` proportional (`pnum`) glyph advances and leading painted-ink alignment, eliminating over-wide `'0'` digit expansion and right-edge Date/Weather clamping at `00:xx` times (and preventing `'1'` glyph-shape jumps across `LARGE` and `SMALL` clock transitions).
+- Fixed a rare cold-boot main-thread re-entrancy race in `PixelClockPluginHostController` and `PixelStandaloneAodHostController` that could leave an orphaned `AOD_SMALL` `PixelClockHostView` overlapping the active lockscreen clock when SystemUI restarted during a sleep transition, and added direct `KeyguardPlugin#release()` lifecycle cleanup.
+- Fixed the compact lockscreen clock briefly appearing too high and drifting downward after expanding and collapsing the lockscreen notification shade (`KEYGUARD` <-> `SHADE_LOCKED`).
+
+### Improvements
+- Downgraded expected legacy class-availability probes (`com.oplus.egview.widget.NotificationView` and `com.android.systemui.animation.TextAnimator`) on ColorOS 17 from error stack traces to single-line debug logs.
+
 ## [0.1.80] - 2026-12-23
 ### Bug Fixes
 - Fixed lockscreen clock not collapsing to compact size when notifications or standalone Fluid Cloud / media cards appear on ColorOS 17.0.1+ (`OplusKeyguardClockViewModel#setSuppressSmallSizeDeliver`), and synchronized notification stack top padding (`stackScrollerPadding` and `stackScrollerPaddingExpanded`) after delayed clock-size transitions ([#10](https://github.com/nonlog/pixel-aod-xposed/issues/10)).
