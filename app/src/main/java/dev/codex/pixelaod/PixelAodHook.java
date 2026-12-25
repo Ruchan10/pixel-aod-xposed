@@ -3214,7 +3214,7 @@ final class PixelAodHook {
             entryPanelOffPending = false;
             replayingEntryPanelOff = true;
             try {
-                DreamService.class.getMethod("setDozeScreenState", int.class)
+                ModernHookBridge.findMethod(DreamService.class, "setDozeScreenState", int.class)
                         .invoke(dream, Display.STATE_OFF);
                 PixelAodLog.i("replayed vendor AOD entry panel OFF: DOZE did not follow");
             } catch (Throwable t) {

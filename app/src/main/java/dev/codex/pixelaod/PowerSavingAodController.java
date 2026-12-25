@@ -206,8 +206,12 @@ final class PowerSavingAodController {
                 return;
             }
             Object manager = getInstance.invoke(null, appContext);
-            if (manager == null || Boolean.TRUE.equals(
-                    ModernHookBridge.getObjectField(manager, "mShowClockFromAwake"))) {
+            if (manager == null) {
+                return;
+            }
+            // Only arm a flag known to be clear, so the after hook never drops a vendor wake.
+            Object currentFlag = ModernHookBridge.getObjectField(manager, "mShowClockFromAwake");
+            if (!(currentFlag instanceof Boolean) || (Boolean) currentFlag) {
                 return;
             }
             ModernHookBridge.callMethod(manager, "setShowClockFromAwake", true);

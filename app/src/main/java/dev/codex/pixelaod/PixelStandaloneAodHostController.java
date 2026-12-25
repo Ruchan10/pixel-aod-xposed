@@ -17,7 +17,9 @@ import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -46,6 +48,7 @@ final class PixelStandaloneAodHostController {
 
     private static volatile ClassLoader hookClassLoader;
     private static long nextGeneration;
+    private static volatile String lastLayoutControllerClass;
 
     private PixelStandaloneAodHostController() {
     }
@@ -101,7 +104,8 @@ final class PixelStandaloneAodHostController {
             ModernHookBridge.hookAfter(recordClass, "createAndInitRootView", param -> {
                 if (param.getResult() instanceof ViewGroup) {
                     ViewGroup root = (ViewGroup) param.getResult();
-                    runOnMain(() -> prepareEarlyEntry(root));
+                    Object record = param.thisObject;
+                    runOnMain(() -> prepareEarlyEntry(record, root));
                 }
             }, Context.class);
             for (Method method : recordClass.getDeclaredMethods()) {
@@ -110,7 +114,7 @@ final class PixelStandaloneAodHostController {
                         Object root = ModernHookBridge.getObjectField(
                                 param.thisObject, "mRootLayout");
                         if (root instanceof ViewGroup) {
-                            beginEarlyEntry((ViewGroup) root);
+                            beginEarlyEntry(param.thisObject, (ViewGroup) root);
                         }
                     });
                     PixelAodLog.i("installed Pixel early AOD entry hooks");
@@ -161,12 +165,13 @@ final class PixelStandaloneAodHostController {
     }
 
     /** Attach and lay out the hidden host while the lockscreen is still on screen. */
-    private static void prepareEarlyEntry(ViewGroup root) {
+    private static void prepareEarlyEntry(Object aodRecord, ViewGroup root) {
         String source = "AodRecord#createAndInitRootView";
         try {
             Context context = root.getContext();
             if (context == null || !PrimaryDisplayPolicy.isPrimary(root)
-                    || !PixelAodClockView.shouldPrepareLockscreenAodEntry(context, source)) {
+                    || !PixelAodClockView.shouldPrepareLockscreenAodEntry(context, source)
+                    || !shouldAttachEarlyEntryHost(context, aodRecord, source)) {
                 return;
             }
             StandaloneRecord record = ensureHost(root, null, source);
@@ -177,7 +182,7 @@ final class PixelStandaloneAodHostController {
                 if (isOpaqueBackground(root)) {
                     // No screen-off effect to wait for: the root was created black, before this
                     // host existed. Begin right after its first layout.
-                    root.post(() -> beginEarlyEntry(root));
+                    root.post(() -> beginEarlyEntry(aodRecord, root));
                 }
             }
         } catch (Throwable t) {
@@ -186,7 +191,7 @@ final class PixelStandaloneAodHostController {
     }
 
     /** The root just went opaque: continue the lockscreen clock on top of it without a gap. */
-    private static void beginEarlyEntry(ViewGroup root) {
+    private static void beginEarlyEntry(Object aodRecord, ViewGroup root) {
         String source = "AodRecord#updateRootBgColorInner#early-entry";
         try {
             if (!isOpaqueBackground(root)) {
@@ -203,6 +208,11 @@ final class PixelStandaloneAodHostController {
                 return;
             }
             record.earlyEntryPrepared = false;
+            if (!shouldAttachEarlyEntryHost(context, aodRecord, source)) {
+                // The controller became known after the hidden host was prepared.
+                detachRecord(record, source + "#policy-disabled");
+                return;
+            }
             long startedAt = SystemClock.uptimeMillis();
             record.earlyEntryStartedAt = startedAt;
             PixelClockSemanticAdapter.Snapshot semantic =
@@ -211,7 +221,10 @@ final class PixelStandaloneAodHostController {
             PixelClockPresentationModel.AodContent content = semantic != null
                     ? semantic.content : PixelClockPresentationModel.AodContent.none();
             PixelClockPresentationModel.Scene lockscreenScene =
-                    PixelClockPluginHostController.currentVisualScene();
+                    AodEntryHandoffPolicy.entryScene(
+                            PixelClockPluginHostController.currentVisualScene(),
+                            content.kind()
+                                    != PixelClockPresentationModel.AodContent.Kind.NONE);
             record.host.preloadLockscreenReturn(new PixelClockPresentationModel(
                     lockscreenScene, false, false, content), source + "#lockscreen-pose");
             record.host.bringToFront();
@@ -231,6 +244,57 @@ final class PixelStandaloneAodHostController {
                     + " contentKind=" + content.kind() + " animate=" + animate);
         } catch (Throwable t) {
             PixelAodLog.log("failed to begin Pixel early AOD entry", t);
+        }
+    }
+
+    /** Same attach policy as {@link #syncFromClockLayout}, for when no clock layout exists yet. */
+    private static boolean shouldAttachEarlyEntryHost(Context context, Object aodRecord,
+            String source) {
+        String controllerClass = ClassicAodOverlayPolicy.resolveEarlyEntryController(
+                readSeamlessControllerClass(aodRecord), isPanoramicProcess(aodRecord),
+                lastLayoutControllerClass);
+        boolean attach = ClassicAodOverlayPolicy.shouldAttachStandaloneAodHost(
+                PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_MODULE_ENABLED, true),
+                PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_CUSTOM_AOD, true),
+                controllerClass, PixelClockPluginHostController.hasValidatedHost());
+        if (!attach) {
+            PixelAodLog.i("skipped Pixel early AOD entry controller=" + controllerClass
+                    + " source=" + source);
+        }
+        return attach;
+    }
+
+    /** AodRecord creates its Workshop/Panoramic controller lazily; null until it is in use. */
+    private static String readSeamlessControllerClass(Object aodRecord) {
+        for (Class<?> type = aodRecord != null ? aodRecord.getClass() : null;
+                type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (field.getType().isPrimitive() || Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(aodRecord);
+                    String name = value != null ? value.getClass().getName() : null;
+                    if (ClassicAodOverlayPolicy.isSeamlessClockPluginController(name)) {
+                        return name;
+                    }
+                } catch (Throwable ignored) {
+                    // Keep looking; an unreadable field only leaves the controller unknown.
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The vendor's own Panoramic switch, readable before its controller is created. */
+    private static boolean isPanoramicProcess(Object aodRecord) {
+        try {
+            return Boolean.TRUE.equals(ModernHookBridge.callMethod(
+                    ModernHookBridge.getObjectField(aodRecord, "mAODDisplayUtil"),
+                    "isPanoramicProcessType"));
+        } catch (Throwable absent) {
+            return false;
         }
     }
 
@@ -590,6 +654,7 @@ final class PixelStandaloneAodHostController {
             }
             Object controller = readAodController(clockLayout);
             String controllerClass = controller != null ? controller.getClass().getName() : null;
+            lastLayoutControllerClass = controllerClass;
             boolean moduleEnabled = PixelAodSettings.getBoolean(
                     context, PixelAodSettings.KEY_MODULE_ENABLED, true);
             boolean customAodEnabled = PixelAodSettings.getBoolean(

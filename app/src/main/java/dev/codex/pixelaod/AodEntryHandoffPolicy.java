@@ -27,6 +27,16 @@ final class AodEntryHandoffPolicy {
                 && powerAllows;
     }
 
+    /** Without a lockscreen host to continue from, start in the scene the content calls for. */
+    static PixelClockPresentationModel.Scene entryScene(
+            PixelClockPresentationModel.Scene lockscreenScene, boolean hasContent) {
+        if (lockscreenScene != null) {
+            return lockscreenScene;
+        }
+        return hasContent ? PixelClockPresentationModel.Scene.SMALL
+                : PixelClockPresentationModel.Scene.LARGE;
+    }
+
     static boolean isEarlyEntryActive(long startedAtMillis, long nowMillis) {
         return startedAtMillis > 0L && nowMillis >= startedAtMillis
                 && nowMillis - startedAtMillis < EARLY_ENTRY_TIMEOUT_MILLIS;

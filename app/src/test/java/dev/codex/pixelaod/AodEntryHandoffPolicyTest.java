@@ -1,7 +1,10 @@
 package dev.codex.pixelaod;
 
+import dev.codex.pixelaod.PixelClockPresentationModel.Scene;
+
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -17,6 +20,14 @@ public class AodEntryHandoffPolicyTest {
             assertFalse("gate " + blocked, AodEntryHandoffPolicy.shouldPrepareEarlyEntry(
                     in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7]));
         }
+    }
+
+    @Test
+    public void entrySceneFollowsTheLockscreenThenTheContent() {
+        assertEquals(Scene.LARGE, AodEntryHandoffPolicy.entryScene(Scene.LARGE, true));
+        assertEquals(Scene.SMALL, AodEntryHandoffPolicy.entryScene(Scene.SMALL, false));
+        assertEquals(Scene.SMALL, AodEntryHandoffPolicy.entryScene(null, true));
+        assertEquals(Scene.LARGE, AodEntryHandoffPolicy.entryScene(null, false));
     }
 
     @Test

@@ -6338,11 +6338,12 @@ public final class PixelAodClockView extends FrameLayout {
         int[] pixels = new int[size * size];
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size);
         int inset = SystemNotificationIconPolicy.uniformTransparentInset(pixels, size);
-        if (inset <= 0) {
-            return icon;
+        Bitmap trimmed = inset <= 0 ? bitmap : Bitmap.createBitmap(
+                bitmap, inset, inset, size - 2 * inset, size - 2 * inset);
+        if (trimmed != bitmap) {
+            bitmap.recycle();
         }
-        return new BitmapDrawable(context.getResources(), Bitmap.createBitmap(
-                bitmap, inset, inset, size - 2 * inset, size - 2 * inset));
+        return new AppColorIconDrawable(context.getResources(), trimmed);
     }
 
     static Drawable loadSmallIconDrawable(Context context, StatusBarNotification sbn) {
@@ -6577,6 +6578,9 @@ public final class PixelAodClockView extends FrameLayout {
             Context context, Drawable drawable) {
         if (context == null || drawable == null) {
             return null;
+        }
+        if (drawable instanceof AppColorIconDrawable) {
+            return ((AppColorIconDrawable) drawable).snapshotState();
         }
         Rect originalBounds = new Rect(drawable.getBounds());
         int width = drawable.getIntrinsicWidth();
