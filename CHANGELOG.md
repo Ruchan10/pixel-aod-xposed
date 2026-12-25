@@ -3,6 +3,7 @@
 ## [Unreleased]
 ### Bug Fixes
 - Fixed the Pixel AOD session never starting and **Keep AOD while charging** having no effect on OxygenOS 16.0.5, where `AodRecord` has no `dispatch(event)` and `AodUpdateManager#isDisplayModeAllowUpdateClock()` is inlined into `AodRecord#needUpdateClock()`.
+- Fixed the clock disappearing for about one second between the lockscreen and AOD on OxygenOS 16.0.5: the Pixel clock now morphs straight into AOD, without the vendor's panel OFF pulse and black mask in between.
 
 ## [0.1.81] - 2026-12-24
 ### Bug Fixes

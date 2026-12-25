@@ -2297,6 +2297,25 @@ public final class PixelAodClockView extends FrameLayout {
                 nativeAod.displayMode, nativeAod.configuredEligible, true);
     }
 
+    /** The lockscreen is falling asleep into a native AOD that is configured to appear now. */
+    static boolean shouldPrepareLockscreenAodEntry(Context context, String source) {
+        if (context == null) {
+            return false;
+        }
+        NativeAodAvailabilityAdapter.Decision nativeAod =
+                NativeAodAvailabilityAdapter.read(context, true);
+        VendorAmbientSuppressionCapabilities.Snapshot suppression =
+                PixelAodRuntimeState.vendorAmbientSuppressionSnapshot();
+        return AodEntryHandoffPolicy.shouldPrepareEarlyEntry(
+                PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_MODULE_ENABLED, true),
+                PixelAodSettings.getBoolean(context, PixelAodSettings.KEY_CUSTOM_AOD, true),
+                wasScreenOffFromInteractiveLockscreen(), isDeviceInteractive(context),
+                isPocketGuardActive(), nativeAod.configuredEligible,
+                nativeAod.scheduleWindowEligible,
+                !suppression.baseAodDenied() && isPowerPolicyAllowingAod(
+                        context, source, ensureAodTrace(source), false));
+    }
+
     static boolean shouldKeepPowerSavingAodVisibleForCharging(Context context, String source) {
         if (context == null) return false;
         boolean requested = isPowerSavingChargingAodRequested(context);
