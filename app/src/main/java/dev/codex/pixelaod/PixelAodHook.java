@@ -2217,8 +2217,19 @@ final class PixelAodHook {
             int dispatchHooks = 0;
             dispatchHooks += hookAodRecordDispatch(recordClass, int.class) ? 1 : 0;
             dispatchHooks += hookAodRecordDispatch(recordClass, int.class, Object.class) ? 1 : 0;
-            PixelAodLog.log("hooked " + AOD_RECORD
-                    + " dispatch lifecycle hooks=" + dispatchHooks);
+            int directHooks = 0;
+            if (dispatchHooks == 0) {
+                // OxygenOS 16.0.5 AodRecord has no dispatch(event): the doze service calls the
+                // concrete dream callbacks. Without them no vendor ambient session ever starts.
+                directHooks += hookAodRecordDreamCallback(
+                        recordClass, "onDreamingStarted", 1, boolean.class) ? 1 : 0;
+                directHooks += hookAodRecordDreamCallback(
+                        recordClass, "onDreamingStopped", 2) ? 1 : 0;
+                directHooks += hookAodRecordDreamCallback(recordClass, "onDestroy", 3) ? 1 : 0;
+            }
+            PixelAodLog.i("hooked " + AOD_RECORD
+                    + " dispatch lifecycle hooks=" + dispatchHooks
+                    + " direct lifecycle hooks=" + directHooks);
         } catch (Throwable t) {
             PixelAodLog.log("failed to hook AodRecord lifecycle", t);
         }
@@ -2239,9 +2250,35 @@ final class PixelAodHook {
             });
             PixelAodLog.log("hooked AodRecord lifecycle dispatch " + methodSignature(method));
             return true;
+        } catch (NoSuchMethodException absent) {
+            PixelAodLog.log("AodRecord lifecycle dispatch absent "
+                    + java.util.Arrays.toString(parameterTypes));
+            return false;
         } catch (Throwable t) {
             PixelAodLog.log("failed to hook AodRecord lifecycle dispatch "
                     + java.util.Arrays.toString(parameterTypes), t);
+            return false;
+        }
+    }
+
+    private static boolean hookAodRecordDreamCallback(Class<?> recordClass, String methodName,
+            int event, Class<?>... parameterTypes) {
+        try {
+            Method method = ModernHookBridge.findMethod(recordClass, methodName, parameterTypes);
+            ModernHookBridge.hookAfter(method, param -> {
+                // onDreamingStarted(true) only re-shows the window of an already running dream.
+                if (param.args != null && param.args.length > 0
+                        && Boolean.TRUE.equals(param.args[0])) {
+                    return;
+                }
+                handleAodRecordLifecycleEvent(event, "AodRecord#" + methodSignature(method));
+            });
+            return true;
+        } catch (NoSuchMethodException absent) {
+            PixelAodLog.log("AodRecord dream callback absent " + methodName);
+            return false;
+        } catch (Throwable t) {
+            PixelAodLog.log("failed to hook AodRecord dream callback " + methodName, t);
             return false;
         }
     }
@@ -2316,6 +2353,8 @@ final class PixelAodHook {
 
     static void hookOplusEnergySavingHideObservers(ClassLoader classLoader) {
         String[] controllerClasses = {
+                // OxygenOS 16.0.5: AodRecord itself implements IAodDisplayStateChange.
+                AOD_RECORD,
                 "com.oplus.systemui.aod.controller.BaseAodClockLayoutController",
                 "com.oplus.systemui.aod.controller.PanoramicAodController",
                 "com.oplus.systemui.aod.controller.ZenAodController"
